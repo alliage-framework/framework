@@ -1,9 +1,9 @@
 {
   "compilerOptions": {
     /* Basic Options */
-    "target": "es2018",
-    "module": "commonjs",
-    "lib": ["es2018"],
+    "target": "ESNext",
+    "module": "NodeNext",
+    "lib": ["ESNext"],
     "sourceMap": true,
     "declaration": true,
     /* Strict Type-Checking Options */
@@ -20,10 +20,9 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     /* Module Resolution Options */
-    "moduleResolution": "node",
+    "moduleResolution": "nodenext",
     "esModuleInterop": true,
     /* Advanced Options */
     "resolveJsonModule": true,
-    "experimentalDecorators": true
   },
 }
