@@ -11,7 +11,7 @@ All in `.github/workflows/`.
 |---|---|---|
 | `ci.yml` (**CI**) | every push, any branch; also called by Release | two jobs: *Lint, build and test* and *Build the website* |
 | `release.yml` (**Release**) | manual, from `beta` or `main` only | runs CI, then versions, tags and publishes — [releasing](/.agents/context/project/releasing.md) |
-| `website.yml` (**Website**) | push to `beta` touching `website/**`, or manual | builds the website and deploys it — [website](/.agents/context/website/overview.md#deployment) |
+| `website.yml` (**Website**) | manual, from `beta` only | builds the website and deploys it — [website](/.agents/context/website/overview.md#deployment) |
 | `import-release-tags.yml` | manual, one-off | creates the release tags of the imported repositories — [origin](/.agents/context/project/monorepo-origin.md#tags) |
 
 ## The CI job, in order

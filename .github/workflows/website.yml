@@ -5,13 +5,10 @@ name: Website
 #
 # It requires a deploy key with write access on that repository, whose private part is stored in
 # the WEBSITE_DEPLOY_KEY secret of this one. The deployment is skipped when the secret is missing.
+#
+# It is started by hand, from the "beta" branch only: merging a change of the website does not
+# publish it.
 on:
-  push:
-    branches:
-      - beta
-    paths:
-      - 'website/**'
-      - '.github/workflows/website.yml'
   workflow_dispatch:
 
 concurrency:
@@ -24,6 +21,7 @@ permissions:
 jobs:
   deploy:
     name: Build and deploy
+    if: github.ref_name == 'beta'
     runs-on: ubuntu-latest
     env:
       HAS_DEPLOY_KEY: ${{ secrets.WEBSITE_DEPLOY_KEY != '' }}

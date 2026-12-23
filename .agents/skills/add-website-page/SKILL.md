@@ -34,7 +34,11 @@ Read first: [website](/.agents/context/website/overview.md).
    `.claude/launch.json`) and read the page in the browser, including its
    position in the sidebar and the previous/next links.
 7. **Build.** `pnpm website:build` must succeed.
-8. **Docs.** Update the [website](/.agents/context/website/overview.md) leaf
+8. **Publication is separate.** Merging does not deploy: the site is updated
+   when someone runs the **Website** workflow from `beta`
+   ([deployment](/.agents/context/website/overview.md#deployment)). Mention it
+   in your summary.
+9. **Docs.** Update the [website](/.agents/context/website/overview.md) leaf
    when a section is added or the structure changes, then
    [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md).
 

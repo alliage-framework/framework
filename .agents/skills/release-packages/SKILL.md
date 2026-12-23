@@ -5,7 +5,7 @@ when-to-use:
   - Publishing new versions of packages to npm
   - Previewing what a release would contain
 when-not-to-use:
-  - Deploying the website — the Website workflow does it on push
+  - Deploying the website — that is the manual Website workflow, see the website leaf
   - Changing which packages are released together — that is the release configuration in nx.json, see add-module
 ---
 

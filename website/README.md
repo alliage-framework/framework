@@ -19,5 +19,5 @@ pnpm website:build   # static website in website/build; fails on broken links
 ## Deployment
 
 The **Website** workflow builds the website and pushes it to the `gh-pages` branch of the
-`alliage-framework.github.io` repository each time a change in this directory lands on `beta`. It
-can also be started by hand.
+`alliage-framework.github.io` repository. It is started by hand, from the `beta` branch: merging a
+change does not publish it.

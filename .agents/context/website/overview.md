@@ -57,10 +57,15 @@ pnpm website:build
 `https://alliage-framework.github.io` is an organization site: GitHub serves
 it from the repository named `alliage-framework.github.io`, so the built files
 have to be pushed there. The **Website** workflow
-(`.github/workflows/website.yml`) builds on every push to `beta` touching
-`website/**` (or manually) and pushes `website/build` to that repository's
-`gh-pages` branch with a deploy key (`WEBSITE_DEPLOY_KEY`). Without the secret
-it builds, skips the deployment and prints a warning.
+(`.github/workflows/website.yml`) builds the site and pushes `website/build`
+to that repository's `gh-pages` branch with a deploy key
+(`WEBSITE_DEPLOY_KEY`). Without the secret it builds, skips the deployment and
+prints a warning.
+
+It is **started by hand, from `beta` only** — like releases, publishing is a
+decision, not a side effect of merging. A merged change of `website/` is
+therefore not online until someone runs the workflow; say so when handing such
+a change back.
 
 The CI builds the website on every push in a separate job, so a broken link is
 caught before `beta`.
