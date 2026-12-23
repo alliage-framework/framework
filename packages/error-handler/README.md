@@ -108,3 +108,7 @@ When an uncaught error occurs, the Error Handler formats the output to clearly s
 - Complete stack trace for identifying the error source
 
 This makes debugging significantly easier, especially for complex applications with custom error types.
+
+## Exit code
+
+An uncaught error makes the command end with a failure (exit code `1`), so that a script or a CI pipeline running `alliage-scripts build` or `alliage-scripts install` stops when one of them fails.

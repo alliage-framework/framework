@@ -30,8 +30,13 @@ export default class ErrorHandlerModule extends AbstractModule {
 
   handleInit = (_args: Arguments, _env: string, container: PrimitiveContainer) => {
     if (container.get<boolean>('is_main_script') === true) {
-      process.on('unhandledRejection', (error) => this.displayError(error));
-      process.on('uncaughtException', (error) => this.displayError(error));
+      const handleError = (error: unknown) => {
+        this.displayError(error);
+        // Listening to these events stops Node.js from ending with a failure by itself
+        process.exitCode = 1;
+      };
+      process.on('unhandledRejection', handleError);
+      process.on('uncaughtException', handleError);
     }
   };
 }

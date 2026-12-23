@@ -187,4 +187,30 @@ tasks:
     expect(fs.existsSync(testBuilderFile)).toBe(true);
     expect(fs.readFileSync(testBuilderFile).toString()).toEqual('This is a test\n');
   });
+
+  it('should end with a failure when a build task fails', async () => {
+    fs.writeFileSync(
+      `${sandbox.getPath()}/config/builder.yaml`,
+      `
+tasks:
+  -
+    name: shell
+    description: Failing task
+    params:
+      cmd: 'exit 3'
+`,
+    );
+
+    const { waitCompletion, process: childProcess } = sandbox.build(['--env=development']);
+
+    let errorOutput = '';
+    childProcess.stderr.on('data', (chunk) => {
+      errorOutput += chunk;
+    });
+    await waitCompletion();
+
+    // Displayed by the error handler, which must not turn the failure into a success
+    expect(errorOutput).toContain('CommandError: Command failed: exit 3');
+    expect(childProcess.exitCode).toEqual(1);
+  });
 });
