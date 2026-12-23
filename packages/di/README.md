@@ -90,7 +90,30 @@ Registers a new service with the container.
 
 - **name** (`string`): A unique identifier for your service
 - **constructor** (`Constructor`): The service class
-- **dependencies** (`Dependency[]`): Dependencies to inject into the constructor
+- **dependencies** (`Dependency[]`): Dependencies to inject into the constructor, one per parameter and in the same order. It can be omitted when the constructor has no required parameter.
+
+In TypeScript the list is checked against the constructor: a missing, extra, misplaced or mistyped dependency does not compile.
+
+```ts
+class UserRepository {
+  constructor(dbService: DatabaseService, tableName: string) {}
+}
+
+// OK
+serviceContainer.registerService('user_repository', UserRepository, [
+  instanceOf(DatabaseService),
+  parameter('tables.users'),
+]);
+
+// Compile errors: wrong order, then a missing dependency
+serviceContainer.registerService('user_repository', UserRepository, [
+  parameter('tables.users'),
+  instanceOf(DatabaseService),
+]);
+serviceContainer.registerService('user_repository', UserRepository, [instanceOf(DatabaseService)]);
+```
+
+`instanceOf()` and `allInstancesOf()` know the type they resolve to. `service()` and `parameter()` do not, and are accepted for any parameter: only their position is checked.
 
 #### JavaScript Example:
 
@@ -260,13 +283,13 @@ const userRepository = serviceContainer.getService<UserRepository>('user_reposit
 const user = userRepository.findById(42);
 ```
 
-### `getInstanceOf(ctor: Constructor)`
+### `getInstanceOf(ctor: Class)`
 
 Finds and returns a service that is an instance of the specified constructor.
 
 #### Parameters:
 
-- **ctor** (`Constructor`): A class constructor to match
+- **ctor** (`Class`): A class to match, which can be abstract
 
 #### JavaScript Example:
 
@@ -283,16 +306,17 @@ const repository = serviceContainer.getInstanceOf(Repository);
 import { Repository } from './Repository.js';
 
 // Get the first service that extends Repository
-const repository = serviceContainer.getInstanceOf<Repository>(Repository);
+// The type is inferred: repository is a Repository
+const repository = serviceContainer.getInstanceOf(Repository);
 ```
 
-### `getAllInstancesOf(ctor: Constructor)`
+### `getAllInstancesOf(ctor: Class)`
 
 Returns all services that are instances of the specified constructor.
 
 #### Parameters:
 
-- **ctor** (`Constructor`): A class constructor to match
+- **ctor** (`Class`): A class to match, which can be abstract
 
 #### JavaScript Example:
 
@@ -314,7 +338,8 @@ repositories.forEach(repo => {
 import { Repository } from './Repository.js';
 
 // Get all services that extend Repository
-const repositories = serviceContainer.getAllInstancesOf<Repository>(Repository);
+// The type is inferred: repositories is a Repository[]
+const repositories = serviceContainer.getAllInstancesOf(Repository);
 
 // Use them
 repositories.forEach(repo => {
@@ -390,8 +415,9 @@ import { LoggerService } from './LoggerService.js';
 // Get different kinds of dependencies with type information
 const logger = serviceContainer.getDependency<LoggerService>(service('logger'));
 const apiKey = serviceContainer.getDependency<string>(parameter('api_key'));
-const repository = serviceContainer.getDependency<Repository>(instanceOf(Repository));
-const allRepositories = serviceContainer.getDependency<Repository[]>(allInstancesOf(Repository));
+// instanceOf() and allInstancesOf() carry their type: no type argument needed
+const repository = serviceContainer.getDependency(instanceOf(Repository));
+const allRepositories = serviceContainer.getDependency(allInstancesOf(Repository));
 ```
 
 ### `freeze()`
@@ -419,11 +445,11 @@ The `@alliage/di` module provides different types of dependencies that can be in
 
 Creates a dependency reference to a service by name.
 
-### `instanceOf(constructor: Constructor)`
+### `instanceOf(constructor: Class)`
 
-Creates a dependency reference to a service by constructor type. It will match any service instance or subclass of the specified constructor.
+Creates a dependency reference to a service by constructor type. It will match any service instance or subclass of the specified constructor, which can be an abstract class.
 
-### `allInstancesOf(constructor: Constructor)`
+### `allInstancesOf(constructor: Class)`
 
 Similar to `instanceOf`, but retrieves all matching services as an array.
 
@@ -436,6 +462,13 @@ The path can be either:
 - A function that receives all parameters and returns the desired value
 
 `parameter(definition)` and `parameter(definition, select)` do the same from a [parameter definition](#by-definition).
+
+### Types
+
+Every descriptor is a `Dependency<T>`, where `T` is the type of the value that will be injected. `Class<T>` is any class, abstract or not, whose instances are `T`. Two helper types are exported for code that builds lists of dependencies:
+
+- `DepsFor<ConstructorParameters<typeof MyService>>`: the list a constructor requires
+- `Injected<Dependencies>`: the values a list injects
 
 ### Typed parameters
 

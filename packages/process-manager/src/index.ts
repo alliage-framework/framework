@@ -6,7 +6,6 @@ import {
   AbstractLifeCycleAwareModule,
   EventManager,
 } from '@alliage/lifecycle';
-import { Constructor } from '@alliage/di';
 
 import { AbstractProcess, SIGNAL, SignalPayload, SUCCESSFUL_SIGNALS } from './process.js';
 import {
@@ -29,7 +28,7 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
     const eventManager = serviceContainer.getService<EventManager>('event_manager');
 
     const processes = serviceContainer
-      .getAllInstancesOf<AbstractProcess>(AbstractProcess as Constructor)
+      .getAllInstancesOf(AbstractProcess)
       .reduce(
         (acc, process) => acc.set(process.getName(), process),
         new Map<string, AbstractProcess>(),

@@ -6,7 +6,7 @@ import {
 } from '@alliage/lifecycle';
 import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
 
-import { Constructor, service, ServiceContainer } from '@alliage/di';
+import { service, ServiceContainer } from '@alliage/di';
 
 import { config as moduleConfig } from './config.js';
 import { AbstractTask, validateParams, UnknownTaskError } from './tasks/index.js';
@@ -37,7 +37,7 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 
     const beforeAllTasksEvent = new BuilderBeforeAllTasksEvent(
       serviceContainer.getParameter(moduleConfig),
-      serviceContainer.getAllInstancesOf<AbstractTask>(AbstractTask as Constructor).reduce(
+      serviceContainer.getAllInstancesOf(AbstractTask).reduce(
         (tasksMap: { [key: string]: AbstractTask }, task) => ({
           ...tasksMap,
           [task.getName()]: task,

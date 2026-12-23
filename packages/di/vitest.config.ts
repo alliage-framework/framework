@@ -6,12 +6,11 @@ export default defineProject({
     globals: true,
     environment: 'node',
     include: ['src/**/__tests__/**/*.test.ts'],
-    // The parameter types are part of the API: *.test-d.ts files assert them
-    // (the unit tests themselves are not type-checked, hence ignoreSourceErrors)
+    // Type-level tests: *.test-d.ts files are only compiled, never run
     typecheck: {
       enabled: true,
       include: ['src/**/__tests__/**/*.test-d.ts'],
-      ignoreSourceErrors: true,
+      tsconfig: './tsconfig.typecheck.json',
     },
   },
 });
