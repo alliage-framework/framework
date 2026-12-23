@@ -252,6 +252,8 @@ export default class CorsMiddleware extends AbstractMiddleware {
 }
 ```
 
+The constraints hold whatever other middlewares are registered between the two. Constraints that contradict each other (`A` before `B` and `B` before `A`) are reported as an error when the server starts. Middlewares without constraint between them run in no guaranteed order: declare the order a middleware depends on, in particular for authentication.
+
 #### Request Phases
 
 - `REQUEST_PHASE.PRE_CONTROLLER`: Execute before controller actions

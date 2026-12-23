@@ -68,23 +68,37 @@ export class WebProcess extends AbstractProcess {
     await this.eventManager.emit(stoppedEvent.getType(), stoppedEvent);
   }
 
+  /**
+   * Orders the middlewares so that every `applyBefore` / `applyAfter` holds, whatever
+   * sits between two of them; otherwise they keep the order they were registered in
+   */
   private getSortedMiddlewares() {
-    return this.middlewares.sort((m1, m2) => {
-      // m1 before m2
-      if (
-        m1.applyBefore().includes(m2.constructor as typeof AbstractMiddleware) ||
-        m2.applyAfter().includes(m1.constructor as typeof AbstractMiddleware)
-      ) {
-        return -1;
+    type MiddlewareClass = typeof AbstractMiddleware;
+    const sorted: AbstractMiddleware[] = [];
+    const visiting = new Set<AbstractMiddleware>();
+
+    const visit = (middleware: AbstractMiddleware) => {
+      if (sorted.includes(middleware)) {
+        return;
       }
-      // m2 before m1
-      if (
-        m1.applyAfter().includes(m2.constructor as typeof AbstractMiddleware) ||
-        m2.applyBefore().includes(m1.constructor as typeof AbstractMiddleware)
-      ) {
-        return 1;
+      if (visiting.has(middleware)) {
+        throw new Error(
+          `Circular order between middlewares on "${middleware.constructor.name}". Please check their "applyBefore" and "applyAfter" methods`,
+        );
       }
-      return 0;
-    });
+      visiting.add(middleware);
+      this.middlewares
+        .filter(
+          (other) =>
+            other !== middleware &&
+            (other.applyBefore().includes(middleware.constructor as MiddlewareClass) ||
+              middleware.applyAfter().includes(other.constructor as MiddlewareClass)),
+        )
+        .forEach(visit);
+      sorted.push(middleware);
+    };
+
+    this.middlewares.forEach(visit);
+    return sorted;
   }
 }

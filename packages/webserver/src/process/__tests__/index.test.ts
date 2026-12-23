@@ -205,6 +205,58 @@ describe('webserver/process', () => {
       });
     });
 
+    describe('order of the middlewares', () => {
+      async function getOrder(middlewares: AbstractMiddleware[]) {
+        const orderAdapter = new DummyAdapter();
+        const orderedProcess = new WebProcess(
+          { port: 4242 },
+          orderAdapter,
+          middlewares,
+          [],
+          new EventManager(),
+        );
+        setTimeout(() => orderedProcess.shutdown(true), 1);
+        await orderedProcess.execute(Arguments.create({ port: 4242 }));
+        return orderAdapter.initialize.mock.calls[0][0].middlewares.map(
+          (middleware: { name: string }) => middleware.name,
+        );
+      }
+
+      it('should honour a constraint between two middlewares separated by unrelated ones', async () => {
+        const Logger = createMiddleware('Logger');
+        const RateLimit = createMiddleware('RateLimit');
+        const Auth = createMiddleware(
+          'Auth',
+          () => [],
+          () => [Logger],
+        );
+
+        expect(await getOrder([new Logger(), new RateLimit(), new Auth()])).toEqual([
+          'Auth',
+          'Logger',
+          'RateLimit',
+        ]);
+      });
+
+      it('should keep the registration order of the middlewares without constraint', async () => {
+        const A = createMiddleware('A');
+        const B = createMiddleware('B');
+        const C = createMiddleware('C');
+
+        expect(await getOrder([new B(), new C(), new A()])).toEqual(['B', 'C', 'A']);
+      });
+
+      it('should fail when the constraints are circular', async () => {
+        let B: typeof AbstractMiddleware;
+        const A = createMiddleware('A', () => [B]);
+        B = createMiddleware('B', () => [A]);
+
+        await expect(getOrder([new A(), new (B as any)()])).rejects.toThrow(
+          'Circular order between middlewares on "Middleware"',
+        );
+      });
+    });
+
     describe('#terminate', () => {
       it('should stop the adapter', async () => {
         await webProcess.terminate();
