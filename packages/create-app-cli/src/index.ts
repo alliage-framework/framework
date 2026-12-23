@@ -8,7 +8,7 @@ import yargs from 'yargs';
 import { createApp, Options } from './create-app';
 
 async function main() {
-  const { $0, _, ...parsedArgs } = yargs
+  const { $0, _, ...parsedArgs } = yargs(process.argv.slice(2))
     .scriptName('create-alliage-app')
     .command(
       '$0 <dist> <directory>',

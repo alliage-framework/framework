@@ -3,9 +3,22 @@ import os from 'os';
 import { execSync } from 'child_process';
 
 import fs from 'fs-extra';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import commandExists from 'command-exists';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi, Mock } from 'vitest';
 
 import { createApp } from '../create-app';
+
+vi.mock('command-exists');
+vi.mock('child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('child_process')>();
+  return {
+    ...actual,
+    // Only the dependencies installation is faked: git commands are really executed
+    execSync: vi.fn((command: string, options?: object) =>
+      / install$/.test(command) ? Buffer.from('') : actual.execSync(command, options),
+    ),
+  };
+});
 
 describe('create-app-cli/create-app', () => {
   let workDir: string;
@@ -46,6 +59,14 @@ describe('create-app-cli/create-app', () => {
     await fs.remove(workDir);
   });
 
+  afterEach(() => {
+    vi.mocked(execSync).mockClear();
+    vi.mocked(commandExists as unknown as Mock).mockReset();
+  });
+
+  const getInstallCalls = () =>
+    vi.mocked(execSync).mock.calls.filter(([command]) => / install$/.test(command));
+
   it('should create the project from the distribution and the common files', async () => {
     const directory = path.join(workDir, 'app');
 
@@ -57,6 +78,32 @@ describe('create-app-cli/create-app', () => {
       'install',
     );
     expect(await fs.pathExists(options.tempDir)).toBe(false);
+    expect(getInstallCalls()).toEqual([]);
+  });
+
+  it('should install the dependencies with the first available package manager', async () => {
+    const directory = path.join(workDir, 'app-installed');
+    // yarn is not available but bun is
+    vi.mocked(commandExists as unknown as Mock).mockImplementation(async (command: string) => {
+      if (command === 'yarn') {
+        throw new Error('not found');
+      }
+      return command;
+    });
+
+    await createApp({ ...options, dist: 'standard', directory, install: true });
+
+    expect(vi.mocked(commandExists as unknown as Mock).mock.calls).toEqual([['yarn'], ['bun']]);
+    expect(getInstallCalls()).toEqual([['bun install', { stdio: 'inherit', cwd: directory }]]);
+  });
+
+  it('should fall back on npm when no package manager can be found', async () => {
+    const directory = path.join(workDir, 'app-installed-with-npm');
+    vi.mocked(commandExists as unknown as Mock).mockRejectedValue(new Error('not found'));
+
+    await createApp({ ...options, dist: 'standard', directory, install: true });
+
+    expect(getInstallCalls()).toEqual([['npm install', { stdio: 'inherit', cwd: directory }]]);
   });
 
   it('should support repositories having their distributions at their root', async () => {

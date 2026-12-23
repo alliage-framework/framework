@@ -62,9 +62,19 @@ follow.
 
 ## Tests
 
-`src/__tests__/create-app.test.ts` builds a real git repository in a
-temporary directory and clones it through a `file://` URL, with
-`install: false`. `git` must be available; nothing is mocked.
+- `src/__tests__/create-app.test.ts` builds a real git repository in a
+  temporary directory and clones it through a `file://` URL: `git` must be
+  available. Only the dependency installation is faked — `command-exists` is
+  mocked, and `execSync` is wrapped so that `<manager> install` is recorded
+  instead of run while the test's own git commands still execute.
+- `src/__tests__/index.test.ts` covers the entry point with `create-app`
+  mocked. The CLI runs on import, so each test sets `process.argv`, resets the
+  module registry and imports `../index` again.
+
+The entry point calls `yargs(process.argv.slice(2))` rather than using the
+`yargs` default export as a ready-made instance: only the CommonJS build of
+yargs exposes that singleton, and Vitest loads the ESM build, where the
+default export is the factory. The call form works with both.
 
 ## Related
 
