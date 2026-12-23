@@ -738,7 +738,8 @@ describe('module-installer', () => {
         expect(phaseEndHandler).not.toHaveBeenCalled();
       });
 
-      it('should not run anything if the module does not exist', async () => {
+      it('should not run anything if the module does not exist, and say so', async () => {
+        const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
         const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
           serviceContainer,
           args: Arguments.create({}, ['not-existing-module']),
@@ -752,6 +753,10 @@ describe('module-installer', () => {
         expect(schemaValidationHandler).not.toHaveBeenCalled();
         expect(phaseEndHandler).not.toHaveBeenCalled();
         expect(installScriptExecuteMock).not.toHaveBeenCalled();
+        expect(stderrSpy).toHaveBeenCalledWith(
+          '"not-existing-module" can\'t be resolved: nothing was installed.\n',
+        );
+        stderrSpy.mockRestore();
       });
     });
   });

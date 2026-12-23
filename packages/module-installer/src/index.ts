@@ -135,6 +135,10 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
 
       packageInfo = this.moduleImporter(packageJsonPath);
     } catch (_e) {
+      // Not a failure: a package that is not an Alliage module can be given too
+      process.stderr.write(
+        `"${parsedArgs.get('moduleName')}" can't be resolved: nothing was installed.\n`,
+      );
       return;
     }
 

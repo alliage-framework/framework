@@ -16,8 +16,16 @@ import {
 
 export const PROCEDURE_NAME = '@module-installer/INSTALLATION_PROCEDURE/FILE_COPY';
 
+// What a package declares must stay in its own directory and in the project's
+const relativePath = z
+  .string()
+  .refine(
+    (filePath) => !path.isAbsolute(filePath) && !filePath.split(/[\\/]/).includes('..'),
+    'Must be a relative path without ".."',
+  );
+
 const schema = z.array(
-  z.tuple([z.string().describe('Source'), z.string().describe('Destination')]),
+  z.tuple([relativePath.describe('Source'), relativePath.describe('Destination')]),
 );
 
 export class FileCopyInstallationProcedure extends AbstractInstallationProcedure {

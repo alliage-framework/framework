@@ -97,7 +97,8 @@ when an application runs `alliage-scripts install <package>`:
   as soon as there is a `config.ts`.
 - `environments`: omit for all environments.
 - `installationProcedures.copyFiles`: `[from, to]` pairs, `from` relative to
-  the package, `to` to the application.
+  the package, `to` to the application. Neither can be absolute or contain
+  `..`: the manifest is refused.
 
 Three places must agree, and nothing checks it: `alliageManifest.dependencies`,
 `peerDependencies` and `devDependencies`. The former repositories regenerated

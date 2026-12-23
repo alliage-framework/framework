@@ -294,6 +294,8 @@ This configuration copies `base-file/config.yaml` from the module directory to `
 
 The source path supports wildcards and globbing patterns.
 
+Both paths must be relative and cannot contain `..`: a module only copies files from its own directory into the project's. A manifest declaring anything else is refused.
+
 ## Events
 
 ### Installation Events
