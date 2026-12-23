@@ -21,6 +21,7 @@ import { validate, MODULE_TYPE } from './schemas/manifest.js';
 import { FileCopyInstallationProcedure, PROCEDURE_NAME } from './installation-procedure/file-copy/index.js';
 import { AbstractInstallationProcedure } from './installation-procedure/index.js';
 import { INSTALLATION_PHASES } from './constants.js';
+import { generateModulesTypes, MODULES_TYPES_PATH } from './modules-types.js';
 import {
   InstallationPhasesInitEvent,
   InstallationSchemaValidationEvent,
@@ -201,6 +202,7 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
               hash: moduleHash,
             };
             await fs.writeFile(MODULES_DEFINITION_PATH, JSON.stringify(modules, null, 2));
+            await fs.writeFile(MODULES_TYPES_PATH, generateModulesTypes(modules));
           }
           break;
 
@@ -228,5 +230,6 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
 
 export * from './events.js';
 export * from './constants.js';
+export * from './modules-types.js';
 export * from './installation-procedure/index.js';
 export * from './schemas/index.js';

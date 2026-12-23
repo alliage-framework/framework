@@ -19,21 +19,17 @@ Two base classes:
 | Base | Implement | Used by |
 |---|---|---|
 | `AbstractModule` (`@alliage/framework`) | `getKernelEventHandlers()` → `init` / `install` / `build` / `run` | `di`, `lifecycle`, `error-handler`, `typescript` — what must exist before or outside the lifecycle |
-| `AbstractLifeCycleAwareModule` (`@alliage/lifecycle`) | `getEventHandlers()` → any event name; `registerServices(container, env)` | everything else |
+| `AbstractLifeCycleAwareModule` (`@alliage/lifecycle`) | `provides` → service and config definitions; `getEventHandlers()` → any event name; `registerServices(container, env)` | everything else |
 
 `AbstractLifeCycleAwareModule` hooks the kernel `init` itself: it registers
-the handlers on the event manager and calls `registerServices` on
-`INIT_EVENTS.PRE_INIT`. A subclass that overrides `getKernelEventHandlers()`
-loses both.
+the handlers on the event manager and, on `INIT_EVENTS.PRE_INIT`, registers
+the services listed in `provides` then calls `registerServices`. A subclass
+that overrides `getKernelEventHandlers()` loses all of it.
 
 ```ts
-declare module '@alliage/di' {
-  interface ServiceRegistry {
-    [TASK_NAME]: ShellTask;
-  }
-}
-
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
+  provides = [defineService(TASK_NAME, ShellTask, [instanceOf(EventManager)])];
+
   getEventHandlers() {
     return {
       [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
@@ -41,17 +37,23 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
     };
   }
 
-  registerServices(serviceContainer: ServiceContainer) {
-    serviceContainer.registerService(TASK_NAME, ShellTask, [service('event_manager')]);
-  }
-
   handleBuild = async (event: LifeCycleBuildEvent) => { /* … */ };
 }
 ```
 
-Handlers are arrow-function properties: they are called detached. The
-`declare module` block gives the registered services their type by name
-([the service registry](/.agents/context/modules/dependency-injection.md#the-service-registry)).
+Handlers are arrow-function properties: they are called detached.
+
+**`provides` is the single description of what a module brings**: each service
+is defined once there (name, class, dependencies), the base class registers
+it, and the generated `alliage-modules.d.ts` of an application reads the same
+list to type the name
+([definitions and the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries)).
+An item is a `ServiceDefinition` or anything with an `eventHandlers` property,
+which the base class subscribes: that is how a config definition gets loaded
+without `lifecycle` importing `config-loader`. Keep `registerServices()` for
+what cannot be a static list (it depends on `env`, or on a condition): what it
+registers has no typed name. A module refers to other services by class, never
+by name.
 
 ## Files
 

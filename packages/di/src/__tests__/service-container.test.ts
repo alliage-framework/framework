@@ -9,7 +9,14 @@ import {
   AlreadyRegisteredError,
   UnhandledDependencyType,
 } from '../service-container';
-import { service, instanceOf, allInstancesOf, parameter, Dependency } from '../dependencies';
+import {
+  service,
+  instanceOf,
+  allInstancesOf,
+  parameter,
+  defineService,
+  Dependency,
+} from '../dependencies';
 import { describe, it, expect, vi } from 'vitest';
 
 describe('dependency-injection/service-container', () => {
@@ -80,6 +87,20 @@ describe('dependency-injection/service-container', () => {
       it('should throw an error is the service is already registered', () => {
         expect(() => sc.registerService('dummy_service_3', DummyService3)).toThrow(
           AlreadyRegisteredError,
+        );
+      });
+    });
+
+    describe('#register', () => {
+      it('should register the service of a definition', () => {
+        const sc = new ServiceContainer();
+        sc.register(defineService('dummy_service_3', DummyService3));
+        sc.register(defineService('dummy_service_2', DummyService2, [instanceOf(DummyService3)]));
+
+        const ds2 = sc.getService('dummy_service_2' as any);
+        expect(ds2).toBeInstanceOf(DummyService2);
+        expect(dummyServiceConstructorMock2).toHaveBeenLastCalledWith(
+          sc.getService('dummy_service_3' as any),
         );
       });
     });

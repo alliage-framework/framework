@@ -43,7 +43,7 @@ describe('webserver-express', () => {
         const serviceContainer = new ServiceContainer();
         const registerServiceSpy = vi.spyOn(serviceContainer, 'registerService');
 
-        module.registerServices(serviceContainer);
+        module.provides.forEach((definition) => serviceContainer.register(definition));
 
         expect(registerServiceSpy).toHaveBeenCalledWith(
           'webserver-express-adapter',

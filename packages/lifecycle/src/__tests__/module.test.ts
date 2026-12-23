@@ -1,8 +1,9 @@
 import { INITIALIZATION_CONTEXT, Arguments, PrimitiveContainer } from '@alliage/framework';
-import { ServiceContainer } from '@alliage/di';
+import { defineService, ServiceContainer } from '@alliage/di';
 import { describe, it, expect, vi } from 'vitest';
 
 import { AbstractLifeCycleAwareModule } from '../module';
+import { EventManager } from '../event-manager';
 import {
   INIT_EVENTS,
   INSTALL_EVENTS,
@@ -34,9 +35,10 @@ describe('lifecycle/module', () => {
     const lcaModule = new LifeCycleAwareModule();
     const pc = new PrimitiveContainer({});
     const sc = new ServiceContainer();
-    const eventManagerMock = {
+    // Modules look the event manager up by its class
+    const eventManagerMock = Object.assign(Object.create(EventManager.prototype), {
       on: vi.fn(),
-    };
+    });
 
     pc.set('service_container', sc);
     sc.addService('event_manager', eventManagerMock);
@@ -70,6 +72,53 @@ describe('lifecycle/module', () => {
         eventManagerMock.on.mock.calls[0][1](preInitEvent);
         expect(registerServicesMock).toHaveBeenCalledTimes(1);
         expect(registerServicesMock).toHaveBeenCalledWith(sc, 'test');
+      });
+    });
+
+    describe('#provides', () => {
+      class DummyService {}
+      const providedEventHandler = () => {};
+
+      class ProvidingModule extends AbstractLifeCycleAwareModule {
+        provides = [
+          defineService('dummy_service', DummyService),
+          { eventHandlers: { [BUILD_EVENTS.PRE_BUILD]: providedEventHandler, unused: undefined } },
+        ];
+
+        getEventHandlers() {
+          return { [INIT_EVENTS.INIT]: fakeEventHandler };
+        }
+      }
+
+      it('should register the provided services on PRE_INIT and listen to the provided event handlers', () => {
+        eventManagerMock.on.mockClear();
+        const container = new ServiceContainer();
+        container.addService('event_manager', eventManagerMock);
+        const primitiveContainer = new PrimitiveContainer({});
+        primitiveContainer.set('service_container', container);
+
+        new ProvidingModule().onInit(Arguments.create(), 'test', primitiveContainer);
+        expect(eventManagerMock.on.mock.calls).toEqual([
+          [INIT_EVENTS.PRE_INIT, expect.anything()],
+          [BUILD_EVENTS.PRE_BUILD, providedEventHandler],
+          [INIT_EVENTS.INIT, fakeEventHandler],
+        ]);
+
+        eventManagerMock.on.mock.calls[0][1](
+          new LifeCycleInitEvent(INIT_EVENTS.PRE_INIT, {
+            context: INITIALIZATION_CONTEXT.RUN,
+            env: 'test',
+            serviceContainer: container,
+            args: Arguments.create(),
+          }),
+        );
+        expect(container.getInstanceOf(DummyService)).toBeInstanceOf(DummyService);
+      });
+
+      it('should initially be empty', () => {
+        class BasicModule extends AbstractLifeCycleAwareModule {}
+
+        expect(new BasicModule().provides).toEqual([]);
       });
     });
 

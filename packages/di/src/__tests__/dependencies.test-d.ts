@@ -11,8 +11,6 @@ import {
   InstanceOfDependency,
   parameter,
   ParameterDependency,
-  service,
-  ServiceDependency,
 } from '../dependencies.js';
 import { ServiceContainer } from '../service-container.js';
 
@@ -69,7 +67,7 @@ describe('dependency-injection/types', () => {
             ParameterDependency<string>,
             InstanceOfDependency<Mailer>,
             AllInstancesOfDependency<Mailer[]>,
-            ReturnType<typeof service>,
+            ReturnType<typeof parameter>,
           ]
         >
       >().toEqualTypeOf<[string, Mailer, Mailer[], any]>();
@@ -83,11 +81,11 @@ describe('dependency-injection/types', () => {
         instanceOf(AbstractLogger),
         allInstancesOf(Mailer),
       ]);
-      // A subclass, an optional parameter, a dependency by name
+      // A subclass, an optional parameter
       container.registerService('notifier', Notifier, [
         typed<string>(),
         instanceOf(ConsoleLogger),
-        service('mailers'),
+        typed<Mailer[]>(),
         typed<number>(),
       ]);
     });
@@ -107,7 +105,7 @@ describe('dependency-injection/types', () => {
       // @ts-expect-error the constructor has four parameters
       container.registerService('notifier', Notifier, [parameter('prefix'), instanceOf(AbstractLogger), allInstancesOf(Mailer), parameter('retries'), parameter('extra')]);
       // @ts-expect-error the constructor has no parameter
-      container.registerService('no_dependency', NoDependency, [service('logger')]);
+      container.registerService('no_dependency', NoDependency, [instanceOf(AbstractLogger)]);
     });
 
     it('should reject a wrong order', () => {
@@ -155,8 +153,6 @@ describe('dependency-injection/types', () => {
 
     it('should keep accepting an explicit type', () => {
       expectTypeOf(container.getInstanceOf<AbstractLogger>(ConsoleLogger)).toEqualTypeOf<AbstractLogger>();
-      expectTypeOf(container.getDependency<Mailer>(service('mailer'))).toEqualTypeOf<Mailer>();
-      expectTypeOf(service('mailer')).toEqualTypeOf<ServiceDependency<any>>();
     });
   });
 });

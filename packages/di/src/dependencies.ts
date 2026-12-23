@@ -161,6 +161,19 @@ export function defineService(
   return { kind: 'service', name, ctor, dependencies };
 }
 
+// What a module class lists in `provides`. Nothing for a module without the property, and
+// nothing for `any` (a module TypeScript cannot resolve), which would otherwise open the
+// registries to every name
+type Provides<M> = 0 extends 1 & M
+  ? never
+  : M extends { provides: ReadonlyArray<infer D> }
+    ? D
+    : never;
+
+// Only a definition whose name is known as a literal gives a name to the registries: the
+// `provides` a module inherits untouched from its base class is typed with `string`
+type Literal<N extends string> = string extends N ? never : N;
+
 // The type a definition listed in `provides` carries
 type Provided<D> = D extends { readonly [TYPE]?: infer T } ? T : never;
 
@@ -168,13 +181,11 @@ type Provided<D> = D extends { readonly [TYPE]?: infer T } ? T : never;
  * The services, by name, that the module class `M` lists in its `provides`
  * property. Only meant for the generated `alliage-modules.d.ts`.
  */
-export type ServicesOf<M> = M extends { provides: ReadonlyArray<infer D> }
-  ? { [S in Extract<D, { kind: 'service'; name: string }> as S['name']]: Provided<S> }
-  : // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-    {};
+export type ServicesOf<M> = Provides<M> extends infer D
+  ? { [S in Extract<D, { kind: 'service'; name: string }> as Literal<S['name']>]: Provided<S> }
+  : never;
 
 /** The same for the configurations of `M`: each one is the parameter named after it. */
-export type ParametersOf<M> = M extends { provides: ReadonlyArray<infer D> }
-  ? { [C in Extract<D, { kind: 'config'; name: string }> as C['name']]: Provided<C> }
-  : // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-    {};
+export type ParametersOf<M> = Provides<M> extends infer D
+  ? { [C in Extract<D, { kind: 'config'; name: string }> as Literal<C['name']>]: Provided<C> }
+  : never;

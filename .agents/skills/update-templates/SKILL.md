@@ -31,7 +31,9 @@ Remember what makes this different from other changes: whatever is in
    `package.json` (`dependencies` for runtime modules, `devDependencies` for
    the `development`-only ones), `alliage-modules.json` (entry with `module`,
    `deps`, `envs` from the module's manifest, and the MD5 of its version as
-   `hash`), and the module's default file in `config/`
+   `hash`), `alliage-modules.d.ts` (regenerate it with `generateModulesTypes`
+   of the built `@alliage/module-installer`, from the new `alliage-modules.json`),
+   and the module's default file in `config/`
    ([module installer](/.agents/context/modules/module-installer.md#idempotence-the-hash)).
 4. **Versions bumped?** Update the ranges in `package.json`, the hashes in
    `alliage-modules.json`, and regenerate the template's `yarn.lock` with

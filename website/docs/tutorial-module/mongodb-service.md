@@ -57,19 +57,17 @@ Update `src/index.ts` to register the service and manage its lifecycle:
 
 ```typescript
 import { AbstractLifeCycleAwareModule, RUN_EVENTS, LifeCycleRunEvent } from "@alliage/lifecycle";
-import { parameter, ServiceContainer } from "@alliage/di";
+import { defineService, parameter } from "@alliage/di";
 import { CONFIG_EVENTS, loadConfig, validators } from "@alliage/config-loader";
 import { CONFIG_NAME, schema } from "./config.js";
 import { MongoDBService } from "./mongodb-service.js";
 
-// Gives its type to the service wherever it is looked up by name
-declare module "@alliage/di" {
-  interface ServiceRegistry {
-    "mongodb-service": MongoDBService;
-  }
-}
-
 export default class MongoDBModule extends AbstractLifeCycleAwareModule {
+  // The MongoDB service and its configuration: the module registers what is listed here
+  provides = [
+    defineService("mongodb-service", MongoDBService, [parameter(CONFIG_NAME)]),
+  ];
+
   getEventHandlers() {
     return {
       [CONFIG_EVENTS.LOAD]: loadConfig(
@@ -87,13 +85,6 @@ export default class MongoDBModule extends AbstractLifeCycleAwareModule {
         await mongodbService.close();
       },
     };
-  }
-
-  registerServices(container: ServiceContainer) {
-    // Register the MongoDB service with its configuration
-    container.registerService("mongodb-service", MongoDBService, [
-      parameter(CONFIG_NAME),
-    ]);
   }
 }
 
@@ -121,7 +112,7 @@ export class MyService {
 }
 ```
 
-The service can also be injected by its name. Thanks to the `ServiceRegistry` declaration of the module, `service("mongodb-service")` and `getService("mongodb-service")` are typed as `MongoDBService` in any application that installs the module, without repeating the type:
+The service can also be injected by its name. Because the module lists it in `provides`, installing the module in an application adds it to the generated `alliage-modules.d.ts`, and `service("mongodb-service")` and `getService("mongodb-service")` are typed as `MongoDBService` there, without repeating the type:
 
 ```typescript
 import { service } from "@alliage/di";

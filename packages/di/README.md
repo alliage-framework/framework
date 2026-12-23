@@ -113,7 +113,7 @@ serviceContainer.registerService('user_repository', UserRepository, [
 serviceContainer.registerService('user_repository', UserRepository, [instanceOf(DatabaseService)]);
 ```
 
-`instanceOf()` and `allInstancesOf()` know the type they resolve to. `service()` and `parameter()` do not, and are accepted for any parameter: only their position is checked.
+`instanceOf()` and `allInstancesOf()` know the type they resolve to, and so does `service()`, from the [`ServiceRegistry`](#typed-names). `parameter()` does not yet, and is accepted for any parameter: only its position is checked.
 
 #### JavaScript Example:
 
@@ -158,7 +158,7 @@ serviceContainer.registerService(
 #### TypeScript Example:
 
 ```ts
-import { service } from '@alliage/di';
+import { instanceOf, parameter } from '@alliage/di';
 
 interface Config {
   host: string;
@@ -196,14 +196,22 @@ class UserRepository {
 serviceContainer.registerService(
   'database_service',
   DatabaseService,
-  [service('config_service')]
+  [parameter('database')]
 );
 
 serviceContainer.registerService(
   'user_repository',
   UserRepository,
-  [service('database_service')]
+  [instanceOf(DatabaseService)]
 );
+```
+
+### `register(definition: ServiceDefinition)`
+
+Registers the service described by a definition created with [`defineService`](#defineservicename-string-constructor-class-dependencies-dependency). This is what happens to every definition a module lists in its `provides` property; call it yourself only from a module that does not extend `AbstractLifeCycleAwareModule`.
+
+```ts
+serviceContainer.register(defineService('user_repository', UserRepository, [instanceOf(DatabaseService)]));
 ```
 
 ### `addService(name: string, service: object)`
@@ -276,15 +284,14 @@ const user = userRepository.findById(42);
 #### TypeScript Example:
 
 ```ts
-// A name declared in the ServiceRegistry gives its type by itself
+// The type comes from the name: no type argument
 const eventManager = serviceContainer.getService('event_manager'); // EventManager
 
-// Any other name is still accepted, with the type you give
-const userRepository = serviceContainer.getService<UserRepository>('user_repository');
-
-// Use the service
-const user = userRepository.findById(42);
+// Does not compile: no installed module provides a service of that name
+serviceContainer.getService('event_manger');
 ```
+
+Only the names of the [`ServiceRegistry`](#typed-names) are accepted. A service that is not in it, such as one your application declares with `@Service`, is looked up by its class with `getInstanceOf`.
 
 ### `getInstanceOf(ctor: Class)`
 
@@ -410,10 +417,9 @@ const allRepositories = serviceContainer.getDependency(allInstancesOf(Repository
 ```ts
 import { service, parameter, instanceOf, allInstancesOf } from '@alliage/di';
 import { Repository } from './Repository.js';
-import { LoggerService } from './LoggerService.js';
 
 // Get different kinds of dependencies with type information
-const logger = serviceContainer.getDependency<LoggerService>(service('logger'));
+const eventManager = serviceContainer.getDependency(service('event_manager'));
 const apiKey = serviceContainer.getDependency<string>(parameter('api_key'));
 // instanceOf() and allInstancesOf() carry their type: no type argument needed
 const repository = serviceContainer.getDependency(instanceOf(Repository));
@@ -443,7 +449,7 @@ The `@alliage/di` module provides different types of dependencies that can be in
 
 ### `service(name: string)`
 
-Creates a dependency reference to a service by name. When the name is declared in the [`ServiceRegistry`](#typed-service-names), the dependency carries the type of the service (`service('event_manager')` is a `ServiceDependency<EventManager>`); for any other name you may give it yourself (`service<Logger>('logger')`).
+Creates a dependency reference to a service by name. In TypeScript the name must be one of the [`ServiceRegistry`](#typed-names), and the dependency carries the type of the service: `service('event_manager')` is a `ServiceDependency<EventManager>`. For a service that is not in the registry, use `instanceOf()`.
 
 ### `instanceOf(constructor: Class)`
 
@@ -461,12 +467,71 @@ The path can be either:
 - A string path like `'database.credentials.username'`
 - A function that receives all parameters and returns the desired value
 
+### `defineService(name: string, constructor: Class, dependencies: Dependency[])`
+
+Describes a service as one value: its name, its class and its dependencies, which are checked against the constructor exactly as [`registerService`](#registerservicename-string-constructor-constructor-dependencies-dependency) checks them. A module lists its definitions in its `provides` property:
+
+```ts
+import { AbstractLifeCycleAwareModule, EventManager } from '@alliage/lifecycle';
+import { defineService, instanceOf } from '@alliage/di';
+
+import { DatabaseService } from './database-service.js';
+
+export default class DatabaseModule extends AbstractLifeCycleAwareModule {
+  provides = [defineService('database_service', DatabaseService, [instanceOf(EventManager)])];
+}
+```
+
+The base class registers them, and the list is the only place where the name, the class and the dependencies of the service are written: the applications that install the module get `'database_service'` typed as `DatabaseService` from it (see [Typed names](#typed-names)).
+
 ### Types
 
 Every descriptor is a `Dependency<T>`, where `T` is the type of the value that will be injected. `Class<T>` is any class, abstract or not, whose instances are `T`. Two helper types are exported for code that builds lists of dependencies:
 
 - `DepsFor<ConstructorParameters<typeof MyService>>`: the list a constructor requires
 - `Injected<Dependencies>`: the values a list injects
+
+## Typed names
+
+`ServiceRegistry` and `ParameterRegistry` are two interfaces that map the names an application can use to their types. `service(name)` and `getService(name)` only accept the names of the first one and take their type from it.
+
+Nobody writes into them by hand. Each time a module is installed, `@alliage/module-installer` writes an `alliage-modules.d.ts` file next to `alliage-modules.json`, which fills the registries with what every registered module lists in its `provides` property:
+
+```ts
+// alliage-modules.d.ts (generated, commit it)
+import type { ParametersOf, ServicesOf } from '@alliage/di';
+import type Module0 from '@alliage/lifecycle';
+import type Module1 from '@alliage/webserver';
+
+declare module '@alliage/di' {
+  interface ServiceRegistry extends ServicesOf<Module0>, ServicesOf<Module1> {}
+  interface ParameterRegistry extends ParametersOf<Module0>, ParametersOf<Module1> {}
+}
+```
+
+So the names depend on the modules registered in the project, not on what a file happens to import:
+
+```ts
+service('event_manager'); // ServiceDependency<EventManager>
+serviceContainer.getService('web-process'); // WebProcess
+service('event_manger'); // compile error
+```
+
+Things to know:
+
+- **The file must be part of your TypeScript project.** The `tsconfig.json` copied by `@alliage/typescript` includes it; in an older project add `"alliage-modules.d.ts"` to `include`. Without it, no service name compiles.
+- **Inside a module the registry is empty** (it only holds `service_container`): a module does not know which other modules an application registers. Refer to a service by its class there: `instanceOf(EventManager)`, `getInstanceOf(EventManager)`.
+- **The services of your application are not in the registry.** Inject them by class (`instanceOf(MessageFactory)`). To use one by name anyway, declare it yourself in any source file:
+
+  ```ts
+  declare module '@alliage/di' {
+    interface ServiceRegistry {
+      message_factory: MessageFactory;
+    }
+  }
+  ```
+- A module registered by a local path, and what a module registers imperatively in `registerServices()`, are not in the generated file.
+- The registry is the same for every environment: a service of a development-only module is accepted in code that runs in production.
 
 ### Default Dependencies
 
@@ -619,12 +684,11 @@ export default class MyModule extends AbstractModule {
     serviceContainer.registerService(
       'database_service',
       DatabaseService,
-      [service('config_service')]
+      [instanceOf(ConfigService)]
     );
     
     // Use services
-    // Or declare 'database_service' in the ServiceRegistry and drop the type argument
-    const dbService = serviceContainer.getService<DatabaseService>('database_service');
+    const dbService = serviceContainer.getInstanceOf(DatabaseService);
     dbService.query('SELECT * FROM users');
     
     // Freeze the container

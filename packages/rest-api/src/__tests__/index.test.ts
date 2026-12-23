@@ -88,7 +88,7 @@ describe("rest-api", () => {
       );
 
       beforeAll(() => {
-        module.registerServices(serviceContainer);
+        module.provides.forEach((definition) => serviceContainer.register(definition));
       });
 
       it("should register the metadata manager", () => {
@@ -123,14 +123,16 @@ describe("rest-api", () => {
       it("should register the validator", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-validator",
-          Validator
+          Validator,
+          []
         );
       });
 
       it("should register the json parser middleware", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-json-parser-middleware",
-          JSONParserMiddleware
+          JSONParserMiddleware,
+          []
         );
       });
 

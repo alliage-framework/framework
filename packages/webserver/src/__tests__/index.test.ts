@@ -51,7 +51,7 @@ describe('webserver', () => {
         const serviceContainer = new ServiceContainer();
         const registerServiceSpy = vi.spyOn(serviceContainer, 'registerService');
 
-        module.registerServices(serviceContainer);
+        module.provides.forEach((definition) => serviceContainer.register(definition));
 
         expect(registerServiceSpy).toHaveBeenCalledWith('web-process', WebProcess, [
           parameter(CONFIG_NAME),

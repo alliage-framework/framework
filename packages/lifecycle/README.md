@@ -104,7 +104,7 @@ serviceContainer.registerService('my_service', MyService, [service('event_manage
 
 **TypeScript**
 ```ts
-import { service } from '@alliage/di';
+import { instanceOf } from '@alliage/di';
 import { EventManager } from '@alliage/lifecycle';
 
 class MyService {
@@ -118,8 +118,10 @@ class MyService {
 }
 
 // Register the service with the injected EventManager
-serviceContainer.registerService('my_service', MyService, [service('event_manager')]);
+serviceContainer.registerService('my_service', MyService, [instanceOf(EventManager)]);
 ```
+
+In the TypeScript code of an application, `service('event_manager')` works as well and is typed as `EventManager` ([typed names](../di#typed-names)); a module refers to it by its class, as above.
 
 The EventManager's API is similar to `EventEmitter` but allows for async listeners that execute sequentially. It offers these key methods:
 
@@ -476,12 +478,14 @@ The `AbstractLifecycleAwareModule` extends `AbstractModule` to simplify listenin
 
 You can use it instead of `AbstractModule` when creating your modules by implementing:
 
+- `provides` _(optional)_: The list of what the module brings to the application, each described once as a value: its services ([`defineService`](../di#defineservicename-string-constructor-class-dependencies-dependency)) and its configurations. The services are registered for you before `registerServices()` is called, and the applications that install the module get their names typed from this list ([typed names](../di#typed-names))
 - `getEventHandlers()`: Returns event listeners mapped to event types
-- `registerServices(serviceContainer: ServiceContainer, env: string)` _(optional)_: Registers services or sets parameters in the service container
+- `registerServices(serviceContainer: ServiceContainer, env: string)` _(optional)_: Registers services or sets parameters in the service container, for what cannot be listed in `provides` (a service that depends on the environment, for example). What is registered here has no typed name in the applications
 
 **JavaScript**
 ```js
 import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS } from '@alliage/lifecycle';
+import { defineService } from '@alliage/di';
 import { MyService } from './MyService.js';
 
 export default class MyModule extends AbstractLifeCycleAwareModule {
@@ -494,9 +498,7 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
   }
 
   // Register services
-  registerServices(serviceContainer, env) {
-    serviceContainer.registerService('my_service', MyService, []);
-  }
+  provides = [defineService('my_service', MyService)];
 
   handleInit = (event) => {
     // Handle initialization
@@ -511,7 +513,7 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
 **TypeScript**
 ```ts
 import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS, LifeCycleInitEvent, LifeCycleRunEvent } from '@alliage/lifecycle';
-import { ServiceContainer } from '@alliage/di';
+import { defineService } from '@alliage/di';
 import { MyService } from './MyService.js';
 
 export default class MyModule extends AbstractLifeCycleAwareModule {
@@ -524,9 +526,7 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
   }
 
   // Register services
-  registerServices(serviceContainer: ServiceContainer, env: string): void {
-    serviceContainer.registerService('my_service', MyService, []);
-  }
+  provides = [defineService('my_service', MyService)];
 
   handleInit = (event: LifeCycleInitEvent): void => {
     // Handle initialization

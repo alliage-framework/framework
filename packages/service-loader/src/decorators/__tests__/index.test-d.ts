@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import { allInstancesOf, instanceOf, parameter, service } from '@alliage/di';
+import { allInstancesOf, instanceOf, parameter } from '@alliage/di';
 
 import { Service } from '../index.js';
 
@@ -26,7 +26,7 @@ describe('service-loader/decorators/types', () => {
         ) {}
       }
 
-      @Service('child', [service('mailer')])
+      @Service('child', [instanceOf(Mailer)])
       class Child extends AbstractLogger {
         constructor(public mailer: Mailer) {
           super();
