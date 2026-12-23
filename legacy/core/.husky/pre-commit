@@ -1,2 +1,0 @@
-nx run-many --target=update-manifest --all --parallel
-git add .

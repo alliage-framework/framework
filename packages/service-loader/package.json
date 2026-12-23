@@ -16,18 +16,21 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/alliage-framework/core.git"
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/service-loader"
   },
   "author": "bo.lebon@gmail.com",
   "license": "GNU",
   "bugs": {
-    "url": "https://github.com/alliage-framework/core/issues"
+    "url": "https://github.com/alliage-framework/framework/issues"
   },
-  "homepage": "https://github.com/alliage-framework/core#readme",
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/service-loader#readme",
   "alliageManifest": {
     "type": "module",
     "dependencies": [
@@ -50,17 +53,17 @@
     "json-schema-to-ts": "^3.1.1"
   },
   "devDependencies": {
-    "@alliage/config-loader": "^0.1.0-beta.8",
-    "@alliage/di": "^0.1.0-beta.8",
-    "@alliage/lifecycle": "^0.1.0-beta.8",
-    "@alliage/module-installer": "^0.1.0-beta.8",
-    "json-schema-to-ts": "^3.1.1"
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^"
   },
   "peerDependencies": {
-    "@alliage/config-loader": "^0.1.0-beta.8",
-    "@alliage/di": "^0.1.0-beta.8",
-    "@alliage/framework": "^1.0.0-beta.3",
-    "@alliage/lifecycle": "^0.1.0-beta.8",
-    "@alliage/module-installer": "^0.1.0-beta.8"
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^"
   }
 }

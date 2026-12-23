@@ -4,7 +4,7 @@ This module provides enhanced granularity for Alliage events, making it easier t
 
 ## Dependencies
 
-- [@alliage/di](../dependency-injection)
+- [@alliage/di](../di)
 
 ## Installation
 
@@ -37,7 +37,7 @@ Add the following to your `alliage-modules.json` file:
 
 ### EventManager
 
-The EventManager is a service automatically injected into the [service container](../dependency-injection#service-container).
+The EventManager is a service automatically injected into the [service container](../di#service-container).
 
 You can access it directly in your Alliage module:
 
@@ -441,7 +441,7 @@ eventManager.on(RUN_EVENTS.POST_RUN, (event: LifeCycleRunEvent) => console.log('
 
 This is the event object received in any `INIT_EVENTS` listener.
 
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../dependency-injection#service-container)
+- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
 - `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
 
@@ -449,7 +449,7 @@ This is the event object received in any `INIT_EVENTS` listener.
 
 This is the event object received in any `INSTALL_EVENTS` listener.
 
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../dependency-injection#service-container)
+- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
 - `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
 - `getContext(): INITIALIZATION_CONTEXT`: Returns the initialization context (`INITIALIZATION_CONTEXT.INSTALL`, `INITIALIZATION_CONTEXT.BUILD`, or `INITIALIZATION_CONTEXT.RUN`)
@@ -458,7 +458,7 @@ This is the event object received in any `INSTALL_EVENTS` listener.
 
 This is the event object received in any `BUILD_EVENTS` listener.
 
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../dependency-injection#service-container)
+- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
 - `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
 
@@ -466,7 +466,7 @@ This is the event object received in any `BUILD_EVENTS` listener.
 
 This is the event object received in any `RUN_EVENTS` listener.
 
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../dependency-injection#service-container)
+- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
 - `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
 

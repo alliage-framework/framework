@@ -1,14 +1,10 @@
-import { defineConfig } from 'vitest/config';
+import { defineProject } from 'vitest/config';
 
-export default defineConfig({
+export default defineProject({
   test: {
+    name: 'framework',
+    globals: true,
     environment: 'node',
-    include: ['**/__tests__/**/*.test.ts'],
-    exclude: ['node_modules'],
-    coverage: {
-      provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/__tests__/**', 'src/**/__mocks__/**'],
-    },
+    include: ['src/**/__tests__/**/*.test.ts'],
   },
-}); 
+});

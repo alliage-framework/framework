@@ -1,40 +1,10 @@
 {
+  "extends": "./tsconfig.build.json",
   "compilerOptions": {
-    /* Basic Options */
-    "target": "es2018",
-    "module": "NodeNext",
-    "lib": [
-      "ESNext"
-    ],
-    "sourceMap": true,
-    "declaration": true,
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "baseUrl": "./src",
-    /* Strict Type-Checking Options */
-    "strict": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
-    "strictFunctionTypes": true,
-    "strictPropertyInitialization": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
-    /* Additional Checks */
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    /* Module Resolution Options */
-    "moduleResolution": "NodeNext",
-    "esModuleInterop": true,
-    /* Advanced Options */
-    "resolveJsonModule": true,
+    "rootDir": ".",
+    "noEmit": true,
+    "types": ["node", "vitest/globals"]
   },
-  "exclude": [
-    "**/__tests__/**",
-    "**/__mocks__/**",
-    "integration-tests/**",
-    "vitest.config.ts",
-    "dist/**"
-  ],
+  "include": ["src/**/*.ts", "integration-tests/**/*.ts", "vitest.config.ts"],
+  "exclude": ["dist", "**/.alliage-sandboxes/**"]
 }

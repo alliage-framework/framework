@@ -5,7 +5,7 @@ A powerful build pipeline system for Alliage applications that streamlines your 
 ## Dependencies
 
 - [@alliage/lifecycle](../lifecycle)
-- [@alliage/config-loader](../configuration-loader)
+- [@alliage/config-loader](../config-loader)
 - [@alliage/module-installer](../module-installer)
 
 ## Installation

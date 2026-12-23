@@ -1,4 +1,4 @@
-import Ajv from 'ajv';
+import { Ajv } from 'ajv';
 import { FromSchema, JSONSchema } from 'json-schema-to-ts';
 export abstract class AbstractTask<Schema extends JSONSchema = JSONSchema> {
   getParamsSchema(): Schema {
@@ -31,7 +31,7 @@ export class UnknownTaskError extends Error {
 }
 
 export function validateParams(taskName: string, schema: JSONSchema, params: unknown) {
-  const ajv = new Ajv({ allErrors: true, strictKeywords: true, logger: false });
+  const ajv = new Ajv({ allErrors: true, strictSchema: true, logger: false });
   const res = ajv.validate(schema, params);
   if (!res) {
     throw new TaskParamsValidationError(taskName, ajv.errors);

@@ -4,10 +4,10 @@ Simplify your application architecture with automatic import and registration of
 
 ## Dependencies
 
-- [@alliage/di](../dependency-injection) - Dependency injection system
+- [@alliage/di](../di) - Dependency injection system
 - [@alliage/lifecycle](../lifecycle) - Application lifecycle management 
 - [@alliage/module-installer](../module-installer) - Module installation utilities
-- [@alliage/config-loader](../configuration-loader) - Configuration management
+- [@alliage/config-loader](../config-loader) - Configuration management
 
 ## Installation
 

@@ -1,7 +1,0 @@
-.DS_Store
-node_modules
-packages/**/dist
-.alliage-sandboxes
-coverage
-.npmrc
-.nx

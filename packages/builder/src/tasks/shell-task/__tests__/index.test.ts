@@ -1,5 +1,5 @@
 import { exec } from 'child_process';
-import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 
 import { EventManager } from '@alliage/lifecycle';
 

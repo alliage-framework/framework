@@ -243,9 +243,9 @@ describe('builder', () => {
         expect(error?.taskName).toEqual('dummy_task');
         expect(error?.errors).toEqual([
           {
-            dataPath: '.test',
+            instancePath: '/test',
             keyword: 'type',
-            message: 'should be number',
+            message: 'must be number',
             params: { type: 'number' },
             schemaPath: '#/properties/test/type',
           },

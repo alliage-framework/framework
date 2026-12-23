@@ -16,24 +16,26 @@
   "types": "dist/index.d.ts",
   "repository": {
     "type": "git",
-    "url": "https://github.com/alliage-framework/core.git"
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/events-listener-loader"
   },
   "author": "bo.lebon@gmail.com",
   "license": "GNU",
   "bugs": {
-    "url": "https://github.com/alliage-framework/core/issues"
+    "url": "https://github.com/alliage-framework/framework/issues"
   },
-  "homepage": "https://github.com/alliage-framework/core#readme",
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/events-listener-loader#readme",
   "peerDependencies": {
-    "@alliage/di": "^0.1.0-beta.8",
-    "@alliage/framework": "^1.0.0-beta.3",
-    "@alliage/lifecycle": "^0.1.0-beta.8",
-    "@alliage/service-loader": "^0.1.0-beta.8"
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/service-loader": "workspace:^"
   },
   "devDependencies": {
-    "@alliage/di": "^0.1.0-beta.8",
-    "@alliage/lifecycle": "^0.1.0-beta.8",
-    "@alliage/service-loader": "^0.1.0-beta.8",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/service-loader": "workspace:^",
     "json-schema-to-ts": "^3.1.1"
   },
   "alliageManifest": {
@@ -43,5 +45,10 @@
       "@alliage/lifecycle",
       "@alliage/service-loader"
     ]
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
   }
 }

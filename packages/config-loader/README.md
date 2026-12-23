@@ -201,7 +201,7 @@ credentials: '$(WEBSERVER_CREDENTIALS:json?{"username": "johndoe", "password": "
 
 ### Accessing Configuration Parameters
 
-Once loaded, the configuration is injected into the [service container parameters](../dependency-injection#parameterpath-string--parameters-object--stringbooleannumberobjectarray), allowing you to access them in your services:
+Once loaded, the configuration is injected into the [service container parameters](../di#parameterpath-string--parameters-object--stringbooleannumberobjectarray), allowing you to access them in your services:
 
 #### JavaScript Example
 

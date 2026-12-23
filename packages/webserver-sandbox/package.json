@@ -15,25 +15,34 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alliage-framework/web.git"
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/webserver-sandbox"
   },
   "author": "bo.lebon@gmail.com",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/alliage-framework/web/issues"
+    "url": "https://github.com/alliage-framework/framework/issues"
   },
-  "homepage": "https://github.com/alliage-framework/web#readme",
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/webserver-sandbox#readme",
   "peerDependencies": {
-    "@alliage/framework": "^1.0.0-beta.3",
-    "@alliage/sandbox": "^1.0.0-beta.4",
-    "@alliage/webserver": "0.1.0-beta.2"
+    "@alliage/framework": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/webserver": "workspace:^"
   },
   "dependencies": {
     "axios": "^1.9.0",
     "get-port": "^7.1.0"
+  },
+  "devDependencies": {
+    "@alliage/framework": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/webserver": "workspace:^",
+    "nock": "^14.0.4"
   }
 }

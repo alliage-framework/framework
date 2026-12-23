@@ -4,10 +4,10 @@ This module allows you to define executable processes through Alliage's run scri
 
 ## Dependencies
 
-- [@alliage/di](../dependency-injection)
+- [@alliage/di](../di)
 - [@alliage/lifecycle](../lifecycle)
 - [@alliage/service-loader](../service-loader)
-- [@alliage/config-loader](../configuration-loader)
+- [@alliage/config-loader](../config-loader)
 
 ## Installation
 

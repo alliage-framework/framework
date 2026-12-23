@@ -16,18 +16,21 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/alliage-framework/web.git"
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/webserver"
   },
   "author": "bo.lebon@gmail.com",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/alliage-framework/web/issues"
+    "url": "https://github.com/alliage-framework/framework/issues"
   },
-  "homepage": "https://github.com/alliage-framework/web#readme",
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/webserver#readme",
   "alliageManifest": {
     "type": "module",
     "dependencies": [
@@ -45,12 +48,20 @@
     }
   },
   "peerDependencies": {
-    "@alliage/config-loader": "^0.1.0-beta.6",
-    "@alliage/framework": "^1.0.0-beta.3",
-    "@alliage/module-installer": "^0.1.0-beta.6",
-    "@alliage/process-manager": "^0.1.0-beta.6"
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^"
   },
   "dependencies": {
     "json-schema-to-ts": "^3.1.1"
+  },
+  "devDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^"
   }
 }

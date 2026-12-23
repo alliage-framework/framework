@@ -1,0 +1,32 @@
+{
+  "name": "alliage",
+  "private": true,
+  "type": "module",
+  "description": "Monorepo of the Alliage framework",
+  "repository": "https://github.com/alliage-framework/framework.git",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "nx run-many -t build",
+    "clean": "nx run-many -t clean",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test:unit": "vitest run --coverage",
+    "test": "pnpm lint && pnpm build && pnpm test:unit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.27.0",
+    "@types/node": "^22.15.29",
+    "@vitest/coverage-v8": "^3.2.4",
+    "eslint": "^9.27.0",
+    "globals": "^16.0.0",
+    "nx": "^21.1.2",
+    "prettier": "^3.5.3",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.33.0",
+    "vitest": "^3.2.4"
+  }
+}

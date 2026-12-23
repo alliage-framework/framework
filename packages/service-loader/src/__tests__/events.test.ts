@@ -7,7 +7,7 @@ import {
   ServiceLoaderBeforeOneEvent,
   ServiceLoaderAfterOneEvent,
 } from '../events';
-import { service, instanceOf } from '../../../dependency-injection/src/dependencies';
+import { service, instanceOf } from '../../../di/src/dependencies';
 
 describe('service-loader/events', () => {
   describe('ServiceLoaderBeforeAllEvent', () => {

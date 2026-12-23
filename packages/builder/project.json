@@ -1,8 +1,0 @@
-{
-  "name": "@alliage/builder",
-  "targets": {
-    "build": {},
-    "clean": {},
-    "update-manifest": {}
-  }
-}

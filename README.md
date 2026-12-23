@@ -3,9 +3,35 @@
 Monorepo of the [Alliage framework](packages/framework/README.md), gathering what used to live in
 separate repositories of the `alliage-framework` organization.
 
-> **Migration in progress.** The sources and their history have been imported, but the workspace is
-> not wired yet: each package still carries the manifest, lockfile and CI files of its original
-> repository, and nothing can be installed, built or released from the root.
+> **Migration in progress.** Packages install, build, lint and pass their unit tests from the root.
+> Integration tests, CI, releases, the application templates and the website are not wired yet.
+
+## Getting started
+
+Requires Node.js 20+ and [pnpm](https://pnpm.io) 10.
+
+```bash
+pnpm install
+pnpm build        # builds every package in dependency order (Nx, cached)
+pnpm lint
+pnpm test:unit    # all packages; packages must be built first
+pnpm test         # lint + build + unit tests
+```
+
+To work on a single package:
+
+```bash
+pnpm nx build @alliage/webserver          # builds it and what it depends on
+pnpm --filter @alliage/webserver test:unit
+```
+
+Packages depend on each other through `workspace:^` ranges, which pnpm replaces with the real
+version when publishing. Shared settings live in `tsconfig.base.json`, `eslint.config.js`,
+`.prettierrc` and `vitest.config.ts`; each package only has a `tsconfig.build.json`, a
+`tsconfig.json` and a `vitest.config.ts`.
+
+`@alliage/rest-api` needs a generated OpenAPI schema that is not committed. Generate it once with
+`pnpm --filter @alliage/rest-api download-openapi-schema` before building that package.
 
 ## Layout
 
@@ -20,7 +46,7 @@ separate repositories of the `alliage-framework` organization.
 | `packages/create-app-cli` | `@alliage/create-app-cli` | `create-app-cli` |
 | `dists` | Application templates (`standard`, `web`, `rest`) | `dists` |
 | `website` | Documentation site | `alliage-framework.github.io` |
-| `legacy/{core,web}` | Root tooling, CI and integration tests of the former `core` and `web` workspaces, kept as reference until the workspace is wired | `core`, `web` |
+| `integration-tests/{core,web}` | Cross-package integration tests of the former `core` and `web` workspaces (not wired yet) | `core`, `web` |
 
 Two core packages were renamed on import to match their npm names: `dependency-injection` became
 `di` and `configuration-loader` became `config-loader`.

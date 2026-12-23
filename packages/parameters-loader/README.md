@@ -8,10 +8,10 @@ This module creates a centralized parameters storage system that any part of you
 
 ## Dependencies
 
-- [@alliage/di](../dependency-injection) - Dependency injection system
+- [@alliage/di](../di) - Dependency injection system
 - [@alliage/lifecycle](../lifecycle) - Application lifecycle management
 - [@alliage/module-installer](../module-installer) - Module installation utilities
-- [@alliage/config-loader](../configuration-loader) - Configuration loading system
+- [@alliage/config-loader](../config-loader) - Configuration loading system
 
 ## Installation
 

@@ -67,9 +67,9 @@ describe('builder/tasks/abstract-task', () => {
       expect(error?.taskName).toEqual('test_task');
       expect(error?.errors).toEqual([
         {
-          dataPath: '',
+          instancePath: '',
           keyword: 'type',
-          message: 'should be number',
+          message: 'must be number',
           params: {
             type: 'number',
           },

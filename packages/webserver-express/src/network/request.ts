@@ -152,7 +152,7 @@ export class Request<P = Params, Q = Params, B = any> extends AbstractRequest<P,
     return this;
   }
 
-  getReadableStream() {
+  getReadableStream(): NativeRequest {
     return this.nativeRequest;
   }
 
@@ -166,7 +166,7 @@ export class Request<P = Params, Q = Params, B = any> extends AbstractRequest<P,
     return this;
   }
 
-  getNativeRequest() {
+  getNativeRequest(): NativeRequest {
     return this.nativeRequest;
   }
 }

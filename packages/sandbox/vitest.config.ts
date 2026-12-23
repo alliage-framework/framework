@@ -1,17 +1,10 @@
-/// <reference types="vitest" />
-import { defineConfig } from 'vitest/config';
+import { defineProject } from 'vitest/config';
 
-export default defineConfig({
-  root: '.',
+export default defineProject({
   test: {
+    name: 'sandbox',
     globals: true,
     environment: 'node',
-    include: ['**/__tests__/**/*.test.ts'],
-    exclude: ['node_modules'],
-    coverage: {
-      provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/__tests__/**'],
-    }
-  }
+    include: ['src/**/__tests__/**/*.test.ts'],
+  },
 });

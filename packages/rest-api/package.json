@@ -15,18 +15,19 @@
   "publishConfig": {
     "access": "public"
   },
-  "repository": "https://github.com/alliage-framework/rest-api.git",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/rest-api"
+  },
   "author": "Boris LEBON <bo.lebon@gmail.com>",
   "license": "MIT",
   "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run",
     "download-openapi-schema": "sh scripts/download-openapi-schema.sh",
-    "lint": "eslint . --ext .ts",
-    "test:unit": "__ALLIAGE_REST_API_MODULE_PATH__=\"$PWD/src\" NODE_ENV=test vitest run --coverage",
-    "test:integration": "NODE_ENV=test vitest run --config ./integration-tests/vitest.config.ts",
-    "test": "yarn lint && yarn test:unit",
-    "clean": "rm -rf ./dist",
-    "build": "yarn clean && tsc -p tsconfig.build.json",
-    "semantic-release": "semantic-release"
+    "test:integration": "NODE_ENV=test vitest run --config ./integration-tests/vitest.config.ts"
   },
   "alliageManifest": {
     "type": "module",
@@ -53,43 +54,28 @@
     }
   },
   "devDependencies": {
-    "@alliage/builder": "^0.1.0-beta.6",
-    "@alliage/config-loader": "^0.1.0-beta.6",
-    "@alliage/core": "^0.1.0-beta.3",
-    "@alliage/di": "^0.1.0-beta.6",
-    "@alliage/framework": "^1.0.0-beta.4",
-    "@alliage/lifecycle": "^0.1.0-beta.6",
-    "@alliage/module-installer": "^0.1.0-beta.6",
-    "@alliage/process-manager": "^0.1.0-beta.6",
-    "@alliage/sandbox": "^1.0.0-beta.4",
-    "@alliage/service-loader": "^0.1.0-beta.6",
-    "@alliage/typescript": "^1.0.0-beta.5",
-    "@alliage/webserver": "^0.1.0-beta.1",
-    "@alliage/webserver-express": "^0.1.0-beta.1",
-    "@alliage/webserver-sandbox": "^0.1.0-beta.1",
-    "@semantic-release/changelog": "^6.0.3",
-    "@semantic-release/git": "^10.0.1",
-    "@types/jest": "^29.5.14",
+    "@alliage/builder": "workspace:^",
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/service-loader": "workspace:^",
+    "@alliage/typescript": "workspace:^",
+    "@alliage/webserver": "workspace:^",
+    "@alliage/webserver-express": "workspace:^",
+    "@alliage/webserver-sandbox": "workspace:^",
     "@types/js-yaml": "^4.0.9",
-    "@types/node": "^22.15.29",
+    "@types/json-schema": "^7.0.15",
     "@types/swagger-ui-dist": "^3.30.5",
-    "@typescript-eslint/eslint-plugin": "^8.33.0",
-    "@typescript-eslint/parser": "^8.33.0",
-    "@vitest/coverage-v8": "^3.1.4",
-    "eslint": "^9.27.0",
     "express": "^5.1.0",
-    "jest": "^29.7.0",
     "js-yaml": "^4.1.0",
     "json-schema": "^0.4.0",
-    "json-schema-to-typescript": "^15.0.4",
-    "json2ts": "^0.0.7",
-    "prettier": "^3.5.3",
     "quicktype": "^23.2.6",
-    "semantic-release": "^24.2.5",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
-    "typescript-eslint": "^8.33.0",
-    "vitest": "^3.1.4"
+    "typescript": "^5.8.3"
   },
   "dependencies": {
     "@types/send": "^0.17.5",
@@ -103,7 +89,11 @@
     "ts-morph": "^26.0.0"
   },
   "peerDependencies": {
-    "@alliage/typescript": "^1.0.0-beta.5",
-    "@alliage/webserver": "^0.1.0-beta.1"
-  }
+    "@alliage/typescript": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  },
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/rest-api#readme"
 }

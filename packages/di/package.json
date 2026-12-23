@@ -15,29 +15,33 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/alliage-framework/core.git"
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/di"
   },
   "author": "bo.lebon@gmail.com",
   "license": "GNU",
   "bugs": {
-    "url": "https://github.com/alliage-framework/core/issues"
+    "url": "https://github.com/alliage-framework/framework/issues"
   },
-  "homepage": "https://github.com/alliage-framework/core#readme",
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/di#readme",
   "alliageManifest": {
     "type": "module",
     "dependencies": []
   },
   "peerDependencies": {
-    "@alliage/framework": "^1.0.0-beta.3"
+    "@alliage/framework": "workspace:^"
   },
   "dependencies": {
     "lodash.get": "^4.4.2"
   },
   "devDependencies": {
+    "@alliage/framework": "workspace:^",
     "@types/lodash.get": "^4.4.9",
     "json-schema-to-ts": "^3.1.1"
   }

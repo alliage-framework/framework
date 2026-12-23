@@ -1,9 +1,0 @@
-{
-  "name": "@alliage/webserver-express",
-  "targets": {
-    "build": {},
-    "clean": {},
-    "update-manifest": {},
-    "update-deps": {}
-  }
-}

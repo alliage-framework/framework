@@ -4,7 +4,7 @@ Create event listeners in your Alliage application with minimal configuration an
 
 ## Dependencies
 
-- [@alliage/di](../dependency-injection)
+- [@alliage/di](../di)
 - [@alliage/lifecycle](../lifecycle)
 - [@alliage/service-loader](../service-loader)
 

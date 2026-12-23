@@ -1,15 +1,13 @@
-import { defineConfig } from 'vitest/config';
+import { resolve } from 'node:path';
+import { defineProject } from 'vitest/config';
 
-export default defineConfig({
+export default defineProject({
   test: {
+    name: 'rest-api',
+    globals: true,
     environment: 'node',
-    include: ['**/__tests__/**/*.test.ts'],
-    exclude: ['node_modules'],
+    include: ['src/**/__tests__/**/*.test.ts'],
     testTimeout: 10000,
-    coverage: {
-      provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/__tests__/**', 'src/**/__mocks__/**', 'src/generated/**'],
-    },
+    env: { __ALLIAGE_REST_API_MODULE_PATH__: resolve(import.meta.dirname, 'src') },
   },
-}); 
+});
