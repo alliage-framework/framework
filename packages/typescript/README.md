@@ -36,6 +36,8 @@ To do so, update the "alliage:run:dev" script in your `package.json` to make it 
 alliage-scripts run --use-typescript --env=development
 ```
 
+The command ends with the exit code of what it runs: a failing build or process fails it too.
+
 ### Compile for production
 
 To compile the code for production, you'll need to add the following configuration to your `config/builder.yaml` file.

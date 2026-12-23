@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import type { NoParamCallback, PathLike } from 'fs';
 import { describe, it, beforeEach, afterEach, expect, vi, type MockedFunction } from 'vitest';
-import { getBinaryPath } from '../helpers';
+import { getBinaryPath, getModulePath } from '../helpers';
 
 vi.mock('fs', async (importOriginal) => {
   const actual = await importOriginal<typeof fs>();
@@ -121,6 +121,18 @@ describe('helpers', () => {
       expect(error).toBeInstanceOf(Error);
       expect(error?.message).toEqual(
         'Can\'t access "test-bin" binary. Please check it has been properly installed',
+      );
+    });
+  });
+
+  describe('#getModulePath', () => {
+    it("should return the path of a file of one of the application's packages", () => {
+      expect(getModulePath('tsx/cli')).toMatch(/tsx[\\/]dist[\\/]cli\.mjs$/);
+    });
+
+    it('should throw an explicit error if the package is not installed', () => {
+      expect(() => getModulePath('not-installed/cli')).toThrow(
+        'Can\'t access "not-installed/cli". Please check it has been properly installed',
       );
     });
   });

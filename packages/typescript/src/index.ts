@@ -10,10 +10,10 @@ import {
 import { ServiceContainer, defineService, instanceOf } from '@alliage/di';
 import { EventManager } from '@alliage/lifecycle';
 
-import { getBinaryPath } from './helpers.js';
+import { getModulePath } from './helpers.js';
 import { TypeScriptTask } from './tasks/typescript-task/index.js';
 
-const TYPESCRIPT_RUNTIME = 'tsx';
+const TYPESCRIPT_RUNTIME = 'tsx/cli';
 export default class TypeScriptModule extends AbstractModule {
   provides = [defineService('typescript_task', TypeScriptTask, [instanceOf(EventManager)])];
 
@@ -52,9 +52,9 @@ export default class TypeScriptModule extends AbstractModule {
     const watch = parsedArgs.get<boolean>('watch');
     // if the --use-typescript option has been used
     if (useTS) {
-      const typescriptRuntimePath = await getBinaryPath(TYPESCRIPT_RUNTIME);
       const scriptPath = process.argv[1]; // alliage-script path
       const scriptArgs = [
+        getModulePath(TYPESCRIPT_RUNTIME),
         ...(watch ? ['watch'] : []),
         `--tsconfig=${parsedArgs.get('ts-project')}`,
         scriptPath,
@@ -62,13 +62,13 @@ export default class TypeScriptModule extends AbstractModule {
         ...parsedArgs.getRemainingArgs(),
         `--env=${env}`,
       ];
-      // Re-execute the initial command but through NODE_RUNTIME this time
-      const { error } = cp.spawnSync(
-        typescriptRuntimePath,
+      // Re-execute the initial command but through the TypeScript runtime this time, without a
+      // shell: it would interpret what the arguments contain
+      const { error, status } = cp.spawnSync(
+        process.execPath,
         scriptArgs,
         {
           stdio: 'inherit',
-          shell: process.platform === 'win32',
           env: {
             ...process.env,
             // This env variable is meant to be used in the config/services.yaml file
@@ -78,7 +78,8 @@ export default class TypeScriptModule extends AbstractModule {
           },
         },
       );
-      process.exit(error ? 1 : 0);
+      // No status when the command was ended by a signal
+      process.exit(error ? 1 : (status ?? 1));
     }
     container.get<ServiceContainer>('service_container').register(this.provides[0]);
   };

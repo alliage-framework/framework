@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { MockedFunction } from 'vitest';
 
 import TypeScriptModule from '..';
-import { getBinaryPath } from '../helpers';
+import { getModulePath } from '../helpers';
 import { TypeScriptTask } from '../tasks/typescript-task';
 
 vi.mock('../helpers');
@@ -41,15 +41,15 @@ describe('typescript-module', () => {
       const exitSpy = vi.spyOn(process, 'exit');
       const spawnMock = cp.spawnSync as unknown as MockedFunction<typeof cp.spawnSync>;
       const registerServiceSpy = vi.spyOn(serviceContainer, 'registerService');
-      const getBinaryPathMock = getBinaryPath as MockedFunction<typeof getBinaryPath>;
+      const getModulePathMock = getModulePath as MockedFunction<typeof getModulePath>;
 
       process.argv[1] = '/path/to/alliage-script';
 
       beforeEach(() => {
         exitSpy.mockImplementation(() => undefined as never);
-        spawnMock.mockReturnValue({ error: undefined } as SpawnSyncReturns<Buffer>);
+        spawnMock.mockReturnValue({ error: undefined, status: 0 } as SpawnSyncReturns<Buffer>);
         registerServiceSpy.mockImplementation(() => undefined as never);
-        getBinaryPathMock.mockResolvedValue('/path/to/ts-runtime');
+        getModulePathMock.mockReturnValue('/path/to/ts-runtime');
       });
 
       afterEach(() => {
@@ -65,8 +65,9 @@ describe('typescript-module', () => {
         await module.onInit(args, 'test', primitiveContainer);
 
         expect(spawnMock).toHaveBeenCalledWith(
-          '/path/to/ts-runtime',
+          process.execPath,
           [
+            '/path/to/ts-runtime',
             '--tsconfig=tsconfig.json',
             '/path/to/alliage-script',
             'run',
@@ -88,8 +89,8 @@ describe('typescript-module', () => {
         await module.onInit(args, 'test', primitiveContainer);
 
         expect(spawnMock).toHaveBeenCalledWith(
-          '/path/to/ts-runtime',
-          ['--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
+          process.execPath,
+          ['/path/to/ts-runtime', '--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
           expect.objectContaining({
             env: expect.objectContaining({
               ALLIAGE_TS_SERVICES_BASEPATH: 'src',
@@ -107,8 +108,8 @@ describe('typescript-module', () => {
         await module.onInit(args, 'test', primitiveContainer);
 
         expect(spawnMock).toHaveBeenCalledWith(
-          '/path/to/ts-runtime',
-          ['--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
+          process.execPath,
+          ['/path/to/ts-runtime', '--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
           expect.objectContaining({
             env: expect.objectContaining({
               ALLIAGE_TS_SERVICES_BASEPATH: '/path/to/services',
@@ -126,8 +127,8 @@ describe('typescript-module', () => {
         await module.onInit(args, 'test', primitiveContainer);
 
         expect(spawnMock).toHaveBeenCalledWith(
-          '/path/to/ts-runtime',
-          ['--tsconfig=/path/to/tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
+          process.execPath,
+          ['/path/to/ts-runtime', '--tsconfig=/path/to/tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
           expect.objectContaining({
             env: expect.objectContaining({
               ALLIAGE_TS_SERVICES_BASEPATH: 'src',
@@ -144,8 +145,8 @@ describe('typescript-module', () => {
         await module.onInit(args, 'test', primitiveContainer);
 
         expect(spawnMock).toHaveBeenCalledWith(
-          '/path/to/ts-runtime',
-          ['--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
+          process.execPath,
+          ['/path/to/ts-runtime', '--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
           expect.objectContaining({
             env: expect.objectContaining({
               ALLIAGE_TS_SERVICES_BASEPATH: 'src',
@@ -153,6 +154,41 @@ describe('typescript-module', () => {
           }),
         );
         expect(process.exit).toHaveBeenCalledWith(1);
+      });
+
+      it('should exit with the status of the command', async () => {
+        spawnMock.mockReturnValue({ status: 3 } as SpawnSyncReturns<Buffer>);
+
+        await module.onInit(
+          Arguments.create({ script: 'build' }, ['--use-typescript']),
+          'test',
+          primitiveContainer,
+        );
+
+        expect(process.exit).toHaveBeenCalledWith(3);
+      });
+
+      it('should exit with an error if the command was ended by a signal', async () => {
+        spawnMock.mockReturnValue({ status: null } as SpawnSyncReturns<Buffer>);
+
+        await module.onInit(
+          Arguments.create({ script: 'build' }, ['--use-typescript']),
+          'test',
+          primitiveContainer,
+        );
+
+        expect(process.exit).toHaveBeenCalledWith(1);
+      });
+
+      it('should not run the command through a shell', async () => {
+        await module.onInit(
+          Arguments.create({ script: 'run' }, ['--use-typescript', 'a & b']),
+          'test',
+          primitiveContainer,
+        );
+
+        expect(spawnMock.mock.calls[0][2]).not.toHaveProperty('shell');
+        expect(spawnMock.mock.calls[0][1]).toContain('a & b');
       });
 
       it('should just register the typescript_task service if the --use-typescript option is not used', async () => {
@@ -169,10 +205,10 @@ describe('typescript-module', () => {
         const args = Arguments.create({ script: 'run' }, ['--use-typescript']);
         await module.onInit(args, 'test', primitiveContainer);
 
-        expect(getBinaryPathMock).toHaveBeenCalledWith('tsx');
+        expect(getModulePathMock).toHaveBeenCalledWith('tsx/cli');
         expect(spawnMock).toHaveBeenCalledWith(
-          '/path/to/ts-runtime',
-          ['--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
+          process.execPath,
+          ['/path/to/ts-runtime', '--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
           expect.anything(),
         );
       });
@@ -181,10 +217,10 @@ describe('typescript-module', () => {
         const args = Arguments.create({ script: 'run' }, ['--use-typescript', '--watch']);
         await module.onInit(args, 'test', primitiveContainer);
 
-        expect(getBinaryPathMock).toHaveBeenCalledWith('tsx');
+        expect(getModulePathMock).toHaveBeenCalledWith('tsx/cli');
         expect(spawnMock).toHaveBeenCalledWith(
-          '/path/to/ts-runtime',
-          ['watch', '--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
+          process.execPath,
+          ['/path/to/ts-runtime', 'watch', '--tsconfig=tsconfig.json', '/path/to/alliage-script', 'run', '--env=test'],
           expect.anything(),
         );
       });
