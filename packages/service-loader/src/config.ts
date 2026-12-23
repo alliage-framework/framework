@@ -1,3 +1,4 @@
+import { defineConfig } from '@alliage/config-loader';
 import { z } from 'zod';
 
 export const CONFIG_NAME = 'services';
@@ -7,10 +8,6 @@ export const schema = z.strictObject({
   exclude: z.array(z.string()).optional(),
 });
 
-export type Config = z.infer<typeof schema>;
+export const config = defineConfig(CONFIG_NAME, schema);
 
-declare module '@alliage/di' {
-  interface ParameterRegistry {
-    [CONFIG_NAME]: Config;
-  }
-}
+export type Config = z.infer<typeof schema>;

@@ -324,7 +324,7 @@ repositories.forEach(repo => {
 
 ### `getParameter(path: string)`
 
-Retrieves a parameter value by path. In TypeScript, the type of the value is read from the [`ParameterRegistry`](#typed-parameters).
+Retrieves a parameter value by path, or by [definition](#by-definition). In TypeScript, the value is [typed](#typed-parameters).
 
 #### Parameters:
 
@@ -435,46 +435,38 @@ The path can be either:
 - A string path like `'database.credentials.username'`
 - A function that receives all parameters and returns the desired value
 
+`parameter(definition)` and `parameter(definition, select)` do the same from a [parameter definition](#by-definition).
+
 ### Typed parameters
 
-In TypeScript, `ParameterRegistry` is an interface that maps parameter names to their types. It contains `environment: string`, and whoever sets a parameter can add it:
+In TypeScript, a parameter can carry its type in two ways.
+
+#### By definition
+
+A `ParameterDefinition<T>` is a value that names a parameter and tells the compiler its type. `defineConfig()` of [`@alliage/config-loader`](../config-loader#defining-the-configuration-once) returns one for a configuration file.
 
 ```ts
-declare module '@alliage/di' {
-  interface ParameterRegistry {
-    database: {
-      host: string;
-      port: number;
-      credentials?: { username: string; password: string };
-    };
-  }
-}
+import { config } from './config.js'; // defineConfig('database', schema)
+
+parameter(config);                               // ParameterDependency<{ host: string; port: number }>
+parameter(config, (database) => database.port);  // ParameterDependency<number>
+serviceContainer.getParameter(config).host;      // string
+parameter(config, (database) => database.prot);  // compile error
 ```
 
-From then on, everywhere this declaration is visible:
+#### By name
+
+`ParameterRegistry` is an interface that maps parameter names to their types. A path that starts with a name it declares is typed, nested values included:
 
 ```ts
-parameter('database.port');                              // ParameterDependency<number>
-parameter('database.credentials.username');              // ParameterDependency<string>
-parameter((parameters) => parameters.database.host);     // ParameterDependency<string>
-serviceContainer.getParameter('database.port');          // number
-serviceContainer.setParameter('database', { host: 1 });  // compile error: not the declared type
-parameter('database.prot');                              // compile error: no such path
+parameter('environment');                        // ParameterDependency<string>
+serviceContainer.getParameter('environment');    // string
+parameter('environment.name');                   // compile error: no such path
 ```
 
-- Optional values lose their `undefined`: reading a parameter that is not set throws an `UnknownParameterError` instead of returning.
-- Array items are typed with the dotted syntax (`'hosts.0'`); the bracket syntax (`'hosts[0]'`) works but is typed `any`.
-- A name that is not declared stays usable and is typed `any`, as are the keys an open type (an index signature of `unknown`) does not list.
-- `ParameterValue<'database.port'>` gives the type of a path.
+`environment` is the only name it declares for now. A name it does not declare stays usable and is typed `any`, so pass the type yourself (`getParameter<string>('api_key')`) or let the constructor of your service give it. `ParameterValue<'some.path'>` gives the type of a path.
 
-Modules that load a configuration with `@alliage/config-loader` declare it this way, so `parameter('webserver.port')` is typed from the module's schema: see [its documentation](../config-loader#typing-the-configuration).
-
-### Default Dependencies
-
-The service container automatically provides:
-
-- `service('service_container')`: The container itself
-- `parameter('environment')`: The current execution environment from the `--env` argument
+In both forms, optional values lose their `undefined`: reading a parameter that is not set throws an `UnknownParameterError` instead of returning.
 
 ## Complete Example
 

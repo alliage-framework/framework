@@ -1,5 +1,11 @@
-import { parameter, ParameterDependency, ServiceContainer } from '../index.js';
+import {
+  parameter,
+  ParameterDefinition,
+  ParameterDependency,
+  ServiceContainer,
+} from '../index.js';
 
+// What the file generated in an application does with the modules it loads
 declare module '../dependencies.js' {
   interface ParameterRegistry {
     strict: {
@@ -12,6 +18,8 @@ declare module '../dependencies.js' {
 }
 
 const typeOf = <T>(dependency: ParameterDependency<T>) => dependency as T;
+
+declare const definition: ParameterDefinition<{ port: number; host?: string }>;
 
 describe('di/parameters types', () => {
   const container = new ServiceContainer();
@@ -45,6 +53,14 @@ describe('di/parameters types', () => {
       expectTypeOf(typeOf(parameter('strict' as string))).toBeAny();
     });
 
+    it('should take the type of a definition', () => {
+      expectTypeOf(typeOf(parameter(definition))).toEqualTypeOf<{ port: number; host?: string }>();
+      expectTypeOf(typeOf(parameter(definition, (value) => value.port))).toEqualTypeOf<number>();
+      expectTypeOf(typeOf(parameter(definition, (value) => value.host))).toEqualTypeOf<string>();
+      // @ts-expect-error not in the definition
+      parameter(definition, (value) => value.prot);
+    });
+
     it('should take the type of a getter', () => {
       expectTypeOf(
         typeOf(parameter((parameters) => parameters.strict.server.port)),
@@ -59,6 +75,10 @@ describe('di/parameters types', () => {
       expectTypeOf(container.getParameter('undeclared')).toBeAny();
       // @ts-expect-error unknown key
       container.getParameter('strict.server.prot');
+    });
+
+    it('should type getParameter from a definition', () => {
+      expectTypeOf(container.getParameter(definition).port).toEqualTypeOf<number>();
     });
 
     it('should still let the caller give the type', () => {

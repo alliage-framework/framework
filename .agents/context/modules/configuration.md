@@ -8,53 +8,55 @@ description: 'How a module declares, validates and reads its YAML configuration;
 `packages/config-loader` loads `config/<name>.yaml` files of the application,
 validates them and stores each as a service container **parameter** named
 `<name>`. `packages/parameters-loader` is the smallest use of it:
-`config/parameters.yaml`, free-form, for the application's own values.
+`config/parameters.yaml`, free-form, for the application's own values. Its
+type is the `ApplicationParameters` interface, open by default, which an
+application augments to describe its own file; the description is trusted,
+the file is only validated to be an object.
 
 ## Declaring a configuration
 
 `src/config.ts`:
 
 ```ts
-export const CONFIG_NAME = 'builder'; // → config/builder.yaml, parameter('builder')
+export const CONFIG_NAME = 'builder'; // → config/builder.yaml, parameter named 'builder'
 export const schema = z.strictObject({ tasks: z.array(/* … */) });
+export const config = defineConfig(CONFIG_NAME, schema);
 export type Config = z.infer<typeof schema>;
-
-// Ties the parameter name to the type the schema produces
-declare module '@alliage/di' {
-  interface ParameterRegistry {
-    [CONFIG_NAME]: Config;
-  }
-}
 ```
 
 In the module:
 
 ```ts
-[CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
+[CONFIG_EVENTS.LOAD]: loadConfig(config),
 ```
 
-and afterwards `serviceContainer.getParameter(CONFIG_NAME)`, or
-`parameter(CONFIG_NAME)` as a service dependency. The schema is a
-[Zod 4](https://zod.dev) schema and the `Config` type is inferred from it, so
-the schema is the single source.
-
-The `declare module` block is what makes the parameter typed: it adds the
-configuration to the
-[parameter registry](/.agents/context/modules/dependency-injection.md#typed-parameters)
-of `@alliage/di`, so `parameter('builder.tasks')` and `getParameter` are typed
-from the schema, with no cast, and a path that does not exist in a strict
-schema does not compile. TypeScript cannot derive that link from the
-`loadConfig` call itself, hence the declaration; `loadConfig` closes the loop
-by requiring a validator that returns the declared type, so the two cannot
-drift apart. A name that is not declared still loads, typed `any`. The block
-sits in `config.ts`, which the module's `index.ts` re-exports, so an
-application gets it by importing anything from the module. `@alliage/di` must
-then be a peer dependency of the module. A module that writes one declares `zod` in
+and afterwards `serviceContainer.getParameter(config)`, or `parameter(config)`
+and `parameter(config, (c) => c.tasks)` as a service dependency — all typed as
+the schema's output, with no cast. The schema is a [Zod 4](https://zod.dev)
+schema and both the definition and the `Config` type are inferred from it, so
+the schema is the single source. A module that writes one declares `zod` in
 its own `dependencies` (pnpm is strict, and the inferred types end up in the
 published `.d.ts`).
 
-`validators.zod` is the only built-in validator; `loadConfig` also accepts any
-`(configPath, config) => config` function. The parameter that gets stored is
+`defineConfig(name, schema)` returns a `ConfigDefinition`: `kind: 'config'`,
+the literal `name`, the `validator`, and `eventHandlers` holding its own
+`CONFIG_EVENTS.LOAD` handler (what `loadConfig(config)` returns), so that
+something that knows nothing of `config-loader` can subscribe it. It is a
+[`ParameterDefinition`](/.agents/context/modules/dependency-injection.md#typed-parameters)
+of `@alliage/di`, which is why `parameter()` and `getParameter()` accept it.
+
+**Inside a module, read a configuration by its definition, not by its name.**
+`parameter('builder.tasks')` is typed from the
+[parameter registry](/.agents/context/modules/dependency-injection.md#typed-parameters),
+which a module's own build does not fill; a module must not add itself to it
+with `declare module '@alliage/di'` either (the name would be declared twice,
+and deriving the entry from the module's own definitions is a type cycle).
+`CONFIG_NAME`, `schema` and `Config` stay exported: they are public API.
+
+`loadConfig(name, validator)` still exists for a configuration without a
+definition: `validators.zod(schema)` is the only built-in validator, and any
+`(configPath, config) => config` function is accepted. Its parameter is then
+untyped. The parameter that gets stored is
 **what the schema returns**, not the parsed YAML:
 
 - `z.object` silently drops the keys it does not list — do not use it for a
@@ -106,7 +108,7 @@ POST_LOAD
 
 Because files are loaded on `INIT`, a configuration is **not available in
 `registerServices()`** (which runs on `PRE_INIT`). Depend on it lazily with
-`parameter(CONFIG_NAME)`; do not read it while registering.
+`parameter(config)`; do not read it while registering.
 
 ## Environment variables
 

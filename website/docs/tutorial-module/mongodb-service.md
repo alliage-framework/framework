@@ -58,17 +58,14 @@ Update `src/index.ts` to register the service and manage its lifecycle:
 ```typescript
 import { AbstractLifeCycleAwareModule, RUN_EVENTS, LifeCycleRunEvent } from "@alliage/lifecycle";
 import { parameter, ServiceContainer } from "@alliage/di";
-import { CONFIG_EVENTS, loadConfig, validators } from "@alliage/config-loader";
-import { CONFIG_NAME, schema } from "./config.js";
+import { CONFIG_EVENTS, loadConfig } from "@alliage/config-loader";
+import { config } from "./config.js";
 import { MongoDBService } from "./mongodb-service.js";
 
 export default class MongoDBModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(
-        CONFIG_NAME,
-        validators.zod(schema)
-      ),
+      [CONFIG_EVENTS.LOAD]: loadConfig(config),
       // Connect to MongoDB when the application starts
       [RUN_EVENTS.PRE_RUN]: async (event: LifeCycleRunEvent) => {
         const mongodbService = event.getServiceContainer().getInstanceOf<MongoDBService>(MongoDBService);
@@ -85,7 +82,7 @@ export default class MongoDBModule extends AbstractLifeCycleAwareModule {
   registerServices(container: ServiceContainer) {
     // Register the MongoDB service with its configuration
     container.registerService(MongoDBService, MongoDBService, [
-      parameter(CONFIG_NAME),
+      parameter(config),
     ]);
   }
 }

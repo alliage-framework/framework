@@ -14,7 +14,7 @@ parameter.
 
 ```ts
 container.registerService('web-process', WebProcess, [
-  parameter('webserver'),                    // a parameter, by path
+  parameter(config),                         // a parameter, by definition or by path
   instanceOf(AbstractAdapter as Constructor), // the service that is an instance of a class
   allInstancesOf(AbstractController as Constructor), // every such service, as an array
   service('event_manager'),                  // a service, by name
@@ -24,7 +24,8 @@ container.setParameter('webserver', config);
 ```
 
 The dependencies are passed to the constructor in order. `parameter()` takes a
-dotted path (`'webserver.port'`) or a getter function, and carries the type
+definition (with an optional selector), a dotted path (`'webserver.port'`) or
+a getter function, and carries the type
 of the value ([typed parameters](#typed-parameters)).
 
 Applications declare services with `@Service(name, dependencies)`
@@ -33,29 +34,37 @@ Applications declare services with `@Service(name, dependencies)`
 
 ## Typed parameters
 
-`ParameterRegistry` (`packages/di/src/dependencies.ts`) is an interface mapping
-parameter names to their types. It holds `environment: string`; every module
-adds its configuration by augmenting it
-([how](/.agents/context/modules/configuration.md#declaring-a-configuration)).
-From it:
+A parameter gets its type in one of two ways.
 
-- `parameter('webserver.port')` is a `ParameterDependency<number>`,
-  `getParameter('webserver.port')` returns a `number`, and
-  `setParameter('webserver', …)` checks its value. `ParameterValue<Path>` is
-  the type behind all three.
-- Under a declared name, a path that leads nowhere is a compile error
-  (`parameter('builder.taks')`). `undefined` is removed from the result:
-  reading a missing value throws `UnknownParameterError`, it never returns.
-- What the registry does not describe is `any`, not an error and not
-  `unknown`: an undeclared name (names are public API, third-party modules
-  must keep compiling), the unlisted keys of a loose object (all of
-  `parameters.*`), the bracket syntax (`'list[0]'`; `'list.0'` is typed).
-  `any` so that such a parameter can still be passed to a typed constructor
-  argument.
+**By definition.** A `ParameterDefinition<T>` is a value holding the
+parameter's `name` and, for the compiler only, its type. `parameter(definition)`,
+`parameter(definition, (value) => value.port)` and `getParameter(definition)`
+are typed from it. `defineConfig()` of `@alliage/config-loader` creates one
+per configuration
+([how](/.agents/context/modules/configuration.md#declaring-a-configuration)).
+This is the form modules use.
+
+**By name.** `ParameterRegistry` (`packages/di/src/dependencies.ts`) is an
+interface mapping parameter names to their types, from which
+`parameter('webserver.port')`, `getParameter('webserver.port')` and
+`setParameter('webserver', …)` are typed; `ParameterValue<Path>` is the type
+behind them. It only holds `environment: string`: it is meant to be filled
+per application, from the modules that application loads, not by the modules
+themselves — never add a `declare module '@alliage/di'` block to a module.
+
+- Under a declared name, a path that leads nowhere is a compile error.
+  `undefined` is removed from the result: reading a missing value throws
+  `UnknownParameterError`, it never returns.
+- What the registry does not describe is `any`: an undeclared name, the
+  unlisted keys of a loose object, the bracket syntax (`'list[0]'`; `'list.0'`
+  is typed). For undeclared names this is **temporary**: they become a
+  compile error once the registry is generated for applications. Until then
+  an error would break every `parameter('parameters.…')` with no way to
+  declare it.
 - `getParameter<T>(path)` still overrides the type, for an undeclared name.
 
-An interface is used because it is the one TypeScript construct several
-packages can add to; do not replace it with a type alias. The types are
+An interface is used because it is the one TypeScript construct that can be
+added to from outside; do not replace it with a type alias. The types are
 asserted in `packages/di/src/__tests__/parameters.test-d.ts`
 ([type tests](/.agents/context/project/testing.md#unit-tests)).
 

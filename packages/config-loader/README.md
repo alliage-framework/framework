@@ -122,15 +122,14 @@ The `loadConfig` function takes two parameters:
 1. The name of your configuration file (without the `.yaml` extension)
 2. A validation function that you can create using the `validators.zod` helper
 
-#### Typing the configuration
+#### Defining the configuration once
 
-In TypeScript, declare the type of the configuration next to its schema by adding it to the `ParameterRegistry` of `@alliage/di`:
+Instead of giving `loadConfig` a name and a validator, you can describe the configuration as a value with `defineConfig` and use that value everywhere:
 
 ```typescript
 // config.ts
+import { defineConfig } from '@alliage/config-loader';
 import { z } from 'zod';
-
-export const CONFIG_NAME = 'webserver';
 
 export const schema = z.strictObject({
   host: z.string(),
@@ -141,22 +140,42 @@ export const schema = z.strictObject({
   })
 });
 
-export type Config = z.infer<typeof schema>;
+// The file name, the schema and the type of the configuration, in one value
+export const config = defineConfig('webserver', schema);
+```
 
-declare module '@alliage/di' {
-  interface ParameterRegistry {
-    [CONFIG_NAME]: Config;
+```typescript
+// MyModule.ts
+import { AbstractLifeCycleAwareModule, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
+import { ServiceContainer, parameter } from '@alliage/di';
+import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
+import { config } from './config.js';
+import { MyService } from './MyService.js';
+
+export default class MyModule extends AbstractLifeCycleAwareModule {
+  getEventHandlers() {
+    return {
+      // Loads and validates config/webserver.yaml
+      [CONFIG_EVENTS.LOAD]: loadConfig(config),
+      [INIT_EVENTS.POST_INIT]: (event: LifeCycleInitEvent) => {
+        const { port } = event.getServiceContainer().getParameter(config); // port: number
+      }
+    };
+  }
+
+  registerServices(serviceContainer: ServiceContainer) {
+    serviceContainer.registerService('my_service', MyService, [
+      parameter(config),                                       // the whole configuration
+      parameter(config, (c) => c.port),                        // number
+      parameter(config, (c) => c.credentials.username)         // string
+    ]);
   }
 }
 ```
 
-The type is inferred from the schema, so the schema remains the only description of the configuration. With this declaration:
+In TypeScript, the configuration is typed as what the schema produces, without writing the type or the name a second time: `parameter(config, (c) => c.prot)` does not compile. This is the recommended way for a module to read its own configuration.
 
-- `parameter('webserver.port')` and `serviceContainer.getParameter('webserver.port')` are typed (`number` here), nested paths included;
-- a path that does not exist, such as `parameter('webserver.prot')`, is a compile error;
-- `loadConfig(CONFIG_NAME, validators.zod(schema))` only compiles if the schema produces the declared type.
-
-A configuration that is not declared still works: its parameter is typed `any`. The same goes for the keys a `z.looseObject` schema does not list.
+The definition also exposes `name`, `validator` and `eventHandlers` (its `CONFIG_EVENTS.LOAD` handler, which is what `loadConfig(config)` returns).
 
 ### Validating Configuration Files
 

@@ -1,3 +1,4 @@
+import { defineConfig } from '@alliage/config-loader';
 import { z } from 'zod';
 
 export const CONFIG_NAME = 'webserver-express';
@@ -6,10 +7,6 @@ export const schema = z.looseObject({
   settings: z.record(z.string(), z.unknown()),
 });
 
-export type Config = z.infer<typeof schema>;
+export const config = defineConfig(CONFIG_NAME, schema);
 
-declare module '@alliage/di' {
-  interface ParameterRegistry {
-    [CONFIG_NAME]: Config;
-  }
-}
+export type Config = z.infer<typeof schema>;

@@ -1,6 +1,7 @@
 import {
   Constructor,
   Dependency,
+  ParameterDefinition,
   ParameterDependency,
   service,
   DEPENDENCY,
@@ -123,10 +124,12 @@ export class ServiceContainer {
 
   // The type is read from the ParameterRegistry; `getParameter<T>(path)`
   // still overrides it, for a parameter that is not declared there.
+  public getParameter<T>(definition: ParameterDefinition<T>): Exclude<T, undefined>;
   public getParameter<T = never, P extends string = string>(
     path: ParameterPath<P>,
-  ): [T] extends [never] ? ParameterValue<P> : T {
-    return this.getDependency(parameter<string>(path));
+  ): [T] extends [never] ? ParameterValue<P> : T;
+  public getParameter(path: string | ParameterDefinition<unknown>) {
+    return this.getDependency(parameter(path as string));
   }
 
   public getDependency<T>(dependency: ParameterDependency<T>): T;

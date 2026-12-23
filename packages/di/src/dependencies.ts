@@ -85,6 +85,16 @@ export type ParameterValue<P extends string> = P extends `${string}[${string}`
  */
 export type ParameterPath<P extends string> = [ParameterValue<P>] extends [never] ? never : P;
 
+/**
+ * A parameter declared as a value: its name and, for the compiler only, its
+ * type. `defineConfig()` of `@alliage/config-loader` creates one for a
+ * configuration.
+ */
+export interface ParameterDefinition<T> {
+  readonly name: string;
+  readonly __type?: T;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface ParameterDependency<T = any> {
   type: DEPENDENCY.PARAMETER;
@@ -116,15 +126,35 @@ export function service(name: string): ServiceDependency {
 
 export type ParameterGetter<T = unknown> = (parameters: ParameterRegistry) => T;
 
-export function parameter<P extends string>(path: ParameterPath<P>): ParameterDependency<ParameterValue<P>>;
+export function parameter<T>(
+  definition: ParameterDefinition<T>,
+): ParameterDependency<Exclude<T, undefined>>;
+export function parameter<T, R>(
+  definition: ParameterDefinition<T>,
+  select: (value: T) => R,
+): ParameterDependency<Exclude<R, undefined>>;
+export function parameter<P extends string>(
+  path: ParameterPath<P>,
+): ParameterDependency<ParameterValue<P>>;
 export function parameter<T>(getter: ParameterGetter<T>): ParameterDependency<T>;
-export function parameter(path: string | ParameterGetter): ParameterDependency {
+export function parameter(
+  path: string | ParameterGetter | ParameterDefinition<unknown>,
+  select: (value: unknown) => unknown = (value) => value,
+): ParameterDependency {
   let getter: ParameterGetter;
-  if (typeof path === 'string') {
+  if (typeof path === 'function') {
+    getter = path;
+  } else if (typeof path === 'string') {
     getter = (parameters: ParameterRegistry) => get(parameters, path);
     Object.defineProperty(getter, 'name', { value: path });
   } else {
-    getter = path;
+    const { name } = path;
+    getter = (parameters: ParameterRegistry) => {
+      const value = (parameters as unknown as Record<string, unknown>)[name];
+      // A parameter that is not set is reported as such, not given to `select`
+      return value === undefined ? undefined : select(value);
+    };
+    Object.defineProperty(getter, 'name', { value: name });
   }
   return {
     type: DEPENDENCY.PARAMETER,

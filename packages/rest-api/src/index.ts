@@ -2,7 +2,6 @@ import {
   CONFIG_EVENTS,
   ConfigLoadEvent,
   loadConfig,
-  validators,
 } from "@alliage/config-loader";
 import { instanceOf, parameter, ServiceContainer } from "@alliage/di";
 import {
@@ -20,15 +19,8 @@ import {
   HTTP_METHOD,
 } from "@alliage/webserver";
 
-import {
-  CONFIG_NAME as MAIN_CONFIG_NAME,
-  Config as MainConfig,
-  schema as mainSchema,
-} from "./config/main.js";
-import {
-  CONFIG_NAME as OPENAPI_SPECS_CONFIG_NAME,
-  schema as openapiSpecsSchema,
-} from "./config/openapi-specs.js";
+import { config as mainConfig, Config as MainConfig } from "./config/main.js";
+import { config as openapiSpecsConfig } from "./config/openapi-specs.js";
 import { createHttpError } from "./error.js";
 import { ErrorMiddleware } from "./middleware/error-middleware.js";
 import { JSONParserMiddleware } from "./middleware/json-parser-middleware.js";
@@ -70,11 +62,8 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   }
 
   handleConfigLoadEvent = (event: ConfigLoadEvent) => {
-    loadConfig(MAIN_CONFIG_NAME, validators.zod(mainSchema))(event);
-    loadConfig(
-      OPENAPI_SPECS_CONFIG_NAME,
-      validators.zod(openapiSpecsSchema)
-    )(event);
+    loadConfig(mainConfig)(event);
+    loadConfig(openapiSpecsConfig)(event);
   };
 
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
@@ -85,7 +74,7 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
     this.validator = serviceContainer.getService<Validator>("rest-validator");
     this.eventManager =
       serviceContainer.getService<EventManager>("event_manager");
-    this.config = serviceContainer.getParameter(MAIN_CONFIG_NAME);
+    this.config = serviceContainer.getParameter(mainConfig);
   };
 
   /**
@@ -262,14 +251,17 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   registerServices(serviceContainer: ServiceContainer) {
     serviceContainer.registerService("rest-metadata-manager", MetadataManager, [
       parameter("environment"),
-      parameter(`${MAIN_CONFIG_NAME}.metadata.sources`),
-      parameter(`${MAIN_CONFIG_NAME}.metadata.path`),
-      parameter(`${MAIN_CONFIG_NAME}.development.disableMetadataGeneration`),
+      parameter(mainConfig, (config) => config.metadata.sources),
+      parameter(mainConfig, (config) => config.metadata.path),
+      parameter(
+        mainConfig,
+        (config) => config.development.disableMetadataGeneration
+      ),
     ]);
     serviceContainer.registerService("rest-schema-generator", SchemaGenerator, [
       instanceOf(EventManager),
       instanceOf(MetadataManager),
-      parameter(OPENAPI_SPECS_CONFIG_NAME),
+      parameter(openapiSpecsConfig),
     ]);
     serviceContainer.registerService("rest-validator", Validator);
     serviceContainer.registerService(
@@ -281,12 +273,12 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       parameter("environment"),
     ]);
     serviceContainer.registerService("rest-cors-middleware", CORSMiddleware, [
-      parameter(`${MAIN_CONFIG_NAME}.allowedOrigins`),
+      parameter(mainConfig, (config) => config.allowedOrigins),
     ]);
     serviceContainer.registerService(
       "rest-schema-middleware",
       SchemaMiddleware,
-      [instanceOf(SchemaGenerator), parameter(`${MAIN_CONFIG_NAME}.schema`)]
+      [instanceOf(SchemaGenerator), parameter(mainConfig, (config) => config.schema)]
     );
     serviceContainer.registerService(
       "rest-generate-schema-process",

@@ -77,7 +77,29 @@ webserver:
 
 After defining your parameters, they can be injected into any service through the dependency injection system.
 
-`parameters.yaml` is free-form: it has no schema, so in TypeScript `parameter('parameters.…')` is typed `any` and the constructor of your service is what gives the value its type.
+#### Typing your parameters
+
+`parameters.yaml` is free-form, so by default its values are untyped. In TypeScript you can describe your own file once, by adding to the `ApplicationParameters` interface:
+
+```ts
+// src/parameters.d.ts
+declare module '@alliage/parameters-loader' {
+  interface ApplicationParameters {
+    webserver: { host: string; port: number };
+  }
+}
+```
+
+and read it through the `config` definition this module exports:
+
+```ts
+import { parameter } from '@alliage/di';
+import { config as parameters } from '@alliage/parameters-loader';
+
+parameter(parameters, (p) => p.webserver.port); // ParameterDependency<number>
+```
+
+This description is trusted: the file is only checked to be an object, not validated against it. `parameter('parameters.webserver.port')` keeps working and is typed `any`.
 
 #### JavaScript Example
 

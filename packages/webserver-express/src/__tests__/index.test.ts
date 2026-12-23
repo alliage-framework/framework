@@ -1,22 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { DEPENDENCY, instanceOf, ParameterDependency, ServiceContainer } from '@alliage/di';
-import { validators, loadConfig, CONFIG_EVENTS } from '@alliage/config-loader';
+import { CONFIG_EVENTS } from '@alliage/config-loader';
 import { EventManager } from '@alliage/lifecycle';
 
-import { schema, CONFIG_NAME } from '../config.js';
+import { config, CONFIG_NAME } from '../config.js';
 import WebserverExpressModule from '../index.js';
 import { ExpressAdapter } from '../adapter/index.js';
-
-vi.mock('@alliage/config-loader', async () => {
-  const actual = await vi.importActual('@alliage/config-loader');
-  return {
-    ...actual,
-    validators: {
-      zod: vi.fn(),
-    },
-    loadConfig: vi.fn(),
-  };
-});
 
 describe('webserver-express', () => {
   describe('WebserverExpressModule', () => {
@@ -24,17 +13,9 @@ describe('webserver-express', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to CONFIG_EVENTS.LOAD events', () => {
-        const validateMockReturnValue = () => undefined;
-        const loadConfigMockReturnValue = () => undefined;
-        vi.mocked(validators.zod).mockReturnValueOnce(validateMockReturnValue);
-        vi.mocked(loadConfig).mockReturnValueOnce(loadConfigMockReturnValue);
-
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: loadConfigMockReturnValue,
+          [CONFIG_EVENTS.LOAD]: config.eventHandlers[CONFIG_EVENTS.LOAD],
         });
-
-        expect(validators.zod).toHaveBeenCalledWith(schema);
-        expect(loadConfig).toHaveBeenCalledWith(CONFIG_NAME, validateMockReturnValue);
       });
     });
 

@@ -143,6 +143,16 @@ describe('dependency-injection/service-container', () => {
         expect(sc.getParameter('name')).toEqual('test');
       });
 
+      it('should return the parameter of a definition', () => {
+        expect(sc.getParameter({ name: 'name' })).toEqual('test');
+      });
+
+      it('should throw an error if the parameter of a definition does not exist', () => {
+        expect(() => sc.getParameter({ name: 'unknown' })).toThrow(
+          "The parameter 'unknown' does not exist",
+        );
+      });
+
       it('should throw an error id the parameter does not exist', () => {
         expect(() => sc.getParameter('unknown.foo')).toThrow(UnknownParameterError);
       });
