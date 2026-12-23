@@ -13,10 +13,8 @@ if (process.env.npm_config_argv) {
   const packages = JSON.parse(process.env.npm_config_argv)
     .original.slice(1)
     .filter((arg) => !OPTION_REGEXP.test(arg))
-    .map((pkg) => {
-      const res = PACKAGE_REGEXP.exec(pkg);
-      return res[1];
-    });
+    // What is not a package name (a path, an URL...) is not an Alliage module to install
+    .flatMap((pkg) => PACKAGE_REGEXP.exec(pkg)?.[1] ?? []);
 
   packages.forEach((pkg) => {
     spawnSync(
