@@ -69,7 +69,8 @@ describe('configuration-loader/helpers', () => {
                   dummyBool3: true,
                   dummyBool4: false,
                   dummyBool5: false,
-                  dummyBool6: false,
+                  // Not set: left to the validation of the configuration
+                  dummyBool6: undefined,
                 },
               },
             },

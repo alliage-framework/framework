@@ -159,8 +159,10 @@ validation:
 | `?default` | optional: used when the variable is not set |
 
 `port: "$(PORT:number?8080)"`. The whole value must be the placeholder — it is
-not interpolated inside a longer string. Booleans are false for unset, empty,
-`false` and `0`.
+not interpolated inside a longer string. Booleans are false for empty, `false`
+and `0`. A boolean variable that is **not set** and has no default stays
+`undefined`, like a string: the schema then reports a required option as
+missing, instead of a switch (a validation, HTTPS…) being silently turned off.
 
 The builder has a different, unrelated substitution for task parameters (the
 environment name): [builder](/.agents/context/modules/builder.md#parameters).
