@@ -5,7 +5,7 @@ import {
   INITIALIZATION_CONTEXT,
 } from '@alliage/framework';
 
-import { ServiceContainer } from '@alliage/di';
+import { defineService, ServiceContainer } from '@alliage/di';
 
 import {
   LifeCycleInitEvent,
@@ -16,13 +16,11 @@ import {
 } from './events.js';
 import { EventManager } from './event-manager.js';
 
-declare module '@alliage/di' {
-  interface ServiceRegistry {
-    event_manager: EventManager;
-  }
-}
-
 export default class LifecyleModule extends AbstractModule {
+  // Built by the module itself (see the constructor): the definition gives the service its
+  // name and its type, the instance is added as is
+  provides = [defineService('event_manager', EventManager)];
+
   private eventManager: EventManager;
 
   private serviceContainer!: ServiceContainer;
@@ -43,7 +41,7 @@ export default class LifecyleModule extends AbstractModule {
 
   onInit = async (_args: Arguments, _env: string, container: PrimitiveContainer) => {
     this.serviceContainer = container.get<ServiceContainer>('service_container');
-    this.serviceContainer.addService('event_manager', this.eventManager);
+    this.serviceContainer.addService(this.provides[0].name, this.eventManager);
   };
 
   private async emitInitEvents(context: INITIALIZATION_CONTEXT, payload: LifeCycleEventPayload) {

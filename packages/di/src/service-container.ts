@@ -7,7 +7,7 @@ import {
   allInstancesOf,
   parameter,
   ParameterGetter,
-  ServiceName,
+  ServiceDefinition,
   ServiceRegistry,
 } from './dependencies.js';
 
@@ -23,13 +23,6 @@ interface Service {
   dependencies: Dependency[];
   state: SERVICE_STATE;
 }
-
-// What a name of the ServiceRegistry must be registered with; any other name is unchecked
-type ServiceConstructor<N extends string> = N extends ServiceName
-  ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    new (...args: any) => ServiceRegistry[N]
-  : Constructor;
-type ServiceInstance<N extends string> = N extends ServiceName ? ServiceRegistry[N] : object;
 
 type Parameter = string | number | boolean | Parameter[] | { [key: string]: Parameter };
 
@@ -76,11 +69,7 @@ export class ServiceContainer {
     }
   }
 
-  public registerService<N extends string>(
-    name: N,
-    ctor: ServiceConstructor<N>,
-    dependencies: Dependency[] = [],
-  ) {
+  public registerService(name: string, ctor: Constructor, dependencies: Dependency[] = []) {
     this.throwIfFrozen();
     this.throwIfAlreadyExists(name);
     this.serviceBag.set(name, {
@@ -92,12 +81,16 @@ export class ServiceContainer {
     return this;
   }
 
-  public addService<N extends string>(name: N, instance: ServiceInstance<N>) {
+  public register(definition: ServiceDefinition) {
+    return this.registerService(definition.name, definition.ctor, definition.dependencies);
+  }
+
+  public addService(name: string, instance: object) {
     this.throwIfFrozen();
     this.throwIfAlreadyExists(name);
     this.serviceBag.set(name, {
       instance,
-      ctor: (instance as object).constructor as Constructor,
+      ctor: instance.constructor as Constructor,
       dependencies: [],
       state: SERVICE_STATE.LOADED,
     });
@@ -115,11 +108,8 @@ export class ServiceContainer {
     return this;
   }
 
-  public getService<N extends ServiceName>(name: N): ServiceRegistry[N];
-  // Names missing from the ServiceRegistry stay allowed, with the type the caller gives
-  public getService<T extends object>(name: string): T;
-  public getService(name: string) {
-    return this.getDependency(service(name));
+  public getService<N extends keyof ServiceRegistry>(name: N) {
+    return this.getDependency<ServiceRegistry[N]>(service(name));
   }
 
   public getInstanceOf<T>(ctor: Constructor) {
