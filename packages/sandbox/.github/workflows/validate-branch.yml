@@ -1,0 +1,12 @@
+name: Validate branch
+on:
+  push:
+    branches:
+      - '**'
+      - '!master'
+      - '!beta'
+jobs:
+  build-and-test:
+    uses: ./.github/workflows/build-and-test.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
