@@ -26,6 +26,13 @@ service container and event manager — no kernel is started.
   `test:unit` scripts run without coverage for that reason. New code comes
   with its tests; a line that genuinely cannot be exercised gets a
   `/* v8 ignore … */` comment saying why, as the existing ones do.
+- **Types that are part of the API are tested too.** `packages/di` enables
+  Vitest's `typecheck` for `src/**/__tests__/**/*.test-d.ts`: those files are
+  compiled, not run, and assert types with `expectTypeOf` and
+  `// @ts-expect-error`. They run within `pnpm test:unit`. The ordinary
+  `*.test.ts` files are not type-checked (`ignoreSourceErrors`). A package
+  that gains such types copies the `typecheck` block of
+  `packages/di/vitest.config.ts`.
 - A package's imports of **other** packages resolve to their `dist`
   ([the stale-dist trap](/.agents/context/project/commands.md#the-stale-dist-trap)).
 - `packages/webserver` aliases its own name to `src/index.ts` in its Vitest

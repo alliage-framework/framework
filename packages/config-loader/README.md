@@ -122,6 +122,42 @@ The `loadConfig` function takes two parameters:
 1. The name of your configuration file (without the `.yaml` extension)
 2. A validation function that you can create using the `validators.zod` helper
 
+#### Typing the configuration
+
+In TypeScript, declare the type of the configuration next to its schema by adding it to the `ParameterRegistry` of `@alliage/di`:
+
+```typescript
+// config.ts
+import { z } from 'zod';
+
+export const CONFIG_NAME = 'webserver';
+
+export const schema = z.strictObject({
+  host: z.string(),
+  port: z.number(),
+  credentials: z.strictObject({
+    username: z.string(),
+    password: z.string()
+  })
+});
+
+export type Config = z.infer<typeof schema>;
+
+declare module '@alliage/di' {
+  interface ParameterRegistry {
+    [CONFIG_NAME]: Config;
+  }
+}
+```
+
+The type is inferred from the schema, so the schema remains the only description of the configuration. With this declaration:
+
+- `parameter('webserver.port')` and `serviceContainer.getParameter('webserver.port')` are typed (`number` here), nested paths included;
+- a path that does not exist, such as `parameter('webserver.prot')`, is a compile error;
+- `loadConfig(CONFIG_NAME, validators.zod(schema))` only compiles if the schema produces the declared type.
+
+A configuration that is not declared still works: its parameter is typed `any`. The same goes for the keys a `z.looseObject` schema does not list.
+
 ### Validating Configuration Files
 
 Validation ensures that users don't input invalid parameters that could break your application. There are two ways to validate a configuration file:
@@ -194,7 +230,7 @@ credentials: '$(WEBSERVER_CREDENTIALS:json?{"username": "johndoe", "password": "
 
 ### Accessing Configuration Parameters
 
-Once loaded, the configuration is injected into the [service container parameters](../di#parameterpath-string--parameters-object--stringbooleannumberobjectarray), allowing you to access them in your services:
+Once loaded, the configuration is injected into the [service container parameters](../di#parameterpath-string--parameters-parameterregistry--any), allowing you to access them in your services:
 
 #### JavaScript Example
 

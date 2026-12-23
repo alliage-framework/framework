@@ -324,7 +324,7 @@ repositories.forEach(repo => {
 
 ### `getParameter(path: string)`
 
-Retrieves a parameter value by path.
+Retrieves a parameter value by path. In TypeScript, the type of the value is read from the [`ParameterRegistry`](#typed-parameters).
 
 #### Parameters:
 
@@ -346,7 +346,10 @@ const firstAllowedOrigin = serviceContainer.getParameter('allowed_origins[0]');
 #### TypeScript Example:
 
 ```ts
-// Get a simple parameter with type assertion
+// A parameter declared in the ParameterRegistry is typed
+const environment = serviceContainer.getParameter('environment'); // string
+
+// A parameter that is not declared is typed `any`; give its type explicitly
 const apiKey = serviceContainer.getParameter<string>('api_key');
 
 // Get a nested parameter
@@ -424,13 +427,47 @@ Creates a dependency reference to a service by constructor type. It will match a
 
 Similar to `instanceOf`, but retrieves all matching services as an array.
 
-### `parameter(path: string | (parameters: object) => any)`
+### `parameter(path: string | (parameters: ParameterRegistry) => any)`
 
 Creates a dependency reference to a parameter by path or using a custom getter function.
 
 The path can be either:
 - A string path like `'database.credentials.username'`
 - A function that receives all parameters and returns the desired value
+
+### Typed parameters
+
+In TypeScript, `ParameterRegistry` is an interface that maps parameter names to their types. It contains `environment: string`, and whoever sets a parameter can add it:
+
+```ts
+declare module '@alliage/di' {
+  interface ParameterRegistry {
+    database: {
+      host: string;
+      port: number;
+      credentials?: { username: string; password: string };
+    };
+  }
+}
+```
+
+From then on, everywhere this declaration is visible:
+
+```ts
+parameter('database.port');                              // ParameterDependency<number>
+parameter('database.credentials.username');              // ParameterDependency<string>
+parameter((parameters) => parameters.database.host);     // ParameterDependency<string>
+serviceContainer.getParameter('database.port');          // number
+serviceContainer.setParameter('database', { host: 1 });  // compile error: not the declared type
+parameter('database.prot');                              // compile error: no such path
+```
+
+- Optional values lose their `undefined`: reading a parameter that is not set throws an `UnknownParameterError` instead of returning.
+- Array items are typed with the dotted syntax (`'hosts.0'`); the bracket syntax (`'hosts[0]'`) works but is typed `any`.
+- A name that is not declared stays usable and is typed `any`, as are the keys an open type (an index signature of `unknown`) does not list.
+- `ParameterValue<'database.port'>` gives the type of a path.
+
+Modules that load a configuration with `@alliage/config-loader` declare it this way, so `parameter('webserver.port')` is typed from the module's schema: see [its documentation](../config-loader#typing-the-configuration).
 
 ### Default Dependencies
 

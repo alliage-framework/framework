@@ -24,11 +24,40 @@ container.setParameter('webserver', config);
 ```
 
 The dependencies are passed to the constructor in order. `parameter()` takes a
-dotted path (`'webserver.port'`) or a getter function.
+dotted path (`'webserver.port'`) or a getter function, and carries the type
+of the value ([typed parameters](#typed-parameters)).
 
 Applications declare services with `@Service(name, dependencies)`
 ([service loading](/.agents/context/modules/service-loading.md)); modules call
 `registerService` in `registerServices()`.
+
+## Typed parameters
+
+`ParameterRegistry` (`packages/di/src/dependencies.ts`) is an interface mapping
+parameter names to their types. It holds `environment: string`; every module
+adds its configuration by augmenting it
+([how](/.agents/context/modules/configuration.md#declaring-a-configuration)).
+From it:
+
+- `parameter('webserver.port')` is a `ParameterDependency<number>`,
+  `getParameter('webserver.port')` returns a `number`, and
+  `setParameter('webserver', …)` checks its value. `ParameterValue<Path>` is
+  the type behind all three.
+- Under a declared name, a path that leads nowhere is a compile error
+  (`parameter('builder.taks')`). `undefined` is removed from the result:
+  reading a missing value throws `UnknownParameterError`, it never returns.
+- What the registry does not describe is `any`, not an error and not
+  `unknown`: an undeclared name (names are public API, third-party modules
+  must keep compiling), the unlisted keys of a loose object (all of
+  `parameters.*`), the bracket syntax (`'list[0]'`; `'list.0'` is typed).
+  `any` so that such a parameter can still be passed to a typed constructor
+  argument.
+- `getParameter<T>(path)` still overrides the type, for an undeclared name.
+
+An interface is used because it is the one TypeScript construct several
+packages can add to; do not replace it with a type alias. The types are
+asserted in `packages/di/src/__tests__/parameters.test-d.ts`
+([type tests](/.agents/context/project/testing.md#unit-tests)).
 
 ## How it behaves
 

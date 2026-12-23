@@ -29,13 +29,17 @@ An option is public API: once published, applications have it in their
    file), with a comment when the meaning is not obvious. Commented-out
    examples are fine for optional keys.
 3. **First configuration of a module?** Also: `CONFIG_NAME` and schema in
-   `src/config.ts`; `[CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME,
+   `src/config.ts`, with the `declare module '@alliage/di'` block that adds
+   `[CONFIG_NAME]: Config` to the `ParameterRegistry`
+   ([why](/.agents/context/modules/configuration.md#declaring-a-configuration));
+   `[CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME,
    validators.zod(schema))` in `getEventHandlers()`; `base-files` in the
    `files` of `package.json`; a `copyFiles` entry and `@alliage/config-loader`
-   in the `alliageManifest`; `@alliage/config-loader` as peer and dev
-   dependency; `zod` as a dependency.
-4. **Use it.** Read it with `serviceContainer.getParameter<Config>(CONFIG_NAME)`
-   in a handler, or inject `parameter(CONFIG_NAME)` into a service. Not in
+   in the `alliageManifest`; `@alliage/config-loader` and `@alliage/di` as peer and
+   dev dependencies; `zod` as a dependency.
+4. **Use it.** Read it with `serviceContainer.getParameter(CONFIG_NAME)`
+   in a handler, or inject `parameter(CONFIG_NAME)` (or a dotted path into it)
+   into a service; both are typed from the schema. Not in
    `registerServices()`: the files are loaded later
    ([pipeline](/.agents/context/modules/configuration.md#the-pipeline)).
 5. **Everywhere a config file of this module already exists** — they are

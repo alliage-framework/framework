@@ -1,12 +1,16 @@
 import {
   Constructor,
   Dependency,
+  ParameterDependency,
   service,
   DEPENDENCY,
   instanceOf,
   allInstancesOf,
   parameter,
   ParameterGetter,
+  ParameterPath,
+  ParameterRegistry,
+  ParameterValue,
 } from './dependencies.js';
 
 export enum SERVICE_STATE {
@@ -92,12 +96,15 @@ export class ServiceContainer {
     return this;
   }
 
-  public setParameter(name: string, value: Parameter) {
+  public setParameter<N extends string>(
+    name: N,
+    value: N extends keyof ParameterRegistry ? ParameterRegistry[N] : Parameter,
+  ) {
     this.throwIfFrozen();
     if (this.parameterBag.has(name)) {
       throw new AlreadyExistingParameterError(`The parameter "${name}" already exists`);
     }
-    this.parameterBag.set(name, value);
+    this.parameterBag.set(name, value as Parameter);
 
     return this;
   }
@@ -114,12 +121,18 @@ export class ServiceContainer {
     return this.getDependency<T[]>(allInstancesOf(ctor));
   }
 
-  public getParameter<T = Parameter>(path: string) {
-    return this.getDependency<T>(parameter(path));
+  // The type is read from the ParameterRegistry; `getParameter<T>(path)`
+  // still overrides it, for a parameter that is not declared there.
+  public getParameter<T = never, P extends string = string>(
+    path: ParameterPath<P>,
+  ): [T] extends [never] ? ParameterValue<P> : T {
+    return this.getDependency(parameter<string>(path));
   }
 
-  public getDependency<T = unknown>(dependency: Dependency): T {
-    return <T>this.loadDependency(dependency);
+  public getDependency<T>(dependency: ParameterDependency<T>): T;
+  public getDependency<T = unknown>(dependency: Dependency): T;
+  public getDependency(dependency: Dependency) {
+    return this.loadDependency(dependency);
   }
 
   private loadDependency(dependency: Dependency) {
@@ -166,7 +179,7 @@ export class ServiceContainer {
           return acc;
         },
         {} as { [key: string]: Parameter },
-      ),
+      ) as unknown as ParameterRegistry,
     );
 
     if (res === undefined) {

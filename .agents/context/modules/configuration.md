@@ -18,6 +18,13 @@ validates them and stores each as a service container **parameter** named
 export const CONFIG_NAME = 'builder'; // → config/builder.yaml, parameter('builder')
 export const schema = z.strictObject({ tasks: z.array(/* … */) });
 export type Config = z.infer<typeof schema>;
+
+// Ties the parameter name to the type the schema produces
+declare module '@alliage/di' {
+  interface ParameterRegistry {
+    [CONFIG_NAME]: Config;
+  }
+}
 ```
 
 In the module:
@@ -26,10 +33,23 @@ In the module:
 [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
 ```
 
-and afterwards `serviceContainer.getParameter<Config>(CONFIG_NAME)`, or
+and afterwards `serviceContainer.getParameter(CONFIG_NAME)`, or
 `parameter(CONFIG_NAME)` as a service dependency. The schema is a
 [Zod 4](https://zod.dev) schema and the `Config` type is inferred from it, so
-the schema is the single source. A module that writes one declares `zod` in
+the schema is the single source.
+
+The `declare module` block is what makes the parameter typed: it adds the
+configuration to the
+[parameter registry](/.agents/context/modules/dependency-injection.md#typed-parameters)
+of `@alliage/di`, so `parameter('builder.tasks')` and `getParameter` are typed
+from the schema, with no cast, and a path that does not exist in a strict
+schema does not compile. TypeScript cannot derive that link from the
+`loadConfig` call itself, hence the declaration; `loadConfig` closes the loop
+by requiring a validator that returns the declared type, so the two cannot
+drift apart. A name that is not declared still loads, typed `any`. The block
+sits in `config.ts`, which the module's `index.ts` re-exports, so an
+application gets it by importing anything from the module. `@alliage/di` must
+then be a peer dependency of the module. A module that writes one declares `zod` in
 its own `dependencies` (pnpm is strict, and the inferred types end up in the
 published `.d.ts`).
 

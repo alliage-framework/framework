@@ -10,7 +10,7 @@ import {
 } from '@alliage/lifecycle';
 import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
 
-import { CONFIG_NAME, schema, Config } from './config.js';
+import { CONFIG_NAME, schema } from './config.js';
 import { extractServiceDefinition } from './decorators/extractors/index.js';
 import {
   ServiceLoaderBeforeAllEvent,
@@ -32,7 +32,7 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getService<EventManager>('event_manager');
 
-    const config = serviceContainer.getParameter<Config>(CONFIG_NAME);
+    const config = serviceContainer.getParameter(CONFIG_NAME);
     const servicesConfig = config;
 
     const beforeAllEvent = new ServiceLoaderBeforeAllEvent(

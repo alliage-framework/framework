@@ -77,6 +77,8 @@ webserver:
 
 After defining your parameters, they can be injected into any service through the dependency injection system.
 
+`parameters.yaml` is free-form: it has no schema, so in TypeScript `parameter('parameters.…')` is typed `any` and the constructor of your service is what gives the value its type.
+
 #### JavaScript Example
 
 ```js

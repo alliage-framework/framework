@@ -51,7 +51,16 @@ export const schema = z.strictObject({
 
 // TypeScript type inferred from the schema
 export type Config = z.infer<typeof schema>;
+
+// Declares the type of the "mongodb" parameter
+declare module "@alliage/di" {
+  interface ParameterRegistry {
+    [CONFIG_NAME]: Config;
+  }
+}
 ```
+
+Once loaded, a configuration becomes a parameter of the service container, named after its file. The `declare module` block tells TypeScript what that parameter contains: `parameter("mongodb")` and `parameter("mongodb.port")` are then typed from the schema, and a path that does not exist in it, such as `parameter("mongodb.prot")`, does not compile. The schema stays the only place where the configuration is described, since `Config` is inferred from it.
 
 ## Updating the module
 

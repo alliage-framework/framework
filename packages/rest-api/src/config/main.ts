@@ -39,3 +39,9 @@ export const schema = z.strictObject({
 });
 
 export type Config = z.infer<typeof schema>;
+
+declare module "@alliage/di" {
+  interface ParameterRegistry {
+    [CONFIG_NAME]: Config;
+  }
+}

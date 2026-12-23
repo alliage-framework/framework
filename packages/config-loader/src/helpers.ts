@@ -1,3 +1,5 @@
+import { ParameterRegistry } from '@alliage/di';
+
 import { ConfigLoadEvent } from './events.js';
 
 const ENV_VARIABLE_REGEXP = /^\$\((.*)\)$/;
@@ -68,7 +70,18 @@ export function injectEnvVariables(configFilePath: string, config: unknown, path
   return config;
 }
 
-export function loadConfig(fileName: string, validator: (configPath: string, config: unknown) => unknown) {
+/**
+ * The configuration becomes the parameter named `fileName`. When that name is
+ * declared in the ParameterRegistry of `@alliage/di`, the validator must
+ * return the declared type, so the declaration cannot drift from the schema.
+ */
+export function loadConfig<N extends string>(
+  fileName: N,
+  validator: (
+    configPath: string,
+    config: unknown,
+  ) => N extends keyof ParameterRegistry ? ParameterRegistry[N] : unknown,
+) {
   return (loadEvent: ConfigLoadEvent) => {
     loadEvent.addConfig({ fileName, validator });
   };

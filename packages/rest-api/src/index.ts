@@ -1,6 +1,7 @@
 import {
   CONFIG_EVENTS,
   ConfigLoadEvent,
+  loadConfig,
   validators,
 } from "@alliage/config-loader";
 import { instanceOf, parameter, ServiceContainer } from "@alliage/di";
@@ -69,15 +70,11 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   }
 
   handleConfigLoadEvent = (event: ConfigLoadEvent) => {
-    event
-      .addConfig({
-        fileName: MAIN_CONFIG_NAME,
-        validator: validators.zod(mainSchema),
-      })
-      .addConfig({
-        fileName: OPENAPI_SPECS_CONFIG_NAME,
-        validator: validators.zod(openapiSpecsSchema),
-      });
+    loadConfig(MAIN_CONFIG_NAME, validators.zod(mainSchema))(event);
+    loadConfig(
+      OPENAPI_SPECS_CONFIG_NAME,
+      validators.zod(openapiSpecsSchema)
+    )(event);
   };
 
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
