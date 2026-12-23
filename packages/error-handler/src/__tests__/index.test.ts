@@ -38,6 +38,20 @@ describe('error-handler', () => {
 
       afterEach(() => {
         consoleErrorMock.mockRestore();
+        // The handlers make the process fail: this one is the test runner
+        process.exitCode = undefined;
+      });
+
+      it.each([
+        ['unhandled exception', () => process.emit('uncaughtException', new Error('error'))],
+        [
+          'unhandled rejection',
+          () => process.emit('unhandledRejection', new Error('error'), Promise.resolve()),
+        ],
+      ])('should make the process end with a failure in case of %s', (_, emit) => {
+        emit();
+
+        expect(process.exitCode).toEqual(1);
       });
 
       it('should display an error gracefully in case of unhandled exception', () => {

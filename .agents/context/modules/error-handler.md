@@ -24,10 +24,13 @@ Error: A dummy error occured
   install scripts in the same process
   ([phases](/.agents/context/modules/module-installer.md#phases)); each would
   add another pair of process-wide listeners.
-- It only **displays**. It neither exits nor swallows the error: when the
-  process manager is loaded, its own handlers terminate the process with exit
-  code 1 ([processes](/.agents/context/modules/processes.md#what-this-implies)).
-  The two modules are independent.
+- It **displays** and sets `process.exitCode` to 1, without exiting. Listening
+  to these events is what stops Node.js from ending with a failure by itself:
+  without the exit code, a failed `build` or `install` printed its error and
+  ended with 0, which a CI reads as a success. When the process manager is
+  loaded (`run`), its own handlers terminate the process with exit code 1
+  ([processes](/.agents/context/modules/processes.md#what-this-implies)). The
+  two modules are independent.
 - Own properties are printed, so an error class with public fields documents
   itself; this is what makes validation errors (`ConfigurationSchemaValidationError`,
   `TaskParamsValidationError`) readable in a terminal.
