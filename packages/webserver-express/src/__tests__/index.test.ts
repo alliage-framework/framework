@@ -41,6 +41,10 @@ describe('webserver-express', () => {
               getter: expect.any(Function),
             }),
             instanceOf(EventManager),
+            expect.objectContaining({
+              type: DEPENDENCY.PARAMETER,
+              getter: expect.any(Function),
+            }),
           ],
         );
         const parameterDependency: ParameterDependency = registerServiceSpy.mock

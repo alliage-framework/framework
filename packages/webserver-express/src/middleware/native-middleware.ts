@@ -36,11 +36,12 @@ export function createNativeMiddleware<T extends Func>(
       this.middleware = (middlewareArgs ? nativeMiddleware(...middlewareArgs) : nativeMiddleware) as T;
 
       const applyMiddleware = (context: Context, err?: Error) =>
-        new Promise<void>((resolve) => {
+        new Promise<void>((resolve, reject) => {
           const nativeArgs = [
             context.getRequest().getNativeRequest(),
             context.getResponse().getNativeResponse(),
-            resolve,
+            // An Express middleware refuses a request by giving an error to "next"
+            (nextError?: unknown) => (nextError ? reject(nextError) : resolve()),
           ];
           this.middleware(
             ...(this.middleware.length > 3 && err ? [err, ...nativeArgs] : nativeArgs),
