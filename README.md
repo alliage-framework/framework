@@ -3,9 +3,6 @@
 Monorepo of the [Alliage framework](packages/framework/README.md), gathering what used to live in
 separate repositories of the `alliage-framework` organization.
 
-> **Migration in progress.** Packages install, build, lint, pass their tests and can be released
-> from the root. The website is not wired yet.
-
 ## Getting started
 
 Requires Node.js 20+ and [pnpm](https://pnpm.io) 10.
@@ -18,6 +15,7 @@ pnpm test:unit         # all packages; packages must be built first
 pnpm test:integration  # builds what is needed, then runs each integration suite
 pnpm test              # lint + build + unit tests + integration tests
 pnpm test:dists        # scaffolds each template of dists/ with the built packages and tests it
+pnpm website:start     # documentation website with live reload
 ```
 
 To work on a single package:
@@ -52,7 +50,7 @@ version when publishing. Shared settings live in `tsconfig.base.json`, `eslint.c
 | `packages/sandbox` | `@alliage/sandbox` | `sandbox` |
 | `packages/create-app-cli` | `@alliage/create-app-cli` | `create-app-cli` |
 | `dists` | Application templates (`standard`, `web`, `rest`) fetched by `create-alliage-app`. They are not part of the workspace: they depend on the published packages | `dists` |
-| `website` | Documentation site | `alliage-framework.github.io` |
+| `website` | Documentation website (Docusaurus), see its [README](website/README.md) | `alliage-framework.github.io` |
 | `integration-tests/{core,web}` | Cross-package integration tests of the core and web modules | `core`, `web` |
 
 Two core packages were renamed on import to match their npm names: `dependency-injection` became

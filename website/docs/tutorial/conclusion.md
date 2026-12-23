@@ -20,9 +20,9 @@ You've learned not just a framework, but architectural patterns that are valuabl
 
 Discover the Alliage modules that made this possible:
 
-- **[Alliage Core](https://github.com/alliage-framework/core)**: The foundation for dependency injection, configuration, and events.
-- **[Alliage TypeScript](https://github.com/alliage-framework/typescript)**: Full TypeScript support for clean, type-safe applications.
-- **[Alliage Sandbox](https://github.com/alliage-framework/sandbox)**: Isolated testing environments for robust integration tests.
+- **[Alliage Core](https://github.com/alliage-framework/framework/tree/beta/packages)**: The foundation for dependency injection, configuration, and events.
+- **[Alliage TypeScript](https://github.com/alliage-framework/framework/tree/beta/packages/typescript)**: Full TypeScript support for clean, type-safe applications.
+- **[Alliage Sandbox](https://github.com/alliage-framework/framework/tree/beta/packages/sandbox)**: Isolated testing environments for robust integration tests.
 
 ## What's next?
 

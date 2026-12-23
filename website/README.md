@@ -1,41 +1,23 @@
-# Website
+# Alliage website
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
+Documentation website of the Alliage framework, published on
+[alliage-framework.github.io](https://alliage-framework.github.io). It is built with
+[Docusaurus](https://docusaurus.io/).
 
-## Installation
+The pages are in [`docs`](docs) and their order in the sidebar is defined in
+[`sidebars.ts`](sidebars.ts).
 
-```bash
-yarn
-```
+## Commands
 
-## Local Development
-
-```bash
-yarn start
-```
-
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-## Build
+They are run from the root of the repository, after `pnpm install`:
 
 ```bash
-yarn build
+pnpm website:start   # local development server with live reload
+pnpm website:build   # static website in website/build; fails on broken links
 ```
-
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
 
 ## Deployment
 
-Using SSH:
-
-```bash
-USE_SSH=true yarn deploy
-```
-
-Not using SSH:
-
-```bash
-GIT_USER=<Your GitHub username> yarn deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+The **Website** workflow builds the website and pushes it to the `gh-pages` branch of the
+`alliage-framework.github.io` repository each time a change in this directory lands on `beta`. It
+can also be started by hand.
