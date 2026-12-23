@@ -9,7 +9,7 @@ import {
   CommandBuilder,
   ModulesDefinition,
 } from '@alliage/framework';
-import { ServiceContainer, Constructor, service } from '@alliage/di';
+import { ServiceContainer, service } from '@alliage/di';
 import {
   AbstractLifeCycleAwareModule,
   INSTALL_EVENTS,
@@ -160,9 +160,7 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
       nextPhases = phaseStartEvent.getNextPhases() as INSTALLATION_PHASES[];
 
       let extendedPropertiesSchemas = {};
-      const procedures = serviceContainer.getAllInstancesOf<AbstractInstallationProcedure>(
-        AbstractInstallationProcedure as Constructor,
-      );
+      const procedures = serviceContainer.getAllInstancesOf(AbstractInstallationProcedure);
 
       procedures.forEach((procedure: AbstractInstallationProcedure) => {
         extendedPropertiesSchemas = {

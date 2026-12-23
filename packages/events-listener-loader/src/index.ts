@@ -4,7 +4,6 @@ import {
   INIT_EVENTS,
   LifeCycleInitEvent,
 } from '@alliage/lifecycle';
-import { Constructor } from '@alliage/di';
 
 import { AbstractEventsListener } from './events-listener/index.js';
 
@@ -25,9 +24,7 @@ export default class EventsListernerLoaderModule extends AbstractLifeCycleAwareM
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getService<EventManager>('event_manager');
 
-    const eventsListener = serviceContainer.getAllInstancesOf<AbstractEventsListener>(
-      AbstractEventsListener as Constructor,
-    );
+    const eventsListener = serviceContainer.getAllInstancesOf(AbstractEventsListener);
 
     eventsListener.forEach((listener) => {
       Object.entries(listener.getEventHandlers()).forEach(([eventType, handler]) => {

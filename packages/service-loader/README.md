@@ -127,6 +127,16 @@ export default class MyService {
 }
 ```
 
+In TypeScript, the dependencies are checked against the constructor of the class: there must be one per parameter, in the same order, and of a type the parameter accepts. `instanceOf()` and `allInstancesOf()` know their type; `service()` and `parameter()` are accepted for any parameter, so only their position is checked.
+
+```typescript
+// Compile error: the constructor expects two dependencies
+@Service('my_service', [service('other_service')])
+export default class MyService {
+  constructor(otherService: OtherService, dummyParameter: string) {}
+}
+```
+
 The `Service` decorator accepts:
 - A unique service name (string)
 - An array of dependencies (optional)

@@ -15,8 +15,8 @@ parameter.
 ```ts
 container.registerService('web-process', WebProcess, [
   parameter('webserver'),                    // a parameter, by path
-  instanceOf(AbstractAdapter as Constructor), // the service that is an instance of a class
-  allInstancesOf(AbstractController as Constructor), // every such service, as an array
+  instanceOf(AbstractAdapter),               // the service that is an instance of a class
+  allInstancesOf(AbstractController),        // every such service, as an array
   service('event_manager'),                  // a service, by name
 ]);
 container.addService('event_manager', instance); // an already built object
@@ -25,6 +25,35 @@ container.setParameter('webserver', config);
 
 The dependencies are passed to the constructor in order. `parameter()` takes a
 dotted path (`'webserver.port'`) or a getter function.
+
+## The list is checked against the constructor
+
+Each descriptor carries the type of the value the container injects
+(`Dependency<T>`, in a property that only exists for the compiler), and
+`registerService` and `@Service` require a tuple with one dependency per
+constructor parameter, in order, of a type the parameter accepts
+(`DepsFor<ConstructorParameters<…>>`). A wrong count, order or type is a
+compile error instead of a failure when the service is first built; the list
+can be left out only when no parameter is required. Nothing is declared
+twice: the constructor is the only source of the types.
+
+- `instanceOf(Class)` is a `Class`, `allInstancesOf(Class)` a `Class[]`; both,
+  and `getInstanceOf` / `getAllInstancesOf`, take a `Class` (an abstract
+  constructor), so an abstract class needs no cast and the result type is
+  inferred.
+- **`service(name)` and `parameter(path)` are `any` for now**: a name says
+  nothing about a type yet, so they match every parameter and are only checked
+  for count and position. This is the first step of the typesafe DI design;
+  the next ones type the names from what the modules provide, and the `any`
+  goes away then. Do not default a descriptor to `any` elsewhere: `unknown`
+  is the default of `Dependency<T>`, and is rejected by a typed parameter.
+- A constructor typed as the bare `Constructor` (what service-loader has after
+  its events) accepts any `Dependency[]`.
+- `@Service` checks with a constraint on the decorated class
+  (`new (...args: Injected<D>) => object`), which alone would accept a list
+  longer than the constructor; a conditional type on the target rejects it.
+- The checks are covered by type-level tests (`*.test-d.ts`,
+  [testing](/.agents/context/project/testing.md#unit-tests)).
 
 Applications declare services with `@Service(name, dependencies)`
 ([service loading](/.agents/context/modules/service-loading.md)); modules call
