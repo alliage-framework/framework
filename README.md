@@ -3,8 +3,8 @@
 Monorepo of the [Alliage framework](packages/framework/README.md), gathering what used to live in
 separate repositories of the `alliage-framework` organization.
 
-> **Migration in progress.** Packages install, build, lint and pass their unit and integration tests
-> from the root. CI, releases, the application templates and the website are not wired yet.
+> **Migration in progress.** Packages install, build, lint, pass their tests and can be released
+> from the root. The application templates and the website are not wired yet.
 
 ## Getting started
 
@@ -57,7 +57,31 @@ version when publishing. Shared settings live in `tsconfig.base.json`, `eslint.c
 Two core packages were renamed on import to match their npm names: `dependency-injection` became
 `di` and `configuration-loader` became `config-loader`.
 
+## Releasing
+
+Packages are released by [release groups](nx.json), each with its own version and tag:
+
+| Group | Packages | Tag |
+| --- | --- | --- |
+| `framework` | `@alliage/framework` | `framework@<version>` |
+| `core` | The ten core modules, always on the same version | `core@<version>` |
+| `web` | `@alliage/webserver`, `-express` and `-sandbox`, always on the same version | `web@<version>` |
+| `rest-api`, `typescript`, `sandbox`, `create-app-cli` | The package of the same name | `<group>@<version>` |
+
+Releases are started by hand with the **Release** workflow, from `beta` (pre-releases, npm tag
+`beta`) or `main` (stable releases, npm tag `latest`). It runs the whole CI, then bumps the versions
+of the selected groups, updates their changelogs, commits, tags and publishes to npm. It previews
+everything without changing anything unless "dry run" is unchecked.
+
+The same preview can be run locally:
+
+```bash
+pnpm nx release prerelease --preid beta --groups=web --skip-publish --dry-run
+```
+
 ## Tags
 
 Tags of the imported repositories are namespaced as `<repository>@<version>`, for example
-`rest-api@1.0.0-beta.14` or `core@0.1.0-beta.8`. The `v*` tags are those of `@alliage/framework`.
+`rest-api@1.0.0-beta.14` or `core@0.1.0-beta.8`. The `v*` tags are the former tags of
+`@alliage/framework`. The latest tag of each group points to the commit where the import was
+completed rather than to the original release commit, so that changelogs start from there.
