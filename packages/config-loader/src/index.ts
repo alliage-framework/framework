@@ -32,7 +32,7 @@ export default class ConfigurationLoaderModule extends AbstractLifeCycleAwareMod
 
   handleInit = async (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getInstanceOf(EventManager);
 
     const preloadEvent = new ConfigPreLoadEvent(path.resolve(CONFIG_PATH));
     await eventManager.emit(preloadEvent.getType(), preloadEvent);

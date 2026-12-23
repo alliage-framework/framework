@@ -13,6 +13,8 @@ import {
   ParameterPath,
   ParameterRegistry,
   ParameterValue,
+  ServiceDefinition,
+  ServiceRegistry,
 } from './dependencies.js';
 
 export enum SERVICE_STATE {
@@ -94,6 +96,10 @@ export class ServiceContainer {
     return this;
   }
 
+  public register(definition: ServiceDefinition) {
+    return this.registerService(definition.name, definition.ctor, definition.dependencies);
+  }
+
   public addService(name: string, instance: object) {
     this.throwIfFrozen();
     this.throwIfAlreadyExists(name);
@@ -120,8 +126,8 @@ export class ServiceContainer {
     return this;
   }
 
-  public getService<T extends object>(name: string) {
-    return this.getDependency<T>(service(name));
+  public getService<N extends keyof ServiceRegistry>(name: N) {
+    return this.getDependency<ServiceRegistry[N]>(service(name));
   }
 
   public getInstanceOf<T extends object>(ctor: Class<T>) {

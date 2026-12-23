@@ -25,7 +25,7 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
 
   handleRun = async (event: LifeCycleRunEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getInstanceOf(EventManager);
 
     const processes = serviceContainer
       .getAllInstancesOf(AbstractProcess)

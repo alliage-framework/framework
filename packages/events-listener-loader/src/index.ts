@@ -22,7 +22,7 @@ export default class EventsListernerLoaderModule extends AbstractLifeCycleAwareM
 
   handlePostInit = (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getInstanceOf(EventManager);
 
     const eventsListener = serviceContainer.getAllInstancesOf(AbstractEventsListener);
 

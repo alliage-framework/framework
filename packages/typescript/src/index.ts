@@ -7,13 +7,16 @@ import {
   CommandBuilder,
   PrimitiveContainer,
 } from '@alliage/framework';
-import { ServiceContainer, service } from '@alliage/di';
+import { ServiceContainer, defineService, instanceOf } from '@alliage/di';
+import { EventManager } from '@alliage/lifecycle';
 
 import { getBinaryPath } from './helpers.js';
 import { TypeScriptTask } from './tasks/typescript-task/index.js';
 
 const TYPESCRIPT_RUNTIME = 'tsx';
 export default class TypeScriptModule extends AbstractModule {
+  provides = [defineService('typescript_task', TypeScriptTask, [instanceOf(EventManager)])];
+
   public getKernelEventHandlers() {
     return {
       init: this.onInit,
@@ -77,9 +80,7 @@ export default class TypeScriptModule extends AbstractModule {
       );
       process.exit(error ? 1 : 0);
     }
-    container
-      .get<ServiceContainer>('service_container')
-      .registerService('typescript_task', TypeScriptTask, [service('event_manager')]);
+    container.get<ServiceContainer>('service_container').register(this.provides[0]);
   };
 }
 

@@ -1,5 +1,7 @@
 import get from 'lodash.get';
 
+import type { ServiceContainer } from './service-container.js';
+
 export enum DEPENDENCY {
   SERVICE = 'DEPENDENCY/SERVICE',
   PARAMETER = 'DEPENDENCY/PARAMETER',
@@ -32,16 +34,10 @@ export interface ServiceDependency<T = unknown> {
 }
 
 /**
- * The parameters of the service container, by name. A module that sets a
- * parameter declares its type by augmenting this interface:
- *
- *     declare module '@alliage/di' {
- *       interface ParameterRegistry {
- *         [CONFIG_NAME]: Config;
- *       }
- *     }
- *
- * A name that is not declared stays usable and is typed `any`.
+ * The parameters an application can look up by name, with their type. Filled
+ * like the ServiceRegistry, by the generated `alliage-modules.d.ts` (see
+ * `ParametersOf`). Inside a module it only holds what `@alliage/di` sets, so a
+ * module reads a configuration through its definition: `parameter(config)`.
  */
 export interface ParameterRegistry {
   environment: string;
@@ -68,21 +64,26 @@ type Walk<T, P extends string> = P extends `${infer K}.${infer Rest}`
   ? Walk<Step<T, K>, Rest>
   : Step<T, P>;
 
-type Resolve<P extends string> = P extends keyof ParameterRegistry
-  ? ParameterRegistry[P]
-  : P extends `${infer Name}.${infer Rest}`
-    ? Name extends keyof ParameterRegistry
-      ? Walk<ParameterRegistry[Name], Rest>
-      : unknown
-    : unknown;
+// `never` for a name that is not in the registry. A path that is not a literal
+// (built at runtime) cannot be checked and stays open.
+type Resolve<P extends string> = string extends P
+  ? unknown
+  : P extends keyof ParameterRegistry
+    ? ParameterRegistry[P]
+    : P extends `${infer Name}.${infer Rest}`
+      ? Name extends keyof ParameterRegistry
+        ? Walk<ParameterRegistry[Name], Rest>
+        : never
+      : never;
 
 /**
  * The type of the parameter at a dotted path (`'webserver.port'`), read from
- * the ParameterRegistry. `any` where the registry does not say: the path
- * starts with a name that is not declared, goes through an open part of a
- * type (the unlisted keys of a loose object), or uses the bracket syntax
- * (`'list[0]'`). `any` rather than `unknown` so that such a parameter can
- * still be given to a constructor that types its argument.
+ * the ParameterRegistry. `any` where the registry cannot say: the path goes
+ * through an open part of a type (the unlisted keys of a loose object), uses
+ * the bracket syntax (`'list[0]'`) or is not a literal. `any` rather than
+ * `unknown` so that such a parameter can still be given to a constructor that
+ * types its argument. `never` when the path starts with a name that is not in
+ * the registry, or leads to nothing in its type.
  */
 export type ParameterValue<P extends string> = P extends `${string}[${string}`
   ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,8 +94,7 @@ export type ParameterValue<P extends string> = P extends `${string}[${string}`
     : Exclude<Resolve<P>, undefined | null>;
 
 /**
- * Resolves to the path itself, or to `never` when the path starts with a
- * declared name and leads to nothing in its type.
+ * Resolves to the path itself, or to `never` when no parameter can be there.
  */
 export type ParameterPath<P extends string> = [ParameterValue<P>] extends [never] ? never : P;
 
@@ -145,10 +145,20 @@ export type Injected<D> = {
   -readonly [K in keyof D]: D[K] extends Dependency<infer T> ? T : never;
 };
 
-// A name says nothing about the type of a service or of a parameter yet: `any`
-// lets them match every constructor parameter, so only their position is checked
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export function service(name: string): ServiceDependency<any> {
+/**
+ * The services an application can look up by name, with their type. Nobody
+ * writes into it by hand: in an application, the `alliage-modules.d.ts` file
+ * that `@alliage/module-installer` generates fills it with what the installed
+ * modules provide (see `ServicesOf`). Inside a module it only holds what
+ * `@alliage/di` provides, so a module refers to a service by its class.
+ */
+export interface ServiceRegistry {
+  service_container: ServiceContainer;
+}
+
+export function service<N extends keyof ServiceRegistry>(
+  name: N,
+): ServiceDependency<ServiceRegistry[N]> {
   return {
     type: DEPENDENCY.SERVICE,
     name,
@@ -193,8 +203,6 @@ export function parameter(
   };
 }
 
-/* eslint-enable @typescript-eslint/no-explicit-any */
-
 export function instanceOf<T extends object>(ctor: Class<T>): InstanceOfDependency<T> {
   return {
     type: DEPENDENCY.INSTANCE_OF,
@@ -208,3 +216,62 @@ export function allInstancesOf<T extends object>(ctor: Class<T>): AllInstancesOf
     ctor,
   };
 }
+
+/**
+ * A service a module provides: its name, its class and its dependencies, as
+ * one value. Listed in the `provides` property of the module class, which is
+ * what registers it and what gives its type to its name in the applications.
+ */
+export interface ServiceDefinition<N extends string = string, T extends object = object> {
+  readonly kind: 'service';
+  readonly name: N;
+  readonly ctor: Constructor;
+  readonly dependencies: Dependency[];
+  readonly [TYPE]?: T;
+}
+
+/**
+ * The list of dependencies is checked against the parameters of the
+ * constructor, as `ServiceContainer.registerService` does
+ */
+export function defineService<const N extends string, A extends unknown[], T extends object>(
+  name: N,
+  ctor: new (...args: A) => T,
+  ...[dependencies]: [] extends A ? [dependencies?: DepsFor<A>] : [dependencies: DepsFor<A>]
+): ServiceDefinition<N, T>;
+export function defineService(
+  name: string,
+  ctor: Constructor,
+  dependencies: Dependency[] = [],
+): ServiceDefinition {
+  return { kind: 'service', name, ctor, dependencies };
+}
+
+// What a module class lists in `provides`. Nothing for a module without the property, and
+// nothing for `any` (a module TypeScript cannot resolve), which would otherwise open the
+// registries to every name
+type Provides<M> = 0 extends 1 & M
+  ? never
+  : M extends { provides: ReadonlyArray<infer D> }
+    ? D
+    : never;
+
+// Only a definition whose name is known as a literal gives a name to the registries: the
+// `provides` a module inherits untouched from its base class is typed with `string`
+type Literal<N extends string> = string extends N ? never : N;
+
+// The type a definition listed in `provides` carries
+type Provided<D> = D extends { readonly [TYPE]?: infer T } ? T : never;
+
+/**
+ * The services, by name, that the module class `M` lists in its `provides`
+ * property. Only meant for the generated `alliage-modules.d.ts`.
+ */
+export type ServicesOf<M> = Provides<M> extends infer D
+  ? { [S in Extract<D, { kind: 'service'; name: string }> as Literal<S['name']>]: Provided<S> }
+  : never;
+
+/** The same for the configurations of `M`: each one is the parameter named after it. */
+export type ParametersOf<M> = Provides<M> extends infer D
+  ? { [C in Extract<D, { kind: 'config'; name: string }> as Literal<C['name']>]: Provided<C> }
+  : never;

@@ -40,7 +40,9 @@ A module's public surface is more than its exported classes:
 - **event names** (`@process-manager/PROCESS_EVENT/PRE_EXECUTE`) — applications
   and other modules subscribe by string;
 - **service names** registered in the container (`event_manager`,
-  `web-process`, `rest-engine`…);
+  `web-process`, `rest-engine`…), and the type each one has through the
+  module's `provides`
+  ([definitions and the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries));
 - **configuration file names and keys** (`config/webserver.yaml`, `port`);
 - **process and build task names** (`web`, `rest:dump-schema`, `typescript`);
 - the **`alliageManifest`** of `package.json`.

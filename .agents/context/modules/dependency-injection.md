@@ -1,6 +1,6 @@
 ---
 name: modules-dependency-injection
-description: 'The ServiceContainer: registering services and parameters, the four dependency kinds, lookup by class, lazy instantiation, freezing, and the names modules register.'
+description: 'The ServiceContainer: registering services and parameters, the four dependency kinds, the check against constructors, service definitions and the generated registries that type names, lookup by class, lazy instantiation, freezing.'
 ---
 
 # Dependency injection
@@ -17,7 +17,7 @@ container.registerService('web-process', WebProcess, [
   parameter(config),                         // a parameter, by definition or by path
   instanceOf(AbstractAdapter),               // the service that is an instance of a class
   allInstancesOf(AbstractController),        // every such service, as an array
-  service('event_manager'),                  // a service, by name
+  service('event_manager'),                  // a service, by name (applications only)
 ]);
 container.addService('event_manager', instance); // an already built object
 container.setParameter('webserver', config);
@@ -43,13 +43,11 @@ twice: the constructor is the only source of the types.
   and `getInstanceOf` / `getAllInstancesOf`, take a `Class` (an abstract
   constructor), so an abstract class needs no cast and the result type is
   inferred.
-- **`service(name)` is `any` for now**, and so is `parameter(path)` for a
-  name the `ParameterRegistry` does not declare
-  ([typed parameters](#typed-parameters)): such a name says nothing about a
-  type yet, so they match every parameter and are only checked for count and
-  position. The next step of the typesafe DI design types the service names
-  from what the modules provide, and the `any` goes away then. Do not default
-  a descriptor to `any` elsewhere: `unknown` is the default of
+- `service(name)` is typed from the `ServiceRegistry`
+  ([below](#definitions-and-the-registries)), and `parameter(path)` from the
+  `ParameterRegistry` ([typed parameters](#typed-parameters)); a name
+  neither registry declares is a compile error. Do not
+  default a descriptor to `any` elsewhere: `unknown` is the default of
   `Dependency<T>`, and is rejected by a typed parameter.
 - A constructor typed as the bare `Constructor` (what service-loader has after
   its events) accepts any `Dependency[]`.
@@ -60,8 +58,8 @@ twice: the constructor is the only source of the types.
   [testing](/.agents/context/project/testing.md#unit-tests)).
 
 Applications declare services with `@Service(name, dependencies)`
-([service loading](/.agents/context/modules/service-loading.md)); modules call
-`registerService` in `registerServices()`.
+([service loading](/.agents/context/modules/service-loading.md)); modules list
+definitions in `provides`.
 
 ## Typed parameters
 
@@ -86,12 +84,15 @@ themselves — never add a `declare module '@alliage/di'` block to a module.
 - Under a declared name, a path that leads nowhere is a compile error.
   `undefined` is removed from the result: reading a missing value throws
   `UnknownParameterError`, it never returns.
-- What the registry does not describe is `any`: an undeclared name, the
-  unlisted keys of a loose object, the bracket syntax (`'list[0]'`; `'list.0'`
-  is typed). For undeclared names this is **temporary**: they become a
-  compile error once the registry is generated for applications. Until then
-  an error would break every `parameter('parameters.…')` with no way to
-  declare it.
+- A name the registry does not declare is a compile error, like a service
+  name: the registry is generated for applications from the `provides` of
+  their modules, so a missing name is a typo or a module that does not list
+  its configuration. The ways out are a non-literal path
+  (`parameter(path as string)`, typed `unknown`), an explicit
+  `getParameter<T>('name')`, or declaring the name in the application.
+- What a declared name does not describe is `any`: the unlisted keys of a
+  loose object (every `parameters.…` path by default) and the bracket syntax
+  (`'list[0]'`; `'list.0'` is typed).
 - `getParameter<T>(path)` still overrides the type, for an undeclared name.
 
 An interface is used because it is the one TypeScript construct that can be
@@ -124,6 +125,57 @@ two styles: `snake_case` in the core (`service_container`, `event_manager`,
 `typescript_task`) and `kebab-case` with a module prefix in the web packages
 (`web-process`, `webserver-express-adapter`, `rest-engine`). A configuration
 is a parameter named after its file (`parameter('builder')`).
+
+## Definitions and the registries
+
+A module describes each service once, as a value, and lists it in `provides`
+([module anatomy](/.agents/context/modules/module-anatomy.md#the-module-class)):
+
+```ts
+provides = [
+  defineService('web-process', WebProcess, [parameter(config), instanceOf(AbstractAdapter)]),
+];
+```
+
+`defineService` checks the dependencies against the constructor like
+`registerService`, and returns a `ServiceDefinition<'web-process', WebProcess>`.
+That one value does two jobs: `container.register(definition)` registers it,
+and its type gives the name its type in the applications.
+
+`ServiceRegistry` and `ParameterRegistry` (`packages/di/src/dependencies.ts`)
+are the interfaces that map names to types. `service(name)` and
+`getService(name)` accept **only** the names of the `ServiceRegistry`.
+
+- **Nobody augments the registries by hand in a module.** They are filled in
+  the application by `alliage-modules.d.ts`, which the module installer
+  generates from `alliage-modules.json`
+  ([module installer](/.agents/context/modules/module-installer.md#the-generated-types)):
+  `interface ServiceRegistry extends ServicesOf<Module0>, …`, where
+  `ServicesOf<M>` / `ParametersOf<M>` read the `provides` of a module class.
+  A hand-written block would state the name and the class a second time, and
+  deriving it from the module's own `provides` is a type cycle (TS7022) as
+  soon as the module uses a name.
+- **Inside a package the registry only holds `service_container`**, so a
+  module cannot write `service('event_manager')` or
+  `getService('event_manager')`: it uses the class, `instanceOf(EventManager)`
+  / `getInstanceOf(EventManager)`. That is the price of names that follow the
+  modules an application registers rather than the packages TypeScript sees.
+- **What goes through `registerServices()` or `addService()` has no typed
+  name**, and neither have the services of an application (`@Service`): they
+  are injected by class, or declared by the application itself with a
+  `declare module '@alliage/di'` block.
+- `ServicesOf` ignores what cannot name a service: a module without
+  `provides`, the untouched `provides` of the base class (its names are
+  `string`) and `any` (an unresolved import in the generated file), which
+  would otherwise open the registry to every name.
+- `lifecycle` and `typescript` extend `AbstractModule`, so nothing registers
+  their `provides` for them: they list a definition for the types and register
+  it themselves (`lifecycle` adds its own `EventManager` instance under the
+  name of the definition).
+- A config definition is recognised by `kind: 'config'` and a literal `name`;
+  it comes from `@alliage/config-loader`, `di` only knows the shape.
+- The typings are covered by type-level tests
+  ([testing](/.agents/context/project/testing.md#unit-tests)).
 
 Public API of the container: `packages/di/README.md`.
 

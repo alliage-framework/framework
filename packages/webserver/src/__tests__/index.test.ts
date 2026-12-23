@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ServiceContainer, allInstancesOf, Constructor, instanceOf, parameter } from '@alliage/di';
-import { CONFIG_EVENTS } from '@alliage/config-loader';
 import { EventManager } from '@alliage/lifecycle';
 
 import { config } from '../config';
@@ -21,10 +20,15 @@ describe('webserver', () => {
   describe('WebserverModule', () => {
     const module = new WebserverModule();
 
+    describe('#provides', () => {
+      it('should provide its configuration', () => {
+        expect(module.provides).toContain(config);
+      });
+    });
+
     describe('#getEventHandlers', () => {
-      it('should listen to CONFIG_EVENTS.LOAD events', () => {
+      it('should not listen to any event by itself', () => {
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: config.eventHandlers[CONFIG_EVENTS.LOAD],
         });
       });
     });
@@ -34,7 +38,9 @@ describe('webserver', () => {
         const serviceContainer = new ServiceContainer();
         const registerServiceSpy = vi.spyOn(serviceContainer, 'registerService');
 
-        module.registerServices(serviceContainer);
+        module.provides.forEach(
+          (provided) => provided.kind === 'service' && serviceContainer.register(provided),
+        );
 
         expect(registerServiceSpy).toHaveBeenCalledWith('web-process', WebProcess, [
           parameter(config),

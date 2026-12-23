@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { DEPENDENCY, instanceOf, ParameterDependency, ServiceContainer } from '@alliage/di';
-import { CONFIG_EVENTS } from '@alliage/config-loader';
 import { EventManager } from '@alliage/lifecycle';
 
 import { config, CONFIG_NAME } from '../config.js';
@@ -11,10 +10,15 @@ describe('webserver-express', () => {
   describe('WebserverExpressModule', () => {
     const module = new WebserverExpressModule();
 
+    describe('#provides', () => {
+      it('should provide its configuration', () => {
+        expect(module.provides).toContain(config);
+      });
+    });
+
     describe('#getEventHandlers', () => {
-      it('should listen to CONFIG_EVENTS.LOAD events', () => {
+      it('should not listen to any event by itself', () => {
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: config.eventHandlers[CONFIG_EVENTS.LOAD],
         });
       });
     });
@@ -24,7 +28,9 @@ describe('webserver-express', () => {
         const serviceContainer = new ServiceContainer();
         const registerServiceSpy = vi.spyOn(serviceContainer, 'registerService');
 
-        module.registerServices(serviceContainer);
+        module.provides.forEach(
+          (provided) => provided.kind === 'service' && serviceContainer.register(provided),
+        );
 
         expect(registerServiceSpy).toHaveBeenCalledWith(
           'webserver-express-adapter',

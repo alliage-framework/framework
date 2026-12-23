@@ -98,6 +98,8 @@ The procedures phase executes installation procedures as specified in the manife
 
 The registration phase automatically adds the module to the `alliage-modules.json` file of the project.
 
+It also rewrites `alliage-modules.d.ts` next to it: a TypeScript declaration file that gives their types to the names of the services and configurations provided by every registered module, so that `service('event_manager')` or `getService('web-process')` are checked and typed in your application ([how it works](../di#typed-names)). Commit it with `alliage-modules.json`, and make sure your `tsconfig.json` includes it. Modules registered by a local path are left out of it.
+
 ### Installation Procedures
 
 Installation procedures are tasks required to make your module usable. These can include:

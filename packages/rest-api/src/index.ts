@@ -1,15 +1,4 @@
-import {
-  CONFIG_EVENTS,
-  ConfigLoadEvent,
-  loadConfig,
-} from "@alliage/config-loader";
-import {
-  allInstancesOf,
-  Constructor,
-  instanceOf,
-  parameter,
-  ServiceContainer,
-} from "@alliage/di";
+import { allInstancesOf, defineService, instanceOf, parameter } from "@alliage/di";
 import {
   INIT_EVENTS,
   LifeCycleInitEvent,
@@ -49,13 +38,39 @@ import { addAccessControlHeaders } from "./utils/http.js";
 import { CORSMiddleware } from "./middleware/cors-middleware.js";
 
 export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
+  provides = [
+    mainConfig,
+    openapiSpecsConfig,
+    defineService("rest-engine", ORPCEngine),
+    defineService("rest-schema-generator", SchemaGenerator, [
+      instanceOf(EventManager),
+      instanceOf(ORPCEngine),
+      allInstancesOf(AbstractController),
+      parameter(openapiSpecsConfig),
+    ]),
+    defineService("rest-json-parser-middleware", JSONParserMiddleware),
+    defineService("rest-error-middleware", ErrorMiddleware, [
+      instanceOf(EventManager),
+      parameter("environment"),
+    ]),
+    defineService("rest-cors-middleware", CORSMiddleware, [
+      parameter(mainConfig, (config) => config.allowedOrigins),
+    ]),
+    defineService("rest-schema-middleware", SchemaMiddleware, [
+      instanceOf(SchemaGenerator),
+      parameter(mainConfig, (config) => config.schema),
+    ]),
+    defineService("rest-dump-schema-process", DumpSchemaProcess, [
+      instanceOf(SchemaGenerator),
+    ]),
+  ];
+
   private engine!: RestEngine;
   private eventManager!: EventManager;
   private config!: MainConfig;
 
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: this.handleConfigLoadEvent,
       [INIT_EVENTS.POST_INIT]: this.handlePostInitEvent,
       [ADAPTER_EVENTS.PRE_REQUEST]: this.handlePreRequest,
       [ADAPTER_EVENTS.POST_CONTROLLER]: this.handlePostController,
@@ -63,16 +78,11 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
     };
   }
 
-  handleConfigLoadEvent = (event: ConfigLoadEvent) => {
-    loadConfig(mainConfig)(event);
-    loadConfig(openapiSpecsConfig)(event);
-  };
-
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    this.engine = serviceContainer.getService<RestEngine>("rest-engine");
+    this.engine = serviceContainer.getInstanceOf(ORPCEngine);
     this.eventManager =
-      serviceContainer.getService<EventManager>("event_manager");
+      serviceContainer.getInstanceOf(EventManager);
     this.config = serviceContainer.getParameter(mainConfig);
   };
 
@@ -224,37 +234,6 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       postValidateResponseEvent
     );
   };
-
-  registerServices(serviceContainer: ServiceContainer) {
-    serviceContainer.registerService("rest-engine", ORPCEngine);
-    serviceContainer.registerService("rest-schema-generator", SchemaGenerator, [
-      instanceOf(EventManager),
-      instanceOf(ORPCEngine),
-      allInstancesOf(<Constructor>AbstractController),
-      parameter(openapiSpecsConfig),
-    ]);
-    serviceContainer.registerService(
-      "rest-json-parser-middleware",
-      JSONParserMiddleware
-    );
-    serviceContainer.registerService("rest-error-middleware", ErrorMiddleware, [
-      instanceOf(EventManager),
-      parameter("environment"),
-    ]);
-    serviceContainer.registerService("rest-cors-middleware", CORSMiddleware, [
-      parameter(mainConfig, (config) => config.allowedOrigins),
-    ]);
-    serviceContainer.registerService(
-      "rest-schema-middleware",
-      SchemaMiddleware,
-      [instanceOf(SchemaGenerator), parameter(mainConfig, (config) => config.schema)]
-    );
-    serviceContainer.registerService(
-      "rest-dump-schema-process",
-      DumpSchemaProcess,
-      [instanceOf(SchemaGenerator)]
-    );
-  }
 }
 
 export * from "./contract.js";

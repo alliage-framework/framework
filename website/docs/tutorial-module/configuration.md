@@ -66,16 +66,12 @@ Update `src/index.ts` to load and validate the configuration:
 ```typescript
 import { AbstractLifeCycleAwareModule } from "@alliage/lifecycle";
 import { ServiceContainer } from "@alliage/di";
-import { CONFIG_EVENTS, loadConfig } from "@alliage/config-loader";
 import { config } from "./config.js";
 
 export default class MongoDBModule extends AbstractLifeCycleAwareModule {
-  getEventHandlers() {
-    return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(config),
-    };
-  }
-  
+  // What the module brings: listing the configuration loads and validates its file
+  provides = [config];
+
   registerServices(container: ServiceContainer) {
     // We'll add services in the next section
   }

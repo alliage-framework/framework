@@ -3,7 +3,6 @@ import path from "path";
 import fs from "fs";
 
 import yaml from "js-yaml";
-import { ConfigLoadEvent, CONFIG_EVENTS } from "@alliage/config-loader";
 import { allInstancesOf, DEPENDENCY, instanceOf, ServiceContainer } from "@alliage/di";
 import {
   EventManager,
@@ -65,7 +64,6 @@ describe("rest-api", () => {
     describe("#getEventHandlers", () => {
       it("should listen to the load, post init, and the webserver events", () => {
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: module.handleConfigLoadEvent,
           [INIT_EVENTS.POST_INIT]: module.handlePostInitEvent,
           [ADAPTER_EVENTS.PRE_REQUEST]: module.handlePreRequest,
           [ADAPTER_EVENTS.POST_CONTROLLER]: module.handlePostController,
@@ -94,13 +92,17 @@ describe("rest-api", () => {
           );
 
       beforeAll(() => {
-        module.registerServices(serviceContainer);
+        module.provides.forEach(
+        (provided) =>
+          provided.kind === "service" && serviceContainer.register(provided)
+      );
       });
 
       it("should register the engine", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-engine",
-          ORPCEngine
+          ORPCEngine,
+          []
         );
       });
 
@@ -121,7 +123,8 @@ describe("rest-api", () => {
       it("should register the json parser middleware", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-json-parser-middleware",
-          JSONParserMiddleware
+          JSONParserMiddleware,
+          []
         );
       });
 
@@ -173,24 +176,10 @@ describe("rest-api", () => {
       });
     });
 
-    describe("#handleConfigLoadEvent", () => {
-      const event = new ConfigLoadEvent();
-      beforeAll(() => {
-        module.handleConfigLoadEvent(event);
-      });
-
-      it("should load the main config file", () => {
-        expect(event.getConfigs()).toContainEqual({
-          fileName: "rest-api",
-          validator: mainConfig.validator,
-        });
-      });
-
-      it("should load the openAPI specs config file", () => {
-        expect(event.getConfigs()).toContainEqual({
-          fileName: "rest-api-openapi-specs",
-          validator: openApiConfig.validator,
-        });
+    describe("#provides", () => {
+      it("should provide the main and the openAPI specs configurations", () => {
+        expect(module.provides).toContain(mainConfig);
+        expect(module.provides).toContain(openApiConfig);
       });
     });
 
@@ -231,11 +220,12 @@ describe("rest-api", () => {
         config = DEFAULT_CONFIG,
       } = {}) {
         const eventManager = new EventManager();
-        const engine = {
+        // The module looks its engine up by class
+        const engine = Object.assign(Object.create(ORPCEngine.prototype), {
           validateRequest: vi.fn(),
           validateResponse: vi.fn(),
           generateSpecs: vi.fn(),
-        } satisfies RestEngine;
+        } satisfies RestEngine);
         const serviceContainer = new ServiceContainer();
 
         serviceContainer.addService("rest-engine", engine);

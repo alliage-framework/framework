@@ -1,6 +1,5 @@
-import { allInstancesOf, Constructor, instanceOf, parameter, ServiceContainer } from '@alliage/di';
+import { allInstancesOf, defineService, instanceOf, parameter } from '@alliage/di';
 import { AbstractLifeCycleAwareModule, EventManager } from '@alliage/lifecycle';
-import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
 
 import { AbstractAdapter } from './adapter/index.js';
 import { AbstractController } from './controller/index.js';
@@ -9,21 +8,17 @@ import { WebProcess } from './process/index.js';
 import { config } from './config.js';
 
 export default class WebserverModule extends AbstractLifeCycleAwareModule {
-  getEventHandlers() {
-    return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(config),
-    };
-  }
-
-  registerServices(serviceContainer: ServiceContainer) {
-    serviceContainer.registerService('web-process', WebProcess, [
+  provides = [
+    config,
+    defineService('web-process', WebProcess, [
       parameter(config),
-      instanceOf(<Constructor>AbstractAdapter),
-      allInstancesOf(<Constructor>AbstractMiddleware),
-      allInstancesOf(<Constructor>AbstractController),
+      instanceOf(AbstractAdapter),
+      allInstancesOf(AbstractMiddleware),
+      allInstancesOf(AbstractController),
       instanceOf(EventManager),
-    ]);
-  }
+    ]),
+  ];
+
 }
 
 export * from './config.js';

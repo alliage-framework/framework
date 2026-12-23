@@ -11,6 +11,7 @@ scenarios of the integration suites are instances of it.
 ```text
 my-app/
   alliage-modules.json   # the modules to load — written by `alliage-scripts install`
+  alliage-modules.d.ts   # the types of what they provide, generated with it
   config/
     builder.yaml         # one file per module that has configuration,
     parameters.yaml      # named after the module's CONFIG_NAME

@@ -15,7 +15,9 @@ project ([create-app-cli](/.agents/context/distribution/create-app-cli.md)):
 | `rest` | the above + `rest-api` | a contract and the controller implementing it |
 
 Each has `src/` with one example and its unit test, `config/`, an
-`alliage-modules.json` listing its modules, an integration test using the
+`alliage-modules.json` listing its modules and the `alliage-modules.d.ts`
+generated from it ([why it is committed](/.agents/context/modules/module-installer.md#the-generated-types)),
+an integration test using the
 sandbox, `tsconfig.json`, Vitest configs, a `README.md` and a `yarn.lock`.
 `dists/.common/` is copied over every template: today it is
 `.scripts/install.js`, the `postinstall` hook of the templates.

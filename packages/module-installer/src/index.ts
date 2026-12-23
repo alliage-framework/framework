@@ -9,7 +9,7 @@ import {
   CommandBuilder,
   ModulesDefinition,
 } from '@alliage/framework';
-import { ServiceContainer, service } from '@alliage/di';
+import { defineService, instanceOf } from '@alliage/di';
 import {
   AbstractLifeCycleAwareModule,
   INSTALL_EVENTS,
@@ -21,6 +21,7 @@ import { validate, MODULE_TYPE } from './schemas/manifest.js';
 import { FileCopyInstallationProcedure, PROCEDURE_NAME } from './installation-procedure/file-copy/index.js';
 import { AbstractInstallationProcedure } from './installation-procedure/index.js';
 import { INSTALLATION_PHASES } from './constants.js';
+import { generateModulesTypes, MODULES_TYPES_PATH } from './modules-types.js';
 import {
   InstallationPhasesInitEvent,
   InstallationSchemaValidationEvent,
@@ -47,6 +48,10 @@ type ModulesDefinitionWithHash = ModulesDefinition & {
 };
 
 export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule {
+  provides = [
+    defineService(PROCEDURE_NAME, FileCopyInstallationProcedure, [instanceOf(EventManager)]),
+  ];
+
   constructor(
     private moduleImporter: NodeJS.Require = require,
     private moduleResolver: (moduleName: string) => string = require.resolve,
@@ -58,12 +63,6 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
     return {
       [INSTALL_EVENTS.INSTALL]: this.handleInstall,
     };
-  }
-
-  registerServices(serviceContainer: ServiceContainer) {
-    serviceContainer.registerService(PROCEDURE_NAME, FileCopyInstallationProcedure, [
-      service('event_manager'),
-    ]);
   }
 
   private runInstallationScript(
@@ -85,7 +84,7 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
 
   handleInstall = async (event: LifeCycleInstallEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getInstanceOf(EventManager);
 
     const phasesInitEvent = new InstallationPhasesInitEvent(
       DEFAULT_PHASES,
@@ -203,6 +202,7 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
               hash: moduleHash,
             };
             await fs.writeFile(MODULES_DEFINITION_PATH, JSON.stringify(modules, null, 2));
+            await fs.writeFile(MODULES_TYPES_PATH, generateModulesTypes(modules));
           }
           break;
 
@@ -230,5 +230,6 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
 
 export * from './events.js';
 export * from './constants.js';
+export * from './modules-types.js';
 export * from './installation-procedure/index.js';
 export * from './schemas/index.js';

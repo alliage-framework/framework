@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import { allInstancesOf, instanceOf, parameter, service } from '@alliage/di';
+import { allInstancesOf, instanceOf, parameter } from '@alliage/di';
 
 import { Service } from '../index.js';
 
@@ -16,7 +16,7 @@ describe('service-loader/decorators/types', () => {
       @Service('no_dependency')
       class NoDependency {}
 
-      @Service('notifier', [parameter('prefix'), instanceOf(AbstractLogger), allInstancesOf(Mailer)])
+      @Service('notifier', [parameter('environment'), instanceOf(AbstractLogger), allInstancesOf(Mailer)])
       class Notifier {
         constructor(
           public prefix: string,
@@ -26,7 +26,7 @@ describe('service-loader/decorators/types', () => {
         ) {}
       }
 
-      @Service('child', [service('mailer')])
+      @Service('child', [instanceOf(Mailer)])
       class Child extends AbstractLogger {
         constructor(public mailer: Mailer) {
           super();
@@ -45,7 +45,7 @@ describe('service-loader/decorators/types', () => {
       }
 
       // @ts-expect-error the logger is missing
-      @Service('missing_one', [parameter('prefix')])
+      @Service('missing_one', [parameter('environment')])
       class MissingOne {
         constructor(
           public prefix: string,
@@ -54,13 +54,13 @@ describe('service-loader/decorators/types', () => {
       }
 
       // @ts-expect-error the constructor has one parameter
-      @Service('too_many', [parameter('prefix'), instanceOf(AbstractLogger)])
+      @Service('too_many', [parameter('environment'), instanceOf(AbstractLogger)])
       class TooMany {
         constructor(public prefix: string) {}
       }
 
       // @ts-expect-error the constructor has no parameter
-      @Service('too_many_for_none', [parameter('prefix')])
+      @Service('too_many_for_none', [parameter('environment')])
       class TooManyForNone {}
 
       return [MissingAll, MissingOne, TooMany, TooManyForNone];
@@ -68,7 +68,7 @@ describe('service-loader/decorators/types', () => {
 
     it('should reject a wrong order', () => {
       // @ts-expect-error the logger and the prefix are swapped
-      @Service('wrong_order', [instanceOf(AbstractLogger), parameter('prefix')])
+      @Service('wrong_order', [instanceOf(AbstractLogger), parameter('environment')])
       class WrongOrder {
         constructor(
           public prefix: string,

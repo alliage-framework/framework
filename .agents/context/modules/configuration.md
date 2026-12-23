@@ -24,13 +24,19 @@ export const config = defineConfig(CONFIG_NAME, schema);
 export type Config = z.infer<typeof schema>;
 ```
 
-In the module:
+In the module, list it in `provides`:
 
 ```ts
-[CONFIG_EVENTS.LOAD]: loadConfig(config),
+provides = [config];
 ```
 
-and afterwards `serviceContainer.getParameter(config)`, or `parameter(config)`
+The base class subscribes the definition's `eventHandlers`, so the file is
+loaded with no `CONFIG_EVENTS.LOAD` line in `getEventHandlers()`, and the
+generated `alliage-modules.d.ts` of an application reads the same list to
+type `parameter('builder.tasks')` there
+([the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries)).
+A configuration that is loaded but not listed works at run time and is a
+compile error by name in applications. Afterwards `serviceContainer.getParameter(config)`, or `parameter(config)`
 and `parameter(config, (c) => c.tasks)` as a service dependency — all typed as
 the schema's output, with no cast. The schema is a [Zod 4](https://zod.dev)
 schema and both the definition and the `Config` type are inferred from it, so
