@@ -25,7 +25,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "clean": "rm -rf dist",
     "test:unit": "vitest run",
-    "test:integration": "vitest run --config integration-tests/vitest.config.ts"
+    "test:integration": "vitest run --config ./integration-tests/vitest.config.ts"
   },
   "alliageManifest": {
     "type": "module",

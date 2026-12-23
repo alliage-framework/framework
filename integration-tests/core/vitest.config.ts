@@ -1,15 +1,12 @@
 import { defineConfig } from 'vitest/config';
-import { resolve } from 'path';
 
 export default defineConfig({
-  root: resolve(__dirname, '.'),
   test: {
-    root: resolve(__dirname, '.'),
     include: ['**/*.test.ts'],
+    exclude: ['**/node_modules/**', '**/.alliage-sandboxes/**'],
     environment: 'node',
     globals: true,
-    typecheck: {
-      tsconfig: resolve(__dirname, '../tsconfig.json'),
-    },
+    // The assertions on the commands output expect it not to be colored
+    env: { FORCE_COLOR: '0' },
   },
-}); 
+});

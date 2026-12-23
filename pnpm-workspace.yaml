@@ -1,5 +1,6 @@
 packages:
   - 'packages/*'
+  - 'integration-tests/*'
 
 onlyBuiltDependencies:
   - esbuild

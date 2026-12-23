@@ -253,6 +253,28 @@ describe('Sandbox', () => {
         await waitForNextTick();
         expect(isCompleted).toBe(true);
       });
+
+      it('should use the script of the framework package when it can be found', () => {
+        const readJsonSyncMock = fs.readJsonSync as unknown as Mock<typeof fs.readJsonSync>;
+        readJsonSyncMock.mockReturnValueOnce({
+          bin: { 'alliage-scripts': 'dist/scripts/index.js' },
+        });
+        execMock.mockClear();
+        execMock.mockReturnValue(new EventEmitter() as cp.ChildProcess);
+
+        sandbox.install(['test-arg']);
+
+        expect(readJsonSyncMock).toHaveBeenCalledWith(
+          path.resolve(sandbox.getPath(), 'node_modules/@alliage/framework/package.json'),
+        );
+        expect(execMock).toHaveBeenCalledWith(
+          `node ${path.resolve(
+            sandbox.getPath(),
+            'node_modules/@alliage/framework/dist/scripts/index.js',
+          )} install test-arg`,
+          expect.any(Object),
+        );
+      });
     });
 
     describe('#run', () => {
@@ -372,7 +394,8 @@ describe('Sandbox', () => {
           copyFiles: ['<scenarioRoot>/src', '<projectRoot>/config'],
           linkModules: {
             'alliage-fake-module': '<projectRoot>/packages/alliage-fake-module/dist',
-            'alliage-fake-already-linked-module': '<projectRoot>/packages/alliage-fake-already-linked-module/dist',
+            'alliage-fake-already-linked-module':
+              '<projectRoot>/packages/alliage-fake-already-linked-module/dist',
           },
           alliageModules: ['alliage-fake-module'],
         })
@@ -397,7 +420,10 @@ describe('Sandbox', () => {
         }
 
         // The "alliage-fake-already-linked-module" symlink exists
-        if (filePath === path.resolve(sandbox.getPath(), 'node_modules', 'alliage-fake-already-linked-module')) {
+        if (
+          filePath ===
+          path.resolve(sandbox.getPath(), 'node_modules', 'alliage-fake-already-linked-module')
+        ) {
           return true;
         }
 
@@ -545,8 +571,12 @@ describe('Sandbox', () => {
     describe('#clear', () => {
       it('should unlink the modules listed in the config file', async () => {
         await sandbox.clear();
-        expect(removeMock).toHaveBeenCalledWith(path.resolve(sandbox.getPath(), 'node_modules', 'alliage-fake-module'));
-        expect(removeMock).not.toHaveBeenCalledWith(path.resolve(sandbox.getPath(), 'node_modules', 'alliage-fake-already-linked-module'));
+        expect(removeMock).toHaveBeenCalledWith(
+          path.resolve(sandbox.getPath(), 'node_modules', 'alliage-fake-module'),
+        );
+        expect(removeMock).not.toHaveBeenCalledWith(
+          path.resolve(sandbox.getPath(), 'node_modules', 'alliage-fake-already-linked-module'),
+        );
       });
     });
   });

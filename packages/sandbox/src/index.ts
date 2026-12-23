@@ -8,6 +8,7 @@ const LOCAL_MODULE_PATTERN = /^\.{0,2}(\/.*)+$/;
 
 const ALLIAGE_MODULES_FILE_NAME = 'alliage-modules.json';
 const ALLIAGE_SCRIPT_NAME = 'alliage-scripts';
+const ALLIAGE_FRAMEWORK_PACKAGE_NAME = '@alliage/framework';
 
 const NODE_MODULES_PATH = 'node_modules';
 const BINS_PATH = `${NODE_MODULES_PATH}/.bin`;
@@ -203,7 +204,7 @@ export class Sandbox {
       ...(process.env.PATH?.split(':') || []),
       path.resolve(this.sandboxPath, BINS_PATH),
     ].join(':');
-    const script = path.resolve(this.sandboxPath, `${BINS_PATH}/${ALLIAGE_SCRIPT_NAME}`);
+    const script = this.resolveAlliageScript();
 
     const childProcess = cp.exec(`${this.config.command} ${script} ${command} ${args.join(' ')}`, {
       env: {
@@ -227,6 +228,27 @@ export class Sandbox {
       waitCompletion: () => completionPromise,
       process: childProcess,
     };
+  }
+
+  private resolveAlliageScript() {
+    // Some package managers (pnpm for instance) put shell wrappers in "node_modules/.bin" which
+    // can't be executed by node, so we look for the actual script in the framework's package first
+    const frameworkPath = path.resolve(
+      this.sandboxPath,
+      NODE_MODULES_PATH,
+      ALLIAGE_FRAMEWORK_PACKAGE_NAME,
+    );
+    try {
+      const script = fs.readJsonSync(path.resolve(frameworkPath, 'package.json')).bin[
+        ALLIAGE_SCRIPT_NAME
+      ];
+      if (script) {
+        return path.resolve(frameworkPath, script);
+      }
+    } catch {
+      // The framework is not installed in a standard way: we fall back on the binaries directory
+    }
+    return path.resolve(this.sandboxPath, `${BINS_PATH}/${ALLIAGE_SCRIPT_NAME}`);
   }
 
   private computeNodePath() {

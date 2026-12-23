@@ -27,7 +27,7 @@
     "clean": "rm -rf dist",
     "test:unit": "vitest run",
     "download-openapi-schema": "sh scripts/download-openapi-schema.sh",
-    "test:integration": "NODE_ENV=test vitest run --config ./integration-tests/vitest.config.ts"
+    "test:integration": "vitest run --config ./integration-tests/vitest.config.ts"
   },
   "alliageManifest": {
     "type": "module",

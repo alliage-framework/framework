@@ -42,6 +42,87 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)(yaml@2.9.1)
 
+  integration-tests/core:
+    devDependencies:
+      '@alliage/builder':
+        specifier: workspace:^
+        version: link:../../packages/builder
+      '@alliage/config-loader':
+        specifier: workspace:^
+        version: link:../../packages/config-loader
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../../packages/di
+      '@alliage/error-handler':
+        specifier: workspace:^
+        version: link:../../packages/error-handler
+      '@alliage/events-listener-loader':
+        specifier: workspace:^
+        version: link:../../packages/events-listener-loader
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../../packages/framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../../packages/lifecycle
+      '@alliage/module-installer':
+        specifier: workspace:^
+        version: link:../../packages/module-installer
+      '@alliage/parameters-loader':
+        specifier: workspace:^
+        version: link:../../packages/parameters-loader
+      '@alliage/process-manager':
+        specifier: workspace:^
+        version: link:../../packages/process-manager
+      '@alliage/sandbox':
+        specifier: workspace:^
+        version: link:../../packages/sandbox
+      '@alliage/service-loader':
+        specifier: workspace:^
+        version: link:../../packages/service-loader
+
+  integration-tests/web:
+    devDependencies:
+      '@alliage/config-loader':
+        specifier: workspace:^
+        version: link:../../packages/config-loader
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../../packages/di
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../../packages/framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../../packages/lifecycle
+      '@alliage/module-installer':
+        specifier: workspace:^
+        version: link:../../packages/module-installer
+      '@alliage/process-manager':
+        specifier: workspace:^
+        version: link:../../packages/process-manager
+      '@alliage/sandbox':
+        specifier: workspace:^
+        version: link:../../packages/sandbox
+      '@alliage/service-loader':
+        specifier: workspace:^
+        version: link:../../packages/service-loader
+      '@alliage/webserver':
+        specifier: workspace:^
+        version: link:../../packages/webserver
+      '@alliage/webserver-express':
+        specifier: workspace:^
+        version: link:../../packages/webserver-express
+      '@alliage/webserver-sandbox':
+        specifier: workspace:^
+        version: link:../../packages/webserver-sandbox
+      body-parser:
+        specifier: ^2.2.0
+        version: 2.4.0
+      express:
+        specifier: ^5.1.0
+        version: 5.3.0
+
   packages/builder:
     dependencies:
       ajv:

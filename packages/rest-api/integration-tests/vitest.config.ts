@@ -1,15 +1,11 @@
 import { defineConfig } from 'vitest/config';
-import { resolve } from 'path';
 
 export default defineConfig({
-  root: resolve(__dirname, '.'),
+  root: import.meta.dirname,
   test: {
-    root: resolve(__dirname, '.'),
     include: ['**/*.test.ts'],
+    exclude: ['**/node_modules/**', '**/.alliage-sandboxes/**'],
     environment: 'node',
     globals: true,
-    typecheck: {
-      tsconfig: resolve(__dirname, '../tsconfig.json'),
-    },
   },
-}); 
+});

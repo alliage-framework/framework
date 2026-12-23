@@ -1,10 +1,25 @@
 import path from 'path';
+import { createRequire } from 'module';
 
 import { Kernel, ModuleMap } from '../kernel/index.js';
 import { Arguments } from '../utils/cli.js';
 import { pathToFileURL } from 'url';
 
 const LOCAL_MODULE_PATTERN = /^\.{0,2}\//;
+
+/**
+ * Resolves a module from the project's root (the current working directory) rather than from the
+ * framework's own location, as the latter is not always able to see the project's dependencies
+ * (ex: when the framework is symlinked or installed with a strict package manager).
+ */
+function resolveFromProject(moduleName: string) {
+  try {
+    const projectRequire = createRequire(path.resolve('./package.json'));
+    return pathToFileURL(projectRequire.resolve(moduleName)).href;
+  } catch {
+    return moduleName;
+  }
+}
 
 export interface ModulesDefinition {
   [key: string]: {
@@ -36,7 +51,7 @@ export abstract class AbstractScript {
       Object.entries(modulesDefinition).map(async ([name, def]) => {
         const module = LOCAL_MODULE_PATTERN.test(def.module)
           ? await import(pathToFileURL(path.resolve(def.module)).href)
-          : await import(def.module);
+          : await import(resolveFromProject(def.module));
         return [name, [module.default, def.deps, def.envs ?? []]] as const;
       }),
     );
