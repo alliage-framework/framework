@@ -290,7 +290,10 @@ describe('process-manager', () => {
           env: 'test',
         });
 
-        await module.handleRun(runEvent);
+        // A long-running process: it only ends when it is asked to
+        executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
+        module.handleRun(runEvent);
+        await vi.waitFor(() => expect(executeSpy).toHaveBeenCalled());
 
         expect(preConfigureHandler).toHaveBeenCalledTimes(1);
         expect(postConfigureHandler).toHaveBeenCalledTimes(1);
@@ -325,7 +328,10 @@ describe('process-manager', () => {
           env: 'test',
         });
 
-        await module.handleRun(runEvent);
+        // A long-running process: it only ends when it is asked to
+        executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
+        module.handleRun(runEvent);
+        await vi.waitFor(() => expect(executeSpy).toHaveBeenCalled());
 
         expect(preConfigureHandler).toHaveBeenCalledTimes(1);
         expect(postConfigureHandler).toHaveBeenCalledTimes(1);
@@ -360,7 +366,10 @@ describe('process-manager', () => {
           env: 'test',
         });
 
-        await module.handleRun(runEvent);
+        // A long-running process: it only ends when it is asked to
+        executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
+        module.handleRun(runEvent);
+        await vi.waitFor(() => expect(executeSpy).toHaveBeenCalled());
 
         expect(preConfigureHandler).toHaveBeenCalledTimes(1);
         expect(postConfigureHandler).toHaveBeenCalledTimes(1);
@@ -398,7 +407,10 @@ describe('process-manager', () => {
         });
 
         process.removeAllListeners('unhandledRejection');
-        await module.handleRun(runEvent);
+        // A long-running process: it only ends when it is asked to
+        executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
+        module.handleRun(runEvent);
+        await vi.waitFor(() => expect(executeSpy).toHaveBeenCalled());
 
         expect(preConfigureHandler).toHaveBeenCalledTimes(1);
         expect(postConfigureHandler).toHaveBeenCalledTimes(1);
@@ -426,6 +438,49 @@ describe('process-manager', () => {
         expect(postTerminateHandler).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(1);
+      });
+      it('should terminate the process only once when several signals are received', async () => {
+        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+          serviceContainer,
+          args: Arguments.create({}, ['test-process', 'test-argument-value']),
+          env: 'test',
+        });
+        executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
+        // A termination that takes time
+        terminateSpy.mockImplementationOnce(() => new Promise((resolve) => setTimeout(resolve, 10)));
+        module.handleRun(runEvent);
+        await vi.waitFor(() => expect(executeSpy).toHaveBeenCalled());
+
+        process.emit('SIGTERM', 'SIGTERM');
+        process.emit('SIGTERM', 'SIGTERM');
+        process.emit('uncaughtException', new Error());
+        await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
+
+        expect(terminateSpy).toHaveBeenCalledTimes(1);
+        expect(process.exit).toHaveBeenCalledTimes(1);
+        expect(process.exit).toHaveBeenCalledWith(0);
+      });
+
+      it('should exit with an error when the termination fails', async () => {
+        const error = new Error('termination error');
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+          serviceContainer,
+          args: Arguments.create({}, ['test-process', 'test-argument-value']),
+          env: 'test',
+        });
+        executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
+        terminateSpy.mockRejectedValueOnce(error);
+        module.handleRun(runEvent);
+        await vi.waitFor(() => expect(executeSpy).toHaveBeenCalled());
+
+        process.emit('SIGTERM', 'SIGTERM');
+        await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
+
+        expect(consoleErrorSpy).toHaveBeenCalledWith(error);
+        expect(process.exit).toHaveBeenCalledTimes(1);
+        expect(process.exit).toHaveBeenCalledWith(1);
+        consoleErrorSpy.mockRestore();
       });
     });
   });
