@@ -22,7 +22,7 @@ When any `alliage-scripts` command carries `--use-typescript`, the module
 
 ```text
 alliage-scripts run web --use-typescript --watch
-  → node_modules/.bin/tsx [watch] --tsconfig=tsconfig.json <alliage-scripts> run web --env=<env>
+  → node <tsx/cli> [watch] --tsconfig=tsconfig.json <alliage-scripts> run web --env=<env>
 ```
 
 - The child does not receive `--use-typescript`, so it runs normally, with a
@@ -33,17 +33,25 @@ alliage-scripts run web --use-typescript --watch
   `ALLIAGE_TS_SERVICES_BASEPATH`, which `config/services.yaml` reads to load
   services from `src` instead of `dist`
   ([src vs dist](/.agents/context/architecture/application-anatomy.md#src-vs-dist)).
-- The parent process stops there (`process.exit`), in the middle of the
+- The parent process stops there (`process.exit`) **with the exit status of
+  the child** (1 when it could not be started or was ended by a signal) — a
+  failed build must fail the command that asked for it — in the middle of the
   kernel `init`: the handlers of the modules loaded after this one, and the
   script's own event, never run in it.
 
 ## Binaries
 
-`tsc` and `tsx` are looked up in `./node_modules/.bin/` of the application
-(`getBinaryPath`), which is why `typescript` and `tsx` are **peer
-dependencies**: the application chooses the versions. A missing binary is an
-explicit error. On Windows the `.exe`/`.cmd`/`.bat` variants are tried and the
-command is spawned through a shell.
+`tsc` and `tsx` come from the application, which is why `typescript` and `tsx`
+are **peer dependencies**: the application chooses the versions. A missing one
+is an explicit error.
+
+- `tsc` is looked up in `./node_modules/.bin/` (`getBinaryPath`; on Windows the
+  `.exe`/`.cmd`/`.bat` variants are tried) and run by the shell task.
+- `tsx` is run **by Node.js itself, without a shell**: `getModulePath('tsx/cli')`
+  resolves its entry point from the application and the command is
+  `process.execPath <tsx/cli> …`. The binaries of `node_modules/.bin` can only
+  be started through a shell on Windows, and a shell would interpret the
+  arguments of the command line being forwarded.
 
 In this workspace that makes `typescript` and `tsx` `devDependencies` of this
 package and of every package whose tests run it (`rest-api`)
