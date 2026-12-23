@@ -14,7 +14,7 @@ parameter.
 
 ```ts
 container.registerService('web-process', WebProcess, [
-  parameter('webserver'),                    // a parameter, by path
+  parameter(config),                         // a parameter, by definition or by path
   instanceOf(AbstractAdapter),               // the service that is an instance of a class
   allInstancesOf(AbstractController),        // every such service, as an array
   service('event_manager'),                  // a service, by name
@@ -24,7 +24,9 @@ container.setParameter('webserver', config);
 ```
 
 The dependencies are passed to the constructor in order. `parameter()` takes a
-dotted path (`'webserver.port'`) or a getter function.
+definition (with an optional selector), a dotted path (`'webserver.port'`) or
+a getter function, and carries the type
+of the value ([typed parameters](#typed-parameters)).
 
 ## The list is checked against the constructor
 
@@ -41,12 +43,14 @@ twice: the constructor is the only source of the types.
   and `getInstanceOf` / `getAllInstancesOf`, take a `Class` (an abstract
   constructor), so an abstract class needs no cast and the result type is
   inferred.
-- **`service(name)` and `parameter(path)` are `any` for now**: a name says
-  nothing about a type yet, so they match every parameter and are only checked
-  for count and position. This is the first step of the typesafe DI design;
-  the next ones type the names from what the modules provide, and the `any`
-  goes away then. Do not default a descriptor to `any` elsewhere: `unknown`
-  is the default of `Dependency<T>`, and is rejected by a typed parameter.
+- **`service(name)` is `any` for now**, and so is `parameter(path)` for a
+  name the `ParameterRegistry` does not declare
+  ([typed parameters](#typed-parameters)): such a name says nothing about a
+  type yet, so they match every parameter and are only checked for count and
+  position. The next step of the typesafe DI design types the service names
+  from what the modules provide, and the `any` goes away then. Do not default
+  a descriptor to `any` elsewhere: `unknown` is the default of
+  `Dependency<T>`, and is rejected by a typed parameter.
 - A constructor typed as the bare `Constructor` (what service-loader has after
   its events) accepts any `Dependency[]`.
 - `@Service` checks with a constraint on the decorated class
@@ -58,6 +62,42 @@ twice: the constructor is the only source of the types.
 Applications declare services with `@Service(name, dependencies)`
 ([service loading](/.agents/context/modules/service-loading.md)); modules call
 `registerService` in `registerServices()`.
+
+## Typed parameters
+
+A parameter gets its type in one of two ways.
+
+**By definition.** A `ParameterDefinition<T>` is a value holding the
+parameter's `name` and, for the compiler only, its type. `parameter(definition)`,
+`parameter(definition, (value) => value.port)` and `getParameter(definition)`
+are typed from it. `defineConfig()` of `@alliage/config-loader` creates one
+per configuration
+([how](/.agents/context/modules/configuration.md#declaring-a-configuration)).
+This is the form modules use.
+
+**By name.** `ParameterRegistry` (`packages/di/src/dependencies.ts`) is an
+interface mapping parameter names to their types, from which
+`parameter('webserver.port')`, `getParameter('webserver.port')` and
+`setParameter('webserver', …)` are typed; `ParameterValue<Path>` is the type
+behind them. It only holds `environment: string`: it is meant to be filled
+per application, from the modules that application loads, not by the modules
+themselves — never add a `declare module '@alliage/di'` block to a module.
+
+- Under a declared name, a path that leads nowhere is a compile error.
+  `undefined` is removed from the result: reading a missing value throws
+  `UnknownParameterError`, it never returns.
+- What the registry does not describe is `any`: an undeclared name, the
+  unlisted keys of a loose object, the bracket syntax (`'list[0]'`; `'list.0'`
+  is typed). For undeclared names this is **temporary**: they become a
+  compile error once the registry is generated for applications. Until then
+  an error would break every `parameter('parameters.…')` with no way to
+  declare it.
+- `getParameter<T>(path)` still overrides the type, for an undeclared name.
+
+An interface is used because it is the one TypeScript construct that can be
+added to from outside; do not replace it with a type alias. The types are
+asserted in `packages/di/src/__tests__/parameters.test-d.ts`
+([type tests](/.agents/context/project/testing.md#unit-tests)).
 
 ## How it behaves
 

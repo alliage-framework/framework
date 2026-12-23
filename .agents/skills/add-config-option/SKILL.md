@@ -28,15 +28,19 @@ An option is public API: once published, applications have it in their
 2. **Default file.** Add the key to `base-files/config.yaml` (or the named
    file), with a comment when the meaning is not obvious. Commented-out
    examples are fine for optional keys.
-3. **First configuration of a module?** Also: `CONFIG_NAME` and schema in
-   `src/config.ts`; `[CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME,
-   validators.zod(schema))` in `getEventHandlers()`; `base-files` in the
-   `files` of `package.json`; a `copyFiles` entry and `@alliage/config-loader`
-   in the `alliageManifest`; `@alliage/config-loader` as peer and dev
-   dependency; `zod` as a dependency.
-4. **Use it.** Read it with `serviceContainer.getParameter<Config>(CONFIG_NAME)`
-   in a handler, or inject `parameter(CONFIG_NAME)` into a service. Not in
-   `registerServices()`: the files are loaded later
+3. **First configuration of a module?** Also: `CONFIG_NAME`, the schema and
+   `export const config = defineConfig(CONFIG_NAME, schema)` in
+   `src/config.ts`
+   ([why a definition](/.agents/context/modules/configuration.md#declaring-a-configuration));
+   `[CONFIG_EVENTS.LOAD]: loadConfig(config)` in `getEventHandlers()`;
+   `base-files` in the `files` of `package.json`; a `copyFiles` entry and
+   `@alliage/config-loader` in the `alliageManifest`;
+   `@alliage/config-loader` as peer and dev dependency; `zod` as a dependency.
+4. **Use it.** Read it with `serviceContainer.getParameter(config)` in a
+   handler, or inject `parameter(config)` or
+   `parameter(config, (c) => c.someOption)` into a service; all are typed from
+   the schema. Not by name (`parameter('name.someOption')`) inside a module,
+   and not in `registerServices()`: the files are loaded later
    ([pipeline](/.agents/context/modules/configuration.md#the-pipeline)).
 5. **Everywhere a config file of this module already exists** — they are
    copies, not references:

@@ -349,7 +349,7 @@ repositories.forEach(repo => {
 
 ### `getParameter(path: string)`
 
-Retrieves a parameter value by path.
+Retrieves a parameter value by path, or by [definition](#by-definition). In TypeScript, the value is [typed](#typed-parameters).
 
 #### Parameters:
 
@@ -371,7 +371,10 @@ const firstAllowedOrigin = serviceContainer.getParameter('allowed_origins[0]');
 #### TypeScript Example:
 
 ```ts
-// Get a simple parameter with type assertion
+// A parameter declared in the ParameterRegistry is typed
+const environment = serviceContainer.getParameter('environment'); // string
+
+// A parameter that is not declared is typed `any`; give its type explicitly
 const apiKey = serviceContainer.getParameter<string>('api_key');
 
 // Get a nested parameter
@@ -450,13 +453,15 @@ Creates a dependency reference to a service by constructor type. It will match a
 
 Similar to `instanceOf`, but retrieves all matching services as an array.
 
-### `parameter(path: string | (parameters: object) => any)`
+### `parameter(path: string | (parameters: ParameterRegistry) => any)`
 
 Creates a dependency reference to a parameter by path or using a custom getter function.
 
 The path can be either:
 - A string path like `'database.credentials.username'`
 - A function that receives all parameters and returns the desired value
+
+`parameter(definition)` and `parameter(definition, select)` do the same from a [parameter definition](#by-definition).
 
 ### Types
 
@@ -465,12 +470,36 @@ Every descriptor is a `Dependency<T>`, where `T` is the type of the value that w
 - `DepsFor<ConstructorParameters<typeof MyService>>`: the list a constructor requires
 - `Injected<Dependencies>`: the values a list injects
 
-### Default Dependencies
+### Typed parameters
 
-The service container automatically provides:
+In TypeScript, a parameter can carry its type in two ways.
 
-- `service('service_container')`: The container itself
-- `parameter('environment')`: The current execution environment from the `--env` argument
+#### By definition
+
+A `ParameterDefinition<T>` is a value that names a parameter and tells the compiler its type. `defineConfig()` of [`@alliage/config-loader`](../config-loader#defining-the-configuration-once) returns one for a configuration file.
+
+```ts
+import { config } from './config.js'; // defineConfig('database', schema)
+
+parameter(config);                               // ParameterDependency<{ host: string; port: number }>
+parameter(config, (database) => database.port);  // ParameterDependency<number>
+serviceContainer.getParameter(config).host;      // string
+parameter(config, (database) => database.prot);  // compile error
+```
+
+#### By name
+
+`ParameterRegistry` is an interface that maps parameter names to their types. A path that starts with a name it declares is typed, nested values included:
+
+```ts
+parameter('environment');                        // ParameterDependency<string>
+serviceContainer.getParameter('environment');    // string
+parameter('environment.name');                   // compile error: no such path
+```
+
+`environment` is the only name it declares for now. A name it does not declare stays usable and is typed `any`, so pass the type yourself (`getParameter<string>('api_key')`) or let the constructor of your service give it. `ParameterValue<'some.path'>` gives the type of a path.
+
+In both forms, optional values lose their `undefined`: reading a parameter that is not set throws an `UnknownParameterError` instead of returning.
 
 ## Complete Example
 

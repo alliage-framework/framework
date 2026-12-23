@@ -1,12 +1,12 @@
 import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
-import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
 
-import { CONFIG_NAME, schema } from './config.js';
+import { config } from './config.js';
 
 export default class ParametersLoaderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
+      [CONFIG_EVENTS.LOAD]: loadConfig(config),
     };
   }
 }

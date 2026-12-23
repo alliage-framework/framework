@@ -1,5 +1,12 @@
-import { service, parameter, instanceOf, allInstancesOf, DEPENDENCY } from '../dependencies';
-import { describe, it, expect } from 'vitest';
+import {
+  service,
+  parameter,
+  instanceOf,
+  allInstancesOf,
+  DEPENDENCY,
+  ParameterDefinition,
+} from '../dependencies';
+import { describe, it, expect, vi } from 'vitest';
 
 describe('dependency-injection/dependencies', () => {
   describe('#service', () => {
@@ -30,6 +37,32 @@ describe('dependency-injection/dependencies', () => {
         type: DEPENDENCY.PARAMETER,
         getter: func,
       });
+    });
+
+    it('should return a parameter dependency descriptor from a definition', () => {
+      const dep = parameter({ name: 'test_name' });
+
+      expect(dep).toEqual({
+        type: DEPENDENCY.PARAMETER,
+        getter: expect.any(Function),
+      });
+      expect(dep.getter.name).toEqual('test_name');
+      expect(dep.getter({ test_name: { port: 80 } } as never)).toEqual({ port: 80 });
+    });
+
+    it('should select a part of the defined parameter', () => {
+      const definition: ParameterDefinition<{ port: number }> = { name: 'test_name' };
+      const dep = parameter(definition, (value) => value.port);
+
+      expect(dep.getter({ test_name: { port: 80 } } as never)).toEqual(80);
+    });
+
+    it('should not select anything in a parameter that is not set', () => {
+      const select = vi.fn();
+      const dep = parameter({ name: 'test_name' }, select);
+
+      expect(dep.getter({} as never)).toBeUndefined();
+      expect(select).not.toHaveBeenCalled();
     });
   });
 

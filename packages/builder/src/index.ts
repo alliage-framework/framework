@@ -4,11 +4,11 @@ import {
   LifeCycleBuildEvent,
   EventManager,
 } from '@alliage/lifecycle';
-import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
 
 import { service, ServiceContainer } from '@alliage/di';
 
-import { CONFIG_NAME, schema, Config } from './config.js';
+import { config as moduleConfig } from './config.js';
 import { AbstractTask, validateParams, UnknownTaskError } from './tasks/index.js';
 import { EnvInjectable, injectEnvironment } from './helpers.js';
 import {
@@ -22,7 +22,7 @@ import { TASK_NAME, ShellTask } from './tasks/shell-task/index.js';
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
+      [CONFIG_EVENTS.LOAD]: loadConfig(moduleConfig),
       [BUILD_EVENTS.BUILD]: this.handleBuild,
     };
   }
@@ -36,7 +36,7 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
     const eventManager = serviceContainer.getService<EventManager>('event_manager');
 
     const beforeAllTasksEvent = new BuilderBeforeAllTasksEvent(
-      serviceContainer.getParameter<Config>(CONFIG_NAME),
+      serviceContainer.getParameter(moduleConfig),
       serviceContainer.getAllInstancesOf(AbstractTask).reduce(
         (tasksMap: { [key: string]: AbstractTask }, task) => ({
           ...tasksMap,

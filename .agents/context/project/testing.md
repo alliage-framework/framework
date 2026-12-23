@@ -40,7 +40,7 @@ service container and event manager — no kernel is started.
   must not compile. They have their own `tsconfig.typecheck.json` because the
   regular test files are never type-checked and do not all compile.
   `packages/di` and `packages/service-loader` have some, for the dependency
-  lists; a package that needs them copies the two settings.
+  lists and the parameter types; a package that needs them copies the two settings.
 
 ## Integration tests
 

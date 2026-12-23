@@ -1,3 +1,4 @@
+import { defineConfig } from '@alliage/config-loader';
 import { z } from 'zod';
 
 export const CONFIG_NAME = 'webserver';
@@ -19,5 +20,7 @@ export const schema = z
       }),
     ]),
   );
+
+export const config = defineConfig(CONFIG_NAME, schema);
 
 export type Config = z.infer<typeof schema>;

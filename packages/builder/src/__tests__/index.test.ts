@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { Arguments } from '@alliage/framework';
 import { ServiceContainer, service } from '@alliage/di';
 import { BUILD_EVENTS, LifeCycleBuildEvent, EventManager } from '@alliage/lifecycle';
-import { validators, loadConfig, CONFIG_EVENTS } from '@alliage/config-loader';
-import { describe, it, expect, afterEach, vi, MockInstance } from 'vitest';
+import { CONFIG_EVENTS } from '@alliage/config-loader';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 
-import { CONFIG_NAME, schema } from '../config';
+import { CONFIG_NAME, config } from '../config';
 import { TASK_NAME, ShellTask } from '../tasks/shell-task';
 import { AbstractTask, TaskParamsValidationError, UnknownTaskError } from '../tasks';
 import {
@@ -17,26 +17,16 @@ import {
 } from '../event';
 import BuilderModule from '..';
 
-vi.mock('@alliage/config-loader');
-
 describe('builder', () => {
   describe('BuilderModule', () => {
     const module = new BuilderModule();
 
     describe('#getEventHandlers', () => {
       it('should listen to CONFIG_EVENTS.LOAD and BUILD_EVENTS.BUILD events', () => {
-        const validateMockReturnValue = () => {};
-        const loadConfigMockReturnValue = () => {};
-        (validators.zod as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
-        (loadConfig as unknown as MockInstance).mockReturnValueOnce(loadConfigMockReturnValue);
-
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: loadConfigMockReturnValue,
+          [CONFIG_EVENTS.LOAD]: config.eventHandlers[CONFIG_EVENTS.LOAD],
           [BUILD_EVENTS.BUILD]: module.handleBuild,
         });
-
-        expect(validators.zod).toHaveBeenCalledWith(schema);
-        expect(loadConfig).toHaveBeenCalledWith(CONFIG_NAME, validateMockReturnValue);
       });
     });
 

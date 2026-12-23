@@ -4,7 +4,7 @@ import fs from "fs";
 
 import yaml from "js-yaml";
 import { ConfigLoadEvent, CONFIG_EVENTS } from "@alliage/config-loader";
-import { allInstancesOf, instanceOf, ServiceContainer } from "@alliage/di";
+import { allInstancesOf, DEPENDENCY, instanceOf, ServiceContainer } from "@alliage/di";
 import {
   EventManager,
   INIT_EVENTS,
@@ -38,8 +38,8 @@ import { ORPCEngine } from "../engine/orpc/index.js";
 import { ErrorMiddleware } from "../middleware/error-middleware.js";
 import { JSONParserMiddleware } from "../middleware/json-parser-middleware.js";
 import { SchemaMiddleware } from "../middleware/schema-middleware.js";
-import { schema as openApiSchema } from "../config/openapi-specs.js";
-import { schema as mainSchema, Config as MainConfig } from "../config/main.js";
+import { config as openApiConfig } from "../config/openapi-specs.js";
+import { config as mainConfig, Config as MainConfig } from "../config/main.js";
 import { HttpError } from "../error.js";
 import {
   RestAPIInvalidRequestEvent,
@@ -57,19 +57,6 @@ const DEFAULT_CONFIG = yaml.load(
     .readFileSync(path.resolve(__dirname, "../../base-files/main-config.yaml"))
     .toString()
 ) as MainConfig;
-
-vi.mock("@alliage/di", async (importOriginal) => {
-  const module = await importOriginal<typeof import("@alliage/di")>();
-  return {
-    ...module,
-    parameter: (path: string) => ({ ...module.parameter(path), path }),
-  };
-});
-
-vi.mock("@alliage/config-loader", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@alliage/config-loader")>()),
-  validators: { zod: (schema: object) => schema },
-}));
 
 describe("rest-api", () => {
   describe("AlliageRestAPIModule", () => {
@@ -91,6 +78,21 @@ describe("rest-api", () => {
       const serviceContainer = new ServiceContainer();
       const registerServiceSpy = vi.spyOn(serviceContainer, "registerService");
 
+      // What the container would inject for each parameter dependency
+      const parameters = {
+        environment: "test",
+        "rest-api": { ...DEFAULT_CONFIG, allowedOrigins: [{ origin: "*" }] },
+        "rest-api-openapi-specs": { openapi: "3.1.0" },
+      };
+      const injected = (serviceName: string) =>
+        registerServiceSpy.mock.calls
+          .find(([name]) => name === serviceName)![2]!
+          .map((dependency) =>
+            dependency.type === DEPENDENCY.PARAMETER
+              ? dependency.getter(parameters as never)
+              : dependency
+          );
+
       beforeAll(() => {
         module.registerServices(serviceContainer);
       });
@@ -106,15 +108,14 @@ describe("rest-api", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-schema-generator",
           SchemaGenerator,
-          [
-            instanceOf(EventManager),
-            instanceOf(ORPCEngine),
-            allInstancesOf(AbstractController as never),
-            expect.objectContaining({
-              path: "rest-api-openapi-specs",
-            }),
-          ]
+          expect.any(Array)
         );
+        expect(injected("rest-schema-generator")).toEqual([
+          instanceOf(EventManager),
+          instanceOf(ORPCEngine),
+          allInstancesOf(AbstractController as never),
+          { openapi: "3.1.0" },
+        ]);
       });
 
       it("should register the json parser middleware", () => {
@@ -128,30 +129,35 @@ describe("rest-api", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-error-middleware",
           ErrorMiddleware,
-          [
-            instanceOf(EventManager),
-            expect.objectContaining({ path: "environment" }),
-          ]
+          expect.any(Array)
         );
+        expect(injected("rest-error-middleware")).toEqual([
+          instanceOf(EventManager),
+          "test",
+        ]);
       });
 
       it("should register the CORS middleware", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-cors-middleware",
           CORSMiddleware,
-          [expect.objectContaining({ path: "rest-api.allowedOrigins" })]
+          expect.any(Array)
         );
+        expect(injected("rest-cors-middleware")).toEqual([
+          [{ origin: "*" }],
+        ]);
       });
 
       it("should register the schema middleware", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-schema-middleware",
           SchemaMiddleware,
-          [
-            instanceOf(SchemaGenerator),
-            expect.objectContaining({ path: "rest-api.schema" }),
-          ]
+          expect.any(Array)
         );
+        expect(injected("rest-schema-middleware")).toEqual([
+          instanceOf(SchemaGenerator),
+          DEFAULT_CONFIG.schema,
+        ]);
       });
 
       it("should register the dump schema process", () => {
@@ -176,14 +182,14 @@ describe("rest-api", () => {
       it("should load the main config file", () => {
         expect(event.getConfigs()).toContainEqual({
           fileName: "rest-api",
-          validator: mainSchema,
+          validator: mainConfig.validator,
         });
       });
 
       it("should load the openAPI specs config file", () => {
         expect(event.getConfigs()).toContainEqual({
           fileName: "rest-api-openapi-specs",
-          validator: openApiSchema,
+          validator: openApiConfig.validator,
         });
       });
     });

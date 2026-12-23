@@ -122,6 +122,61 @@ The `loadConfig` function takes two parameters:
 1. The name of your configuration file (without the `.yaml` extension)
 2. A validation function that you can create using the `validators.zod` helper
 
+#### Defining the configuration once
+
+Instead of giving `loadConfig` a name and a validator, you can describe the configuration as a value with `defineConfig` and use that value everywhere:
+
+```typescript
+// config.ts
+import { defineConfig } from '@alliage/config-loader';
+import { z } from 'zod';
+
+export const schema = z.strictObject({
+  host: z.string(),
+  port: z.number(),
+  credentials: z.strictObject({
+    username: z.string(),
+    password: z.string()
+  })
+});
+
+// The file name, the schema and the type of the configuration, in one value
+export const config = defineConfig('webserver', schema);
+```
+
+```typescript
+// MyModule.ts
+import { AbstractLifeCycleAwareModule, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
+import { ServiceContainer, parameter } from '@alliage/di';
+import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
+import { config } from './config.js';
+import { MyService } from './MyService.js';
+
+export default class MyModule extends AbstractLifeCycleAwareModule {
+  getEventHandlers() {
+    return {
+      // Loads and validates config/webserver.yaml
+      [CONFIG_EVENTS.LOAD]: loadConfig(config),
+      [INIT_EVENTS.POST_INIT]: (event: LifeCycleInitEvent) => {
+        const { port } = event.getServiceContainer().getParameter(config); // port: number
+      }
+    };
+  }
+
+  registerServices(serviceContainer: ServiceContainer) {
+    serviceContainer.registerService('my_service', MyService, [
+      parameter(config),                                       // the whole configuration
+      parameter(config, (c) => c.port),                        // number
+      parameter(config, (c) => c.credentials.username)         // string
+    ]);
+  }
+}
+```
+
+In TypeScript, the configuration is typed as what the schema produces, without writing the type or the name a second time: `parameter(config, (c) => c.prot)` does not compile. This is the recommended way for a module to read its own configuration.
+
+The definition also exposes `name`, `validator` and `eventHandlers` (its `CONFIG_EVENTS.LOAD` handler, which is what `loadConfig(config)` returns).
+
 ### Validating Configuration Files
 
 Validation ensures that users don't input invalid parameters that could break your application. There are two ways to validate a configuration file:
@@ -194,7 +249,7 @@ credentials: '$(WEBSERVER_CREDENTIALS:json?{"username": "johndoe", "password": "
 
 ### Accessing Configuration Parameters
 
-Once loaded, the configuration is injected into the [service container parameters](../di#parameterpath-string--parameters-object--stringbooleannumberobjectarray), allowing you to access them in your services:
+Once loaded, the configuration is injected into the [service container parameters](../di#parameterpath-string--parameters-parameterregistry--any), allowing you to access them in your services:
 
 #### JavaScript Example
 
