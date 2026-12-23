@@ -1,0 +1,44 @@
+{
+  "name": "@alliage/create-app-cli",
+  "version": "1.0.0-beta.3",
+  "description": "CLI to create Alliage applications",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/create-app-cli"
+  },
+  "author": "Boris Lebon <bo.lebon@gmail.com>",
+  "license": "ISC",
+  "private": false,
+  "files": [
+    "README.md",
+    "LICENSE",
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "create-alliage-app": "dist/index.js"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "devDependencies": {
+    "@types/command-exists": "^1.2.3",
+    "@types/fs-extra": "^11.0.4",
+    "@types/yargs": "^17.0.33"
+  },
+  "dependencies": {
+    "command-exists": "^1.2.9",
+    "fs-extra": "^11.3.0",
+    "simple-git": "^3.27.0",
+    "yargs": "^17.7.2"
+  },
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/create-app-cli#readme"
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "tui": {
+    "autoExit": true
+  },
+  "namedInputs": {
+    "sources": [
+      "{projectRoot}/src/**/*",
+      "{projectRoot}/package.json",
+      "{projectRoot}/tsconfig*.json",
+      "{workspaceRoot}/tsconfig.base.json"
+    ]
+  },
+  "targetDefaults": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["sources", "^sources"],
+      "outputs": ["{projectRoot}/dist"],
+      "cache": true
+    },
+    "test:unit": {
+      "dependsOn": ["^build"]
+    },
+    "test:integration": {
+      "dependsOn": ["build", "^build"]
+    }
+  },
+  "release": {
+    "groups": {
+      "framework": {
+        "projects": ["@alliage/framework"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "framework@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
+      "core": {
+        "projects": [
+          "@alliage/builder",
+          "@alliage/config-loader",
+          "@alliage/di",
+          "@alliage/error-handler",
+          "@alliage/events-listener-loader",
+          "@alliage/lifecycle",
+          "@alliage/module-installer",
+          "@alliage/parameters-loader",
+          "@alliage/process-manager",
+          "@alliage/service-loader"
+        ],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "core@{version}"
+      },
+      "web": {
+        "projects": [
+          "@alliage/webserver",
+          "@alliage/webserver-express",
+          "@alliage/webserver-sandbox"
+        ],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "web@{version}"
+      },
+      "rest-api": {
+        "projects": ["@alliage/rest-api"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "rest-api@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
+      "typescript": {
+        "projects": ["@alliage/typescript"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "typescript@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
+      "sandbox": {
+        "projects": ["@alliage/sandbox"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "sandbox@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
+      "create-app-cli": {
+        "projects": ["@alliage/create-app-cli"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "create-app-cli@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      }
+    },
+    "version": {
+      "preVersionCommand": "pnpm build",
+      "currentVersionResolver": "disk"
+    },
+    "changelog": {
+      "workspaceChangelog": false,
+      "projectChangelogs": true
+    },
+    "git": {
+      "commit": true,
+      "tag": true,
+      "commitMessage": "chore(release): publish [skip ci]",
+      "push": true
+    }
+  }
+}

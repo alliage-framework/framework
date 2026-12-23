@@ -1,0 +1,68 @@
+name: Import release tags
+
+# One-off workflow: creates the release tags of the repositories that were merged into this
+# monorepo. Run it once from the default branch, then delete this file.
+#
+# The latest tag of each release group points to the commit where the import was completed, so that
+# the next changelogs only list what changed since then. Older tags point to the imported commits.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create the missing tags
+        run: |
+          while read -r tag sha; do
+            if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+              echo "$tag already exists"
+            else
+              git tag "$tag" "$sha"
+              git push origin "refs/tags/$tag"
+            fi
+          done <<'TAGS'
+          core@0.1.0-beta.0 0610c9b04157d0f74fa86099e7a330eabaf674ff
+          core@0.1.0-beta.1 7ceb58bf2fe1e19d7eb92252f45ae4278d8b9b7d
+          core@0.1.0-beta.2 8678abd89d17cd9d4f56cb7e63a1b25abc5d7c4f
+          core@0.1.0-beta.3 e9b93f52c7182eb66ddfe8cd44328b03db11117b
+          core@0.1.0-beta.4 7889f8e3e2e7344d84e32cb7959afa09bc58dfd9
+          core@0.1.0-beta.5 e8a2743f81e2a68be3109271fd4b9b2a4c455faa
+          core@0.1.0-beta.6 0d0de01d5018cf9e843d9835b00d36fb5f0b1fda
+          core@0.1.0-beta.8 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          create-app-cli@1.0.0-beta.1 c177a9eacf32acf1f298db0aae8a485679776804
+          create-app-cli@1.0.0-beta.2 a70446677138a17792056074f599bccbba002720
+          create-app-cli@1.0.0-beta.3 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          framework@1.0.0-beta.5 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          rest-api@1.0.0-beta.1 9d52c6eff9d90195fe48b42060af964c314b80af
+          rest-api@1.0.0-beta.2 47591e18622db2a1e98cc456834a20129fb7142d
+          rest-api@1.0.0-beta.3 f2a1305d905095ba203fefc9cc1daa5cbf63d461
+          rest-api@1.0.0-beta.4 cc772d5b550784f1a12c7454fbe872a2480836af
+          rest-api@1.0.0-beta.5 3b35d56bf84b079b72cab455da85d81ea593dc0b
+          rest-api@1.0.0-beta.6 48354258751c01008cabcca4591f1a9bfbadae0e
+          rest-api@1.0.0-beta.7 c7b70e7af70ec1fa8307682b3d4a223323ba5857
+          rest-api@1.0.0-beta.8 ecc80aa489a825888ffb7b5cfe36c50cc1c323e8
+          rest-api@1.0.0-beta.9 8e2849ae03bbb8b7f3c651c3b47d49bd7b207edc
+          rest-api@1.0.0-beta.10 a0de0dca0f046b1dda9211e68433926a9c091070
+          rest-api@1.0.0-beta.11 04c850ec7db59b322f3e7c314d79275f77f51681
+          rest-api@1.0.0-beta.12 e744e82887e494a42754f6690078f80232fdb4c3
+          rest-api@1.0.0-beta.13 caac41b8bd8baaa39a8a797413feeb93935520b2
+          rest-api@1.0.0-beta.14 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          sandbox@1.0.0-beta.1 bb19abea5de9b75267a4f72b7264a0d0cc664c2c
+          sandbox@1.0.0-beta.2 2befe2f07644f3318a144eb7ddab35902492e569
+          sandbox@1.0.0-beta.3 ca9719d5251fa9b4bc923ee7befcb4c3f3cae889
+          sandbox@1.0.0-beta.4 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          typescript@1.0.0-beta.1 41cc77d41129ffaa79042e63645370121c664ae8
+          typescript@1.0.0-beta.2 1fe1043989297bbbc8c732e19667e616cb7f9a0e
+          typescript@1.0.0-beta.3 1712386f1e6ebc617eb522dc5436dcf07f72d1b9
+          typescript@1.0.0-beta.4 8cd3def443319472b508714ccf11a6c77e871473
+          typescript@1.0.0-beta.5 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          web@0.1.0-beta.0 2562aa03d3ce828b68de8dffd121cdd330fb3c94
+          web@0.1.0-beta.2 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          TAGS

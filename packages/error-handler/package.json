@@ -1,0 +1,47 @@
+{
+  "name": "@alliage/error-handler",
+  "version": "0.1.0-beta.8",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Error handling module for Alliage",
+  "files": [
+    "README.md",
+    "dist",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/error-handler"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/error-handler#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": []
+  },
+  "peerDependencies": {
+    "@alliage/framework": "workspace:^"
+  },
+  "dependencies": {
+    "chalk": "^5.4.1"
+  },
+  "devDependencies": {
+    "@alliage/framework": "workspace:^",
+    "json-schema-to-ts": "^3.1.1"
+  }
+}

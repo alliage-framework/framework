@@ -1,0 +1,60 @@
+{
+  "name": "@alliage/module-installer",
+  "version": "0.1.0-beta.8",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Module installer module for alliage",
+  "files": [
+    "README.md",
+    "dist",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/module-installer"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/module-installer#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/di",
+      "@alliage/lifecycle"
+    ],
+    "environments": [
+      "development"
+    ]
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "fs-extra": "^11.3.0",
+    "glob": "^11.0.1",
+    "json-schema-to-ts": "^3.1.1"
+  },
+  "devDependencies": {
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@types/fs-extra": "^11.0.4"
+  },
+  "peerDependencies": {
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^"
+  }
+}

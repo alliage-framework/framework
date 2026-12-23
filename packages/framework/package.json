@@ -1,0 +1,42 @@
+{
+  "name": "@alliage/framework",
+  "version": "1.0.0-beta.5",
+  "description": "Framework for building modular JavaScript applications",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/framework"
+  },
+  "files": [
+    "README.md",
+    "LICENSE",
+    "dist"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "bin": {
+    "alliage-scripts": "dist/scripts/index.js"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/yargs": "^17.0.33"
+  },
+  "dependencies": {
+    "yargs": "^18.0.0-candidate.7"
+  },
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/framework#readme"
+}

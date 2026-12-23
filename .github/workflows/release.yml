@@ -1,32 +1,96 @@
 name: Release
+
+# Releases are started by hand, from the "beta" branch (pre-releases, published with the "beta"
+# npm tag) or the "main" branch (stable releases, published with the "latest" npm tag).
 on:
-  push:
-    branches:
-      - master
-      - beta
-env:
-  NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: >-
+          Release groups to publish, separated by commas
+          (framework, core, web, rest-api, typescript, sandbox, create-app-cli).
+          Leave empty to release all of them.
+        type: string
+        default: ''
+      specifier:
+        description: Version bump to apply to the selected groups
+        type: choice
+        default: prerelease
+        options:
+          - prerelease
+          - patch
+          - minor
+          - major
+          - prepatch
+          - preminor
+          - premajor
+      dry_run:
+        description: Only preview the release (nothing is committed, tagged or published)
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  build-and-test:
-    uses: ./.github/workflows/build-and-test.yml
+  ci:
+    if: github.ref_name == 'beta' || github.ref_name == 'main'
+    uses: ./.github/workflows/ci.yml
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
   release:
+    name: Version, tag and publish
+    needs: ci
     runs-on: ubuntu-latest
-    needs: ['build-and-test']
     environment: production
+    permissions:
+      contents: write
+    env:
+      GROUPS_INPUT: ${{ inputs.groups }}
+      SPECIFIER: ${{ inputs.specifier }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Download artifact
-        uses: actions/download-artifact@v4
+          # The whole history and the tags are needed to compute the changelogs
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          name: build
-      - name: Unzip artifact
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate the OpenAPI schema of @alliage/rest-api
+        run: pnpm --filter @alliage/rest-api download-openapi-schema
+      - name: Compute the release options
+        id: options
         run: |
-          tar -xf build.tar.gz -C .
-          rm -rf build.tar.gz
-      - name: Publish
-        run: npx semantic-release
+          if ! [[ "$GROUPS_INPUT" =~ ^[a-z,-]*$ ]]; then
+            echo "Invalid groups: $GROUPS_INPUT" >&2
+            exit 1
+          fi
+          common=()
+          version=("$SPECIFIER")
+          if [ -n "$GROUPS_INPUT" ]; then common+=("--groups=$GROUPS_INPUT"); fi
+          if [ "$DRY_RUN" = "true" ]; then common+=("--dry-run"); fi
+          if [ "$GITHUB_REF_NAME" = "beta" ]; then
+            version+=("--preid=beta")
+            echo "npm_tag=beta" >> "$GITHUB_OUTPUT"
+          else
+            echo "npm_tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+          echo "common=${common[*]}" >> "$GITHUB_OUTPUT"
+          echo "version=${version[*]}" >> "$GITHUB_OUTPUT"
+      - name: Version, changelog, commit and tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pnpm nx release ${{ steps.options.outputs.version }} ${{ steps.options.outputs.common }} --skip-publish --yes
+      - name: Publish to npm
+        run: pnpm nx release publish --tag=${{ steps.options.outputs.npm_tag }} ${{ steps.options.outputs.common }}

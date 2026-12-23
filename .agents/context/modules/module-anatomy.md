@@ -1,0 +1,112 @@
+---
+name: modules-module-anatomy
+description: 'The shape every module package shares: the module class and its two base classes, file layout, the alliageManifest, base-files, and what makes up its public surface.'
+---
+
+# Anatomy of a module package
+
+Open `packages/parameters-loader` (the smallest) or `packages/builder` (a
+typical one) next to this leaf.
+
+## The module class
+
+`src/index.ts` **default-exports** the module class — that is what the
+[kernel](/.agents/context/framework/scripts.md#how-modules-are-imported)
+instantiates — and re-exports the public API (`export * from './events.js'`…).
+
+Two base classes:
+
+| Base | Implement | Used by |
+|---|---|---|
+| `AbstractModule` (`@alliage/framework`) | `getKernelEventHandlers()` → `init` / `install` / `build` / `run` | `di`, `lifecycle`, `error-handler`, `typescript` — what must exist before or outside the lifecycle |
+| `AbstractLifeCycleAwareModule` (`@alliage/lifecycle`) | `getEventHandlers()` → any event name; `registerServices(container, env)` | everything else |
+
+`AbstractLifeCycleAwareModule` hooks the kernel `init` itself: it registers
+the handlers on the event manager and calls `registerServices` on
+`INIT_EVENTS.PRE_INIT`. A subclass that overrides `getKernelEventHandlers()`
+loses both.
+
+```ts
+export default class BuilderModule extends AbstractLifeCycleAwareModule {
+  getEventHandlers() {
+    return {
+      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.jsonSchema(schema)),
+      [BUILD_EVENTS.BUILD]: this.handleBuild,
+    };
+  }
+
+  registerServices(serviceContainer: ServiceContainer) {
+    serviceContainer.registerService(TASK_NAME, ShellTask, [service('event_manager')]);
+  }
+
+  handleBuild = async (event: LifeCycleBuildEvent) => { /* … */ };
+}
+```
+
+Handlers are arrow-function properties: they are called detached.
+
+## Files
+
+```text
+packages/<name>/
+  src/
+    index.ts          # the module class + re-exports
+    events.ts         # event enum(s) and event classes
+    config.ts         # CONFIG_NAME, JSON schema, Config type
+    __tests__/
+  base-files/         # files copied into the application at install
+  package.json        # alliageManifest
+  README.md           # user documentation
+```
+
+- Events: [lifecycle-events](/.agents/context/modules/lifecycle-events.md#writing-an-event).
+- Configuration: [configuration](/.agents/context/modules/configuration.md#declaring-a-configuration).
+
+## The manifest
+
+```json
+"alliageManifest": {
+  "type": "module",
+  "dependencies": ["@alliage/config-loader", "@alliage/di", "@alliage/lifecycle"],
+  "environments": ["development"],
+  "installationProcedures": {
+    "copyFiles": [["base-files/config.yaml", "config/builder.yaml"]]
+  }
+}
+```
+
+Read by the [module installer](/.agents/context/modules/module-installer.md)
+when an application runs `alliage-scripts install <package>`:
+
+- `type`: `module`, or `compound` for a package that only pulls other modules
+  in and is not registered itself.
+- `dependencies`: the modules that must be **loaded before** this one. They
+  are installed first and become the `deps` of `alliage-modules.json`. List a
+  module here when this one uses its services, listens to its events or needs
+  its configuration loaded — typically `di`, `lifecycle`, and `config-loader`
+  as soon as there is a `config.ts`.
+- `environments`: omit for all environments.
+- `installationProcedures.copyFiles`: `[from, to]` pairs, `from` relative to
+  the package, `to` to the application.
+
+Three places must agree, and nothing checks it: `alliageManifest.dependencies`,
+`peerDependencies` and `devDependencies`. The former repositories regenerated
+the manifest from `devDependencies` in a pre-commit hook; that hook is gone.
+
+`base-files` must be in the `files` of `package.json`, or the published
+package cannot be installed.
+
+## Public surface
+
+Event names, service names, the configuration file name and its keys, process
+and task names, and the manifest are all API
+([conventions](/.agents/context/project/conventions.md#public-api)).
+
+Creating one: [add-module](/.agents/skills/add-module/SKILL.md).
+
+## Related
+
+- [modules/lifecycle-events.md](/.agents/context/modules/lifecycle-events.md)
+- [modules/dependency-injection.md](/.agents/context/modules/dependency-injection.md)
+- [modules/module-installer.md](/.agents/context/modules/module-installer.md)
+- [architecture/workspace.md](/.agents/context/architecture/workspace.md)

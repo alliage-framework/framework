@@ -1,0 +1,50 @@
+name: Website
+
+# Builds the documentation website and publishes it to the "gh-pages" branch of the
+# alliage-framework.github.io repository, which serves https://alliage-framework.github.io.
+#
+# It requires a deploy key with write access on that repository, whose private part is stored in
+# the WEBSITE_DEPLOY_KEY secret of this one. The deployment is skipped when the secret is missing.
+#
+# It is started by hand, from the "beta" branch only: merging a change of the website does not
+# publish it.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy
+    if: github.ref_name == 'beta'
+    runs-on: ubuntu-latest
+    env:
+      HAS_DEPLOY_KEY: ${{ secrets.WEBSITE_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm website:build
+      - name: Deploy
+        if: env.HAS_DEPLOY_KEY == 'true'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.WEBSITE_DEPLOY_KEY }}
+          external_repository: alliage-framework/alliage-framework.github.io
+          publish_branch: gh-pages
+          publish_dir: website/build
+          commit_message: 'docs: deploy ${{ github.sha }}'
+      - name: Report the skipped deployment
+        if: env.HAS_DEPLOY_KEY != 'true'
+        run: echo "::warning::The website was built but not deployed, the WEBSITE_DEPLOY_KEY secret is missing."

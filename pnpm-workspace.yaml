@@ -1,0 +1,8 @@
+packages:
+  - 'packages/*'
+  - 'integration-tests/*'
+  - 'website'
+
+onlyBuiltDependencies:
+  - esbuild
+  - nx

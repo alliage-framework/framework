@@ -1,0 +1,82 @@
+{
+  "name": "@alliage/typescript",
+  "version": "1.0.0-beta.5",
+  "description": "TypeScript module for Alliage framework",
+  "files": [
+    "README.md",
+    "LICENSE",
+    "dist"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/typescript"
+  },
+  "author": "Boris LEBON <bo.lebon@gmail.com>",
+  "license": "ISC",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run --config ./integration-tests/vitest.config.ts"
+  },
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/lifecycle",
+      "@alliage/di",
+      "@alliage/config-loader",
+      "@alliage/module-installer",
+      "@alliage/builder"
+    ],
+    "environments": [
+      "development"
+    ],
+    "installationProcedures": {
+      "copyFiles": [
+        [
+          "base-files/tsconfig.json",
+          "tsconfig.json"
+        ]
+      ]
+    }
+  },
+  "devDependencies": {
+    "@alliage/builder": "workspace:^",
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/parameters-loader": "workspace:^",
+    "@alliage/process-manager": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/service-loader": "workspace:^",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "peerDependencies": {
+    "@alliage/builder": "workspace:^",
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "dependencies": {
+    "json-schema-to-ts": "^3.1.1"
+  },
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/typescript#readme"
+}

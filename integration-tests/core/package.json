@@ -1,0 +1,24 @@
+{
+  "name": "integration-tests-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-package integration tests of the Alliage core modules",
+  "scripts": {
+    "test:integration": "vitest run"
+  },
+  "devDependencies": {
+    "@alliage/builder": "workspace:^",
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/error-handler": "workspace:^",
+    "@alliage/events-listener-loader": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/parameters-loader": "workspace:^",
+    "@alliage/process-manager": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/service-loader": "workspace:^"
+  }
+}

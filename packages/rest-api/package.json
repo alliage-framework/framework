@@ -1,0 +1,99 @@
+{
+  "name": "@alliage/rest-api",
+  "version": "1.0.0-beta.14",
+  "description": "Alliage module to easily build REST APIs",
+  "files": [
+    "README.md",
+    "LICENSE",
+    "dist",
+    "base-files"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/rest-api"
+  },
+  "author": "Boris LEBON <bo.lebon@gmail.com>",
+  "license": "MIT",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run",
+    "download-openapi-schema": "sh scripts/download-openapi-schema.sh",
+    "test:integration": "vitest run --config ./integration-tests/vitest.config.ts"
+  },
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/builder",
+      "@alliage/config-loader",
+      "@alliage/di",
+      "@alliage/lifecycle",
+      "@alliage/process-manager",
+      "@alliage/module-installer",
+      "@alliage/webserver"
+    ],
+    "installationProcedures": {
+      "copyFiles": [
+        [
+          "base-files/main-config.yaml",
+          "config/rest-api.yaml"
+        ],
+        [
+          "base-files/openapi-specs-config.yaml",
+          "config/rest-api-openapi-specs.yaml"
+        ]
+      ]
+    }
+  },
+  "devDependencies": {
+    "@alliage/builder": "workspace:^",
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/service-loader": "workspace:^",
+    "@alliage/typescript": "workspace:^",
+    "@alliage/webserver": "workspace:^",
+    "@alliage/webserver-express": "workspace:^",
+    "@alliage/webserver-sandbox": "workspace:^",
+    "@types/js-yaml": "^4.0.9",
+    "@types/json-schema": "^7.0.15",
+    "@types/swagger-ui-dist": "^3.30.5",
+    "express": "^5.1.0",
+    "js-yaml": "^4.1.0",
+    "json-schema": "^0.4.0",
+    "quicktype": "^23.2.6",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "dependencies": {
+    "@types/send": "^0.17.5",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "comment-parser": "^1.4.1",
+    "json-schema-to-ts": "^3.1.1",
+    "path-to-regexp": "^8.2.0",
+    "send": "^1.2.0",
+    "swagger-ui-dist": "^5.24.1",
+    "ts-morph": "^26.0.0"
+  },
+  "peerDependencies": {
+    "@alliage/typescript": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  },
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/rest-api#readme"
+}

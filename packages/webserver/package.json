@@ -1,0 +1,67 @@
+{
+  "name": "@alliage/webserver",
+  "version": "0.1.0-beta.2",
+  "description": "Webserver module for Alliage",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "README.md",
+    "dist",
+    "base-files",
+    "LICENSE"
+  ],
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/webserver"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/webserver#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/module-installer",
+      "@alliage/config-loader",
+      "@alliage/process-manager"
+    ],
+    "installationProcedures": {
+      "copyFiles": [
+        [
+          "base-files/config.yaml",
+          "config/webserver.yaml"
+        ]
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^"
+  },
+  "dependencies": {
+    "json-schema-to-ts": "^3.1.1"
+  },
+  "devDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^"
+  }
+}
