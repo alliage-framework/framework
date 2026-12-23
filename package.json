@@ -18,7 +18,9 @@
     "test:integration": "nx run-many -t test:integration --parallel=1",
     "test:dists": "node scripts/test-dists.mjs",
     "website:start": "pnpm --filter alliage-documentation start",
-    "website:build": "pnpm --filter alliage-documentation build"
+    "website:build": "pnpm --filter alliage-documentation build",
+    "docs:check": "node scripts/check-agent-docs.mjs",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@eslint/js": "^9.27.0",
@@ -27,6 +29,7 @@
     "@vitest/coverage-v8": "^3.2.4",
     "eslint": "^9.27.0",
     "globals": "^16.0.0",
+    "husky": "^9.1.7",
     "nx": "^21.1.2",
     "prettier": "^3.5.3",
     "tsx": "^4.19.4",

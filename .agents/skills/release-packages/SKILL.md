@@ -1,0 +1,69 @@
+---
+name: release-packages
+description: Publish one or several release groups through the manual Release workflow — pre-flight checks, dry run, real run, and what to verify afterwards.
+when-to-use:
+  - Publishing new versions of packages to npm
+  - Previewing what a release would contain
+when-not-to-use:
+  - Deploying the website — the Website workflow does it on push
+  - Changing which packages are released together — that is the release configuration in nx.json, see add-module
+---
+
+# Release packages
+
+Read first: [releasing](/.agents/context/project/releasing.md),
+[CI](/.agents/context/project/ci.md).
+
+A release publishes to npm and pushes tags: it cannot be undone. An agent
+prepares and previews it; **starting the real run is a human decision** unless
+explicitly delegated.
+
+## Steps
+
+1. **Which groups?** `framework`, `core`, `web`, `rest-api`, `typescript`,
+   `sandbox`, `create-app-cli`. A group is released whole. Release a group
+   when one of its packages changed, **and** the groups whose packages need
+   the change to work — a package's published range on another is
+   `^<that package's current version>`, so releasing a dependent without its
+   dependency publishes a range nobody can install.
+2. **Pre-flight.**
+   - The branch is `beta` (pre-release) or `main` (stable), CI is green on its
+     head.
+   - Each selected group has its previous tag (`git tag --list '<group>@*'`),
+     otherwise the changelog step fails.
+   - `NPM_TOKEN` is configured.
+3. **Preview locally** (changes nothing):
+
+   ```bash
+   pnpm nx release prerelease --preid beta --groups=<a>,<b> --skip-publish --dry-run
+   ```
+
+   Read the versions it would write and the changelog entries. "Version bump
+   only … no code changes" for a package you expected to have changes means
+   its commits are not `feat`/`fix` commits.
+4. **Dry run on GitHub.** Actions → Release → Run workflow, on the branch,
+   with the groups, the bump (`prerelease` for a beta) and *dry run* checked.
+5. **Real run.** Same inputs, *dry run* unchecked. The workflow reruns the
+   whole CI, commits `chore(release): publish [skip ci]`, tags, pushes, and
+   publishes.
+6. **Verify.**
+   - `npm view @alliage/<package> dist-tags` shows the new version under
+     `beta` (or `latest`).
+   - The tags `<group>@<version>` exist on the release commit.
+   - A published manifest has real ranges, not `workspace:^`:
+     `npm view @alliage/<package>@<version> peerDependencies`.
+7. **Follow-ups.**
+   - Templates pin published versions: bump them when the release should
+     reach new projects — [update-templates](/.agents/skills/update-templates/SKILL.md).
+   - A release of `create-app-cli` is the only way its defaults reach users.
+8. **If it fails midway** (versions committed but not everything published):
+   do not rerun blindly — a second run bumps the versions again. Report which
+   packages are on npm at the new version and which are not, and let a
+   maintainer decide; publishing the missing ones is `nx release publish` for
+   the group at the already-committed version.
+
+## Never
+
+No `nx release` without `--dry-run` and no `npm publish` from a local machine;
+no manual edit of `version` or `CHANGELOG.md`; no hand-made
+`<group>@<version>` tag.

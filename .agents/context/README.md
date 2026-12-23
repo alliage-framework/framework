@@ -1,0 +1,112 @@
+---
+name: agent-context-index
+description: 'Index of the agent context docs under .agents/context and the repo skills under .agents/skills. Start here after AGENTS.md.'
+---
+
+# Agent context
+
+Small, single-topic docs for agents working in this repo. Open the one leaf the task needs; each ends with links to the next most useful ones.
+
+Conventions for writing and maintaining these files: [project/agent-docs.md](/.agents/context/project/agent-docs.md). After adding, moving or renaming a leaf or skill, update this index and run `pnpm docs:check`.
+
+## Project and process
+
+How to run, test, release and document work here; the conventions; where the repository comes from.
+
+| Doc | Summary |
+|---|---|
+| [project/agent-docs.md](/.agents/context/project/agent-docs.md) | How these docs are organised and written: leaves vs skills, front matter, links, docs:check. |
+| [project/ci.md](/.agents/context/project/ci.md) | The GitHub workflows (CI, Release, Website, tag import), what triggers them, and the secrets and settings they rely on. |
+| [project/commands.md](/.agents/context/project/commands.md) | Install, build, lint, unit/integration/template tests, website, docs check; how to target one package. |
+| [project/conventions.md](/.agents/context/project/conventions.md) | The house rules visible in the code: ESM and .js imports, decorators, public API stability, peer dependencies, formatting per package, lint scope, commits. |
+| [project/engineering-principles.md](/.agents/context/project/engineering-principles.md) | How to approach every change: the ponytail ladder (least code that works) and the Karpathy guidelines (think first, simplicity, surgical changes, verified goals), and how they combine with the conventions. |
+| [project/monorepo-origin.md](/.agents/context/project/monorepo-origin.md) | Where each directory came from, what was renamed on import, how the history and tags were carried over, and what still lives in the old repositories. |
+| [project/releasing.md](/.agents/context/project/releasing.md) | Release groups and their tags, the manual Release workflow, why bumps are explicit, how workspace ranges are published, and what never to do by hand. |
+| [project/testing.md](/.agents/context/project/testing.md) | The three test tiers (unit, integration, templates), what each needs built or on the PATH, and the traps of each. |
+
+## Architecture
+
+What lives where, which way dependencies point, how the workspace is wired, and what an application looks like.
+
+| Doc | Summary |
+|---|---|
+| [architecture/application-anatomy.md](/.agents/context/architecture/application-anatomy.md) | What an Alliage application looks like on disk and how the modules find its files: alliage-modules.json, config/, src/ vs dist/, environments, the standard scripts. |
+| [architecture/packages.md](/.agents/context/architecture/packages.md) | What each package and top-level directory owns, the dependency direction between them, and where new code goes. |
+| [architecture/workspace.md](/.agents/context/architecture/workspace.md) | pnpm workspace rules: strict node_modules, workspace:^ ranges, peer vs dev dependencies, where shared tooling and configs live, Nx targets. |
+
+## Framework
+
+`@alliage/framework`: the kernel and the `alliage-scripts` command.
+
+| Doc | Summary |
+|---|---|
+| [framework/kernel.md](/.agents/context/framework/kernel.md) | The Kernel: the four events, how modules are ordered and filtered by environment, what init receives, the primitive container and when it freezes. |
+| [framework/scripts.md](/.agents/context/framework/scripts.md) | alliage-scripts: the three scripts, how modules are imported (resolved from the project root), and the Arguments / CommandBuilder / ArgumentsParser helpers every module uses for its CLI. |
+
+## Modules
+
+The shape of a module package and the core modules: events, services, configuration, install, build, run.
+
+| Doc | Summary |
+|---|---|
+| [modules/builder.md](/.agents/context/modules/builder.md) | What alliage-scripts build does: config/builder.yaml tasks, the task contract, the built-in shell task, parameter validation and the {ENV} placeholder. |
+| [modules/configuration.md](/.agents/context/modules/configuration.md) | How a module declares, validates and reads its YAML configuration; the load pipeline and its events; environment variable placeholders; parameters.yaml. |
+| [modules/dependency-injection.md](/.agents/context/modules/dependency-injection.md) | The ServiceContainer: registering services and parameters, the four dependency kinds, lookup by class, lazy instantiation, freezing, and the names modules register. |
+| [modules/error-handler.md](/.agents/context/modules/error-handler.md) | How uncaught errors are printed, why only the main script installs the handlers, and what the output format means for tests. |
+| [modules/lifecycle-events.md](/.agents/context/modules/lifecycle-events.md) | The event manager, the lifecycle events emitted around each kernel event and their order, when the service container freezes, and how a module defines its own events. |
+| [modules/module-anatomy.md](/.agents/context/modules/module-anatomy.md) | The shape every module package shares: the module class and its two base classes, file layout, the alliageManifest, base-files, and what makes up its public surface. |
+| [modules/module-installer.md](/.agents/context/modules/module-installer.md) | What alliage-scripts install does: the three phases, the version hash that makes it idempotent, installation procedures (copyFiles), and how modules are resolved. |
+| [modules/processes.md](/.agents/context/modules/processes.md) | What alliage-scripts run does: how a process is selected and configured, its return value and exit code, signals, shutdown of long-running processes. |
+| [modules/service-loading.md](/.agents/context/modules/service-loading.md) | How an application's classes become services: config/services.yaml globs, the @Service decorator, and events listeners loaded by events-listener-loader. |
+| [modules/typescript.md](/.agents/context/modules/typescript.md) | The TypeScript module: the typescript build task, how --use-typescript re-executes the command through tsx, --watch, ALLIAGE_TS_SERVICES_BASEPATH, and the base tsconfig trap. |
+
+## Web
+
+The web server abstractions, the Express adapter and the REST API module.
+
+| Doc | Summary |
+|---|---|
+| [web/express-adapter.md](/.agents/context/web/express-adapter.md) | How the Express adapter maps controllers, middlewares and events onto an Express app: the request pipeline in order, one Request/Response per native request, native middlewares. |
+| [web/rest-api.md](/.agents/context/web/rest-api.md) | The rest-api module: metadata extracted from the controllers' TypeScript types with ts-morph, request/response validation, the OpenAPI schema and Swagger UI, the uncommitted generated schema, the on-purpose invalid fixtures. |
+| [web/webserver.md](/.agents/context/web/webserver.md) | The webserver module: abstractions only, the web process, controllers and route decorators, middlewares and their ordering, the adapter contract and its events, and what a change ripples into. |
+
+## Sandboxes
+
+The published test helpers that run a real application.
+
+| Doc | Summary |
+|---|---|
+| [sandbox/sandbox.md](/.agents/context/sandbox/sandbox.md) | How @alliage/sandbox runs a real application for a test: the scenario and its config file, the linked node_modules, generated alliage-modules.json, how alliage-scripts is located, and the traps. |
+| [sandbox/webserver-sandbox.md](/.agents/context/sandbox/webserver-sandbox.md) | WebserverSandbox: starts the web process of a sandboxed app on a free port, detects readiness from stdout, exposes an HTTP client; timeouts and what they mean. |
+
+## Distribution
+
+How applications are created: the templates and `create-alliage-app`.
+
+| Doc | Summary |
+|---|---|
+| [distribution/create-app-cli.md](/.agents/context/distribution/create-app-cli.md) | create-alliage-app: the sparse clone of dists/, its options and defaults, package manager detection, why it is CommonJS, and what only reaches users after a release. |
+| [distribution/templates.md](/.agents/context/distribution/templates.md) | The application templates of dists/: what they contain, why they are outside the workspace and pin published versions, .common, what ships to users, and how they are tested against local packages. |
+
+## Website
+
+The documentation website.
+
+| Doc | Summary |
+|---|---|
+| [website/overview.md](/.agents/context/website/overview.md) | The Docusaurus website: where pages and the sidebar live, what the tutorials cover, the build constraints (broken links, Docusaurus version), and how it is deployed to alliage-framework.github.io. |
+
+## Skills
+
+Procedures. Each `SKILL.md` carries `when-to-use` in its front matter; `.claude/skills` points here.
+
+| Skill | Does |
+|---|---|
+| [add-config-option](/.agents/skills/add-config-option/SKILL.md) | Add or change a configuration option of a module — JSON schema, default file in base-files, use in the module, templates, integration scenarios, README and tutorials. |
+| [add-integration-test](/.agents/skills/add-integration-test/SKILL.md) | Add an integration scenario that runs a real Alliage application with the sandbox — scenario directory, sandbox config, dependencies of the suite, assertions on output or HTTP. |
+| [add-module](/.agents/skills/add-module/SKILL.md) | Add a new Alliage module package to the monorepo — package manifest and alliageManifest, tsconfig and Vitest files, module class, release group, tests and docs. |
+| [add-module-event](/.agents/skills/add-module-event/SKILL.md) | Add an event to a module — enum entry, event class (read-only or writable), emission at the right point, tests, README and docs. |
+| [add-website-page](/.agents/skills/add-website-page/SKILL.md) | Add or change a page of the documentation website — Markdown file, sidebar entry, links, local preview and build. |
+| [release-packages](/.agents/skills/release-packages/SKILL.md) | Publish one or several release groups through the manual Release workflow — pre-flight checks, dry run, real run, and what to verify afterwards. |
+| [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md) | Bring the agent docs in line with a change — update the owning leaf, add or split leaves, refresh the context index and AGENTS.md pointers, run docs:check. |
+| [update-templates](/.agents/skills/update-templates/SKILL.md) | Change the application templates of dists/ — sources, config, module list, dependency versions — and verify them against the local packages before they reach users. |

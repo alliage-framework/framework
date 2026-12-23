@@ -1,0 +1,98 @@
+---
+name: project-conventions
+description: 'The house rules visible in the code: ESM and .js imports, decorators, public API stability, peer dependencies, formatting per package, lint scope, commits.'
+---
+
+# Conventions
+
+Rules the existing code follows consistently. Each has a reason; breaking one
+usually breaks an application rather than a test.
+
+## ESM everywhere, one exception
+
+Every package is ESM (`"type": "module"`, `module` and `moduleResolution`
+`NodeNext` in `tsconfig.base.json`). **Relative imports carry the `.js`
+extension** (`import { Kernel } from '../kernel/index.js'`), including
+directory imports, which must name `index.js`. A missing extension compiles in
+some setups and then fails at runtime in a real application.
+
+`@alliage/create-app-cli` is the exception: CommonJS, no extensions
+([why it differs](/.agents/context/distribution/create-app-cli.md)).
+
+## Decorators
+
+The decorators exported by the modules are written against the **standard
+(TC39) decorators**: `@Get`/`@Post`… of `@alliage/webserver` use
+`context.addInitializer`, which legacy decorators do not provide. `tsconfig.base.json`
+therefore does not enable `experimentalDecorators`, and must not.
+
+Trap: the `tsconfig.json` that `@alliage/typescript` copies into an application
+(`packages/typescript/base-files/tsconfig.json`) *does* enable
+`experimentalDecorators`, while the templates of `dists/` ship their own
+`tsconfig.json` with it commented out. The route decorators need the templates'
+setting ([typescript](/.agents/context/modules/typescript.md#the-base-tsconfig)).
+
+## Public API
+
+A module's public surface is more than its exported classes:
+
+- **event names** (`@process-manager/PROCESS_EVENT/PRE_EXECUTE`) — applications
+  and other modules subscribe by string;
+- **service names** registered in the container (`event_manager`,
+  `web-process`, `rest-validator`…);
+- **configuration file names and keys** (`config/webserver.yaml`, `port`);
+- **process and build task names** (`web`, `typescript`, `rest-generate-schema`);
+- the **`alliageManifest`** of `package.json`.
+
+Renaming any of them is a breaking change even though TypeScript stays green.
+When one changes, the packages built on it, the templates in `dists/` and the
+website tutorials change in the same pull request.
+
+## Dependencies
+
+- An Alliage module needed at runtime is a `peerDependency` (the application
+  installs it, so there is exactly one copy and `instanceof` checks hold),
+  mirrored as a `devDependency`. Third-party libraries are `dependencies`.
+- Internal ranges are always `workspace:^`.
+- A package imports only what its own `package.json` declares.
+
+Reasons and mechanics: [workspace](/.agents/context/architecture/workspace.md).
+
+## Formatting
+
+`.prettierrc`: single quotes, 100 columns, trailing commas, semicolons. There
+is **no format check in CI**, and not every package follows it:
+`packages/rest-api` (its integration scenario included) and the templates of
+`dists/` use double quotes. Format the files you create or substantially
+rewrite; in an existing file match what is there and do not reformat the rest —
+it buries the change in the diff.
+
+## Lint
+
+One `eslint.config.js` at the root. Test files (`**/__tests__/**`,
+`**/integration-tests/**`) have `no-explicit-any`, `no-unsafe-function-type`,
+`no-require-imports` and `prefer-const` turned off, because the former `core`
+and `web` repositories never linted their tests. Not linted at all: `dists/`,
+`website/`, `packages/rest-api/src/generated/` and
+`packages/rest-api/src/__tests__/fixtures/` (controllers that are invalid on
+purpose). Unused variables are allowed when prefixed with `_`.
+
+## Tests sit next to the code
+
+`src/**/__tests__/*.test.ts`, Vitest with globals. A module's `index.ts` is
+tested through its event handlers with a mocked container; anything that only
+shows in a running application goes to an integration suite
+([testing](/.agents/context/project/testing.md)).
+
+## Commits and branches
+
+Conventional Commits (`feat(webserver): …`, `fix: …`, `chore(release): …`) —
+the changelogs are generated from them. `beta` is the default branch and the
+one pre-releases are cut from; `main` is reserved for stable releases
+([releasing](/.agents/context/project/releasing.md)).
+
+## Related
+
+- [architecture/workspace.md](/.agents/context/architecture/workspace.md)
+- [modules/module-anatomy.md](/.agents/context/modules/module-anatomy.md)
+- [project/engineering-principles.md](/.agents/context/project/engineering-principles.md)
