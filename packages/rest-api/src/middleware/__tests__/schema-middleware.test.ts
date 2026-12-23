@@ -48,6 +48,7 @@ function createDummyResponse() {
     setBody: vi.fn().mockImplementation(() => response),
     setHeader: vi.fn().mockImplementation(() => response),
     end: vi.fn().mockImplementation(() => response),
+    isClosed: vi.fn().mockReturnValue(false),
     getWritableStream: vi.fn().mockReturnValue(writableStream),
   } as unknown as AbstractResponse;
   return response;
@@ -66,15 +67,6 @@ function createMockFile(size = 1000) {
       this.push("mock file content");
       this.push(null);
     },
-  });
-  
-  // Mock pipe to avoid stream piping complexities
-  readStream.pipe = vi.fn().mockImplementation((dest) => {
-    // Simulate immediate completion
-    setTimeout(() => {
-      readStream.emit("end");
-    }, 0);
-    return dest;
   });
   
   return {
@@ -490,28 +482,44 @@ describe("middleware/schema-middleware", () => {
         expect(mockFile.close).toHaveBeenCalled();
       });
 
-      it("should handle route paths without leading slash", async () => {
-        const { getAbsoluteFSPath } = await import("swagger-ui-dist");
-        const { access, open, stat } = await import("fs/promises");
-        const path = await import("path");
-        
-        (getAbsoluteFSPath as Mock).mockReturnValue("/mock/swagger-ui/dist/");
+      it("should not handle a path that only starts like the path of the schema", async () => {
         (dummyRequest.getPath as Mock).mockReturnValueOnce("/api/specstest.html");
-        (access as Mock).mockResolvedValueOnce(undefined);
-        (path.default.extname as Mock).mockReturnValue(".html");
-        (path.default.resolve as Mock).mockReturnValue("/mock/swagger-ui/dist/test.html");
-        (path.default.relative as Mock).mockReturnValue("test.html");
-        (path.default.isAbsolute as Mock).mockReturnValue(false);
-        
-        const mockFile = createMockFile();
-        (stat as Mock).mockResolvedValueOnce(mockFile.stats);
-        (open as Mock).mockResolvedValueOnce(mockFile);
 
         await middleware.apply(context);
 
-        expect(path.default.resolve).toHaveBeenCalledWith("/mock/swagger-ui/dist/", "test.html");
-        expect(dummyResponse.setHeader).toHaveBeenCalledWith("Content-Type", "text/html");
-        expect(dummyResponse.end).toHaveBeenCalled();
+        expect(dummyResponse.setHeader).not.toHaveBeenCalled();
+        expect(dummyResponse.end).not.toHaveBeenCalled();
+      });
+
+      it("should close the file and not fail when the client goes away before the end", async () => {
+        const { getAbsoluteFSPath } = await import("swagger-ui-dist");
+        const { access, open, stat } = await import("fs/promises");
+        const path = await import("path");
+
+        (getAbsoluteFSPath as Mock).mockReturnValue("/mock/swagger-ui/dist/");
+        (dummyRequest.getPath as Mock).mockReturnValueOnce("/api/specs/big.js");
+        (access as Mock).mockResolvedValueOnce(undefined);
+        (path.default.extname as Mock).mockReturnValue(".js");
+        (path.default.resolve as Mock).mockReturnValue("/mock/swagger-ui/dist/big.js");
+        (path.default.relative as Mock).mockReturnValue("big.js");
+        (path.default.isAbsolute as Mock).mockReturnValue(false);
+
+        // A file whose end never comes
+        const mockFile = {
+          createReadStream: vi.fn().mockReturnValue(new Readable({ read() { /* no-op */ } })),
+          close: vi.fn().mockResolvedValue(undefined),
+        };
+        (stat as Mock).mockResolvedValueOnce({ isFile: () => true, size: 1000 });
+        (open as Mock).mockResolvedValueOnce(mockFile);
+        const connection = new Writable({ write: (_chunk, _encoding, callback) => callback() });
+        (dummyResponse.getWritableStream as Mock).mockReturnValueOnce(connection);
+        (dummyResponse.isClosed as Mock).mockReturnValueOnce(true);
+
+        const applyPromise = middleware.apply(context);
+        setImmediate(() => connection.destroy());
+
+        await expect(applyPromise).resolves.toBeUndefined();
+        expect(mockFile.close).toHaveBeenCalled();
       });
 
       it("should use fallback content type for extensions not in mapping", async () => {

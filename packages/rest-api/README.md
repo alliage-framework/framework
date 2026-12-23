@@ -168,7 +168,7 @@ Things to know:
 
 When the contract has a `response` schema, what the action returns is validated against it, and only what the schema declares is sent: a property you forgot to remove (a password hash…) does not leak.
 
-A response that does not match is the server's fault, not the client's. By default it is sent as it is and an `INVALID_RESPONSE` event is emitted; see [`validation`](#validation) to return an error instead.
+A response that does not match is the server's fault, not the client's. It is never sent: what the schema does not declare would leave with it. An `INVALID_RESPONSE` event is emitted and the client receives an error (`500` and `{ "message": "Internal error" }` by default); see [`validation`](#validation) to choose the status code and to return the validation errors.
 
 ### Errors
 
@@ -305,6 +305,7 @@ The module's behavior is controlled by a `rest-api.yaml` file in your configurat
 schema:
   enable: true
   path: /api/specs
+maxBodySize: 1048576
 validation:
   requests:
     enable: true
@@ -328,6 +329,13 @@ Controls the HTTP exposure of the OpenAPI schema.
 - `enable` (boolean): If `true`, the Swagger UI and the schema are available via HTTP. Default: `true`.
 - `path` (string): URL path of the Swagger UI (e.g., `/api/specs`); the schema is at `<path>/schema.json`.
 
+They are served to anyone who can reach the server, in every environment, and describe your whole API. Turn `enable` off where that is not wanted, with an environment variable for instance: `enable: $(API_DOCS:boolean?false)`.
+
+#### `maxBodySize`
+Size, in bytes, above which the JSON body of a request is refused with a `413` error (`{ "message": "Payload too large" }`), before it is read when the request announces it. Optional. Default: `1048576` (1 MiB).
+
+The body is read before the request reaches a controller, whatever the route: without a limit, a single request could exhaust the memory of the server. Raise it only as far as your largest legitimate request needs.
+
 #### `validation`
 Configures request and response validation.
 
@@ -336,7 +344,7 @@ Configures request and response validation.
 - `responses`:
   - `enable` (boolean): If `true`, validates what the actions return against their contract. Default: `true`.
   - `errors`:
-    - `returnErrors` (boolean): If `true`, an invalid response is replaced by an error holding the validation errors. If `false`, the response is sent as it is. Default: `false`.
+    - `returnErrors` (boolean): An invalid response is always replaced by an error. If `true`, its body holds the validation errors, which helps during development; if `false`, it only holds `{ "message": "Internal error" }`. Default: `false`.
     - `statusCode` (number): HTTP status of that error. Default: `500`.
 
 Validation can also be skipped for one action with the `validateInput: false` and `validateOutput: false` options of its contract. Both switches must be on for a validation to happen: a contract cannot turn on what the configuration turns off.
@@ -348,6 +356,8 @@ Defines Cross-Origin Resource Sharing policy. Array of origin rule objects.
 - `methods` (array of strings): Allowed HTTP methods (e.g., `["GET", "POST"]`).
 - `headers` (array of strings): Allowed request headers.
 - `maxAge` (number, optional): `Access-Control-Max-Age` header value (seconds).
+
+When origins are configured, every response carries `Vary: Origin`, so that a shared cache does not serve the response made for one origin to another.
   If empty/undefined, CORS is disabled.
 
 ## Listening to the API lifecycle: Events

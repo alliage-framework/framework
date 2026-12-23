@@ -1,7 +1,11 @@
 # yaml-language-server: $schema=../node_modules/@alliage/rest-api/dist/schemas/rest-api.json
 schema:
+  # Serves the OpenAPI schema and Swagger UI to anyone who can reach the server,
+  # in every environment
   enable: true
   path: /api/specs
+# Size, in bytes, above which the JSON body of a request is refused
+maxBodySize: 1048576
 validation:
   requests:
     # Enables automatic validation of the requests
@@ -10,6 +14,7 @@ validation:
     # Enables automatic valiation of the responses
     enable: true
     errors:
-      # Doesn't return an error if the response is invalid
+      # An invalid response is never sent: it is replaced by an error with the status
+      # code below, which only holds the validation errors when this is enabled
       returnErrors: false
       statusCode: 500

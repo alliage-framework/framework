@@ -8,6 +8,7 @@ import { getAbsoluteFSPath } from "swagger-ui-dist";
 import path from "path";
 import { open } from "fs/promises";
 import { access, constants, stat } from "fs/promises";
+import { pipeline } from "stream/promises";
 
 import { Config } from "../config/main.js";
 import { SchemaGenerator } from "../service/schema-generator.js";
@@ -55,7 +56,10 @@ export class SchemaMiddleware extends AbstractMiddleware {
     }
 
     // Serve the swagger-ui files
-    if (requestPath.startsWith(this.schemaConfig.path)) {
+    if (
+      requestPath === this.schemaConfig.path ||
+      requestPath.startsWith(`${this.schemaConfig.path}/`)
+    ) {
       const routePath = requestPath.substring(this.schemaConfig.path.length);
       await this._serveSwaggerUi(routePath, context.getResponse());
       return;
@@ -115,8 +119,8 @@ export class SchemaMiddleware extends AbstractMiddleware {
       return "index.html";
     }
     
-    // Remove leading slash if present
-    const cleanPath = routePath.startsWith("/") ? routePath.slice(1) : routePath;
+    // Remove the leading slash
+    const cleanPath = routePath.slice(1);
     
     // Check for suspicious patterns
     if (cleanPath.includes("..") || cleanPath.includes("~") || cleanPath.includes("\\")) {
@@ -158,20 +162,16 @@ export class SchemaMiddleware extends AbstractMiddleware {
     response.setHeader("Content-Type", contentType);
 
     const file = await open(filePath, "r");
-    const fileStream = file.createReadStream();
-    fileStream.pipe(response.getWritableStream());
-    
-    const {
-      promise: fileStreamEndPromise,
-      resolve,
-      reject,
-    } = Promise.withResolvers<void>();
-    
-    fileStream.on("end", resolve);
-    fileStream.on("error", reject);
-    
+
     try {
-      await fileStreamEndPromise;
+      // Unlike "pipe", it also settles when the client goes away before the end
+      // of the file
+      await pipeline(file.createReadStream(), response.getWritableStream());
+    } catch (error) {
+      // Nothing is left to send to a client that went away
+      if (!response.isClosed()) {
+        throw error;
+      }
     } finally {
       await file.close();
     }
@@ -192,7 +192,7 @@ export class SchemaMiddleware extends AbstractMiddleware {
         `
 window.onload = function() {
   window.ui = SwaggerUIBundle({
-    url: "${this.schemaConfig.path}/schema.json",
+    url: ${JSON.stringify(`${this.schemaConfig.path}/schema.json`)},
     dom_id: '#swagger-ui',
     deepLinking: true,
     presets: [

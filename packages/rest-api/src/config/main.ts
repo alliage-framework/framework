@@ -18,6 +18,7 @@ export const schema = z.strictObject({
       })
     )
     .optional(),
+  maxBodySize: z.number().optional(),
   validation: z.strictObject({
     requests: z.strictObject({
       enable: z.boolean(),

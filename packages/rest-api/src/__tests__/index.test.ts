@@ -124,8 +124,20 @@ describe("rest-api", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-json-parser-middleware",
           JSONParserMiddleware,
-          []
+          expect.any(Array)
         );
+        expect(injected("rest-json-parser-middleware")).toEqual([
+          DEFAULT_CONFIG.maxBodySize,
+        ]);
+        // 1 MiB when the configuration does not set it
+        const [maxBodySize] = registerServiceSpy.mock.calls.find(
+          ([name]) => name === "rest-json-parser-middleware"
+        )![2]!;
+        expect(
+          (maxBodySize as { getter: (parameters: never) => unknown }).getter({
+            "rest-api": { ...DEFAULT_CONFIG, maxBodySize: undefined },
+          } as never)
+        ).toEqual(1024 * 1024);
       });
 
       it("should register the error middleware", () => {
@@ -149,6 +161,15 @@ describe("rest-api", () => {
         expect(injected("rest-cors-middleware")).toEqual([
           [{ origin: "*" }],
         ]);
+        // No origin when the configuration does not set any, as in the default file
+        const [allowedOrigins] = registerServiceSpy.mock.calls.find(
+          ([name]) => name === "rest-cors-middleware"
+        )![2]!;
+        expect(
+          (allowedOrigins as { getter: (parameters: never) => unknown }).getter({
+            "rest-api": DEFAULT_CONFIG,
+          } as never)
+        ).toEqual([]);
       });
 
       it("should register the schema middleware", () => {
@@ -273,6 +294,7 @@ describe("rest-api", () => {
         const response = {
           setStatus: vi.fn(),
           setHeader: vi.fn(),
+          append: vi.fn(),
           setBody: vi.fn((newBody: unknown) => {
             body = newBody;
             return response;
@@ -747,31 +769,37 @@ describe("rest-api", () => {
           expect(engine.validateResponse).not.toHaveBeenCalled();
         });
 
-        it("should send the response as it is if it is not valid and the errors must not be returned", async () => {
+        it("should send an error without the validation errors if the response is not valid and the errors must not be returned", async () => {
           const {
             restApiModule,
             services: { eventManager, engine },
           } = createServicesAndModule();
           const listeners = listen(eventManager);
           const response = createResponse();
-          const returnedValue = { message: 42 };
           engine.validateResponse.mockResolvedValueOnce({
             success: false,
             errors: ERRORS,
           });
 
-          await restApiModule.handlePostController(
-            createEvent(response, returnedValue)
-          );
+          // What the contract does not declare must not reach the client
+          const error = await restApiModule
+            .handlePostController(
+              createEvent(response, { message: 42, passwordHash: "secret" })
+            )
+            .catch((e) => e);
 
-          expect(response.getBody()).toBe(returnedValue);
+          expect(error).toBeInstanceOf(HttpError);
+          expect(error).toMatchObject({
+            code: 500,
+            payload: { message: "Internal error" },
+          });
           expect(listeners.pre).toHaveBeenCalledTimes(1);
           const invalidEvent: RestAPIInvalidResponseEvent =
             listeners.invalid.mock.calls[0][0];
           expect(invalidEvent.getContract()).toBe(contract);
           expect(invalidEvent.getResponse()).toBe(response);
           expect(invalidEvent.getErrors()).toEqual(ERRORS);
-          expect(listeners.post).toHaveBeenCalledTimes(1);
+          expect(listeners.post).not.toHaveBeenCalled();
         });
 
         it("should send an error if the response is not valid and the errors must be returned", async () => {

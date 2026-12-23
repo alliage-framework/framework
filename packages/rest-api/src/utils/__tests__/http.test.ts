@@ -6,6 +6,7 @@ import { addAccessControlHeaders } from "../http.js";
 function createDummyResponse() {
   const response = {
     setHeader: vi.fn(),
+    append: vi.fn(),
   } as unknown as AbstractResponse;
   return response;
 }
@@ -120,13 +121,35 @@ describe("utils/http", () => {
       expect(dummyResponse.setHeader).not.toHaveBeenCalled();
     });
 
+    it("should tell the caches that the response depends on the origin, allowed or not", () => {
+      const corsConfigs = [{ origin: "http://myapp.dev" }];
+      const allowedResponse = createDummyResponse();
+      const otherResponse = createDummyResponse();
+
+      addAccessControlHeaders(
+        createDummyRequest("http://myapp.dev", "GET"),
+        allowedResponse,
+        corsConfigs
+      );
+      addAccessControlHeaders(
+        createDummyRequest("http://unknown.origin", "GET"),
+        otherResponse,
+        corsConfigs
+      );
+
+      expect(allowedResponse.append).toHaveBeenCalledWith("Vary", "Origin");
+      expect(otherResponse.append).toHaveBeenCalledWith("Vary", "Origin");
+    });
+
     it("should not do anything if there's no configuration at all", () => {
       const dummyRequest = createDummyRequest("http://myapp.dev", "OPTIONS");
       const dummyResponse = createDummyResponse();
 
       addAccessControlHeaders(dummyRequest, dummyResponse, undefined);
+      addAccessControlHeaders(dummyRequest, dummyResponse, []);
 
       expect(dummyResponse.setHeader).not.toHaveBeenCalled();
+      expect(dummyResponse.append).not.toHaveBeenCalled();
     });
   });
 });
