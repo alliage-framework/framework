@@ -2,7 +2,6 @@ import { AbstractModule, PrimitiveContainer, Arguments } from '@alliage/framewor
 import { ServiceContainer } from '@alliage/di';
 
 import { INIT_EVENTS, LifeCycleInitEvent } from './events.js';
-import { EventManager } from './event-manager.js';
 
 export type LifeCycleEventHandlers = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,7 +17,7 @@ export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
 
   onInit = async (_args: Arguments, env: string, container: PrimitiveContainer) => {
     const serviceContainer = container.get<ServiceContainer>('service_container');
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getService('event_manager');
 
     eventManager.on(INIT_EVENTS.PRE_INIT, (event: LifeCycleInitEvent) => {
       this.registerServices(event.getServiceContainer(), env);

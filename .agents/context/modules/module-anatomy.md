@@ -27,6 +27,12 @@ the handlers on the event manager and calls `registerServices` on
 loses both.
 
 ```ts
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    [TASK_NAME]: ShellTask;
+  }
+}
+
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
@@ -43,7 +49,9 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 }
 ```
 
-Handlers are arrow-function properties: they are called detached.
+Handlers are arrow-function properties: they are called detached. The
+`declare module` block gives the registered services their type by name
+([the service registry](/.agents/context/modules/dependency-injection.md#the-service-registry)).
 
 ## Files
 

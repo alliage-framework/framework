@@ -16,6 +16,12 @@ import {
 } from './events.js';
 import { EventManager } from './event-manager.js';
 
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    event_manager: EventManager;
+  }
+}
+
 export default class LifecyleModule extends AbstractModule {
   private eventManager: EventManager;
 

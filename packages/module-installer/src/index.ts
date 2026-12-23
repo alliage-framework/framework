@@ -14,7 +14,6 @@ import {
   AbstractLifeCycleAwareModule,
   INSTALL_EVENTS,
   LifeCycleInstallEvent,
-  EventManager,
 } from '@alliage/lifecycle';
 
 import { validate, MODULE_TYPE } from './schemas/manifest.js';
@@ -45,6 +44,12 @@ type ModulesDefinitionWithHash = ModulesDefinition & {
     hash: string;
   };
 };
+
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    [PROCEDURE_NAME]: FileCopyInstallationProcedure;
+  }
+}
 
 export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule {
   constructor(
@@ -85,7 +90,7 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
 
   handleInstall = async (event: LifeCycleInstallEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getService('event_manager');
 
     const phasesInitEvent = new InstallationPhasesInitEvent(
       DEFAULT_PHASES,

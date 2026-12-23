@@ -4,7 +4,6 @@ import yaml from 'yaml';
 
 import {
   AbstractLifeCycleAwareModule,
-  EventManager,
   INIT_EVENTS,
   LifeCycleInitEvent,
 } from '@alliage/lifecycle';
@@ -32,7 +31,7 @@ export default class ConfigurationLoaderModule extends AbstractLifeCycleAwareMod
 
   handleInit = async (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getService('event_manager');
 
     const preloadEvent = new ConfigPreLoadEvent(path.resolve(CONFIG_PATH));
     await eventManager.emit(preloadEvent.getType(), preloadEvent);

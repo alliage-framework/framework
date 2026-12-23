@@ -50,7 +50,9 @@ events, services).
    directory name.
 6. **Code.** `src/index.ts` default-exports the class extending
    `AbstractLifeCycleAwareModule`; `events.ts`, `config.ts` as needed.
-   Relative imports end in `.js`.
+   Relative imports end in `.js`. Each service it registers gets an entry in
+   the `ServiceRegistry`, declared above the class
+   ([the service registry](/.agents/context/modules/dependency-injection.md#the-service-registry)).
 7. **Release group.** Add the package to a group in the `release.groups` of
    `nx.json` — an existing one if it must share its version, otherwise a new
    single-package group with `releaseTagPattern` `<name>@{version}` and

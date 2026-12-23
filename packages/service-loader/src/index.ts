@@ -6,7 +6,6 @@ import {
   LifeCycleInitEvent,
   INIT_EVENTS,
   AbstractLifeCycleAwareModule,
-  EventManager,
 } from '@alliage/lifecycle';
 import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
 
@@ -30,7 +29,7 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
 
   handleInit = async (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getService('event_manager');
 
     const config = serviceContainer.getParameter<Config>(CONFIG_NAME);
     const servicesConfig = config;

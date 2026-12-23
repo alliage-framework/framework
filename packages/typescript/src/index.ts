@@ -12,6 +12,12 @@ import { ServiceContainer, service } from '@alliage/di';
 import { getBinaryPath } from './helpers.js';
 import { TypeScriptTask } from './tasks/typescript-task/index.js';
 
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    typescript_task: TypeScriptTask;
+  }
+}
+
 const TYPESCRIPT_RUNTIME = 'tsx';
 export default class TypeScriptModule extends AbstractModule {
   public getKernelEventHandlers() {

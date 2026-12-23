@@ -8,6 +8,12 @@ import { AbstractMiddleware } from './middleware/index.js';
 import { WebProcess } from './process/index.js';
 import { CONFIG_NAME, schema } from './config.js';
 
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    'web-process': WebProcess;
+  }
+}
+
 export default class WebserverModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {

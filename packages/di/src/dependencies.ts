@@ -1,5 +1,7 @@
 import get from 'lodash.get';
 
+import type { ServiceContainer } from './service-container.js';
+
 export enum DEPENDENCY {
   SERVICE = 'DEPENDENCY/SERVICE',
   PARAMETER = 'DEPENDENCY/PARAMETER',
@@ -13,9 +15,29 @@ export type Constructor = {
   new (...args: any): any;
 };
 
-export interface ServiceDependency {
+/**
+ * The services known by name, with their type. A module declares the services
+ * it registers by augmenting this interface, which gives their type to
+ * `service(name)` and `getService(name)` wherever the module is installed:
+ *
+ *     declare module '@alliage/di' {
+ *       interface ServiceRegistry {
+ *         'my-service': MyService;
+ *       }
+ *     }
+ */
+export interface ServiceRegistry {
+  service_container: ServiceContainer;
+}
+
+export type ServiceName = keyof ServiceRegistry;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export interface ServiceDependency<T = any> {
   type: DEPENDENCY.SERVICE;
   name: string;
+  /** Carries the type of the service for the compiler, never set at runtime */
+  readonly __type?: T;
 }
 
 export interface ParameterDependency {
@@ -39,6 +61,10 @@ export type Dependency =
   | InstanceOfDependency
   | AllInstancesOfDependency;
 
+export function service<N extends ServiceName>(name: N): ServiceDependency<ServiceRegistry[N]>;
+// Names missing from the ServiceRegistry stay allowed, with a type the caller may give
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function service<T = any>(name: string): ServiceDependency<T>;
 export function service(name: string): ServiceDependency {
   return {
     type: DEPENDENCY.SERVICE,

@@ -2,7 +2,6 @@ import {
   AbstractLifeCycleAwareModule,
   BUILD_EVENTS,
   LifeCycleBuildEvent,
-  EventManager,
 } from '@alliage/lifecycle';
 import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
 
@@ -19,6 +18,12 @@ import {
 } from './event.js';
 import { TASK_NAME, ShellTask } from './tasks/shell-task/index.js';
 
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    [TASK_NAME]: ShellTask;
+  }
+}
+
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
@@ -33,7 +38,7 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 
   handleBuild = async (event: LifeCycleBuildEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getService('event_manager');
 
     const beforeAllTasksEvent = new BuilderBeforeAllTasksEvent(
       serviceContainer.getParameter<Config>(CONFIG_NAME),

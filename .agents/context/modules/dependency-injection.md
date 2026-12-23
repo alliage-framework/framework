@@ -1,6 +1,6 @@
 ---
 name: modules-dependency-injection
-description: 'The ServiceContainer: registering services and parameters, the four dependency kinds, lookup by class, lazy instantiation, freezing, and the names modules register.'
+description: 'The ServiceContainer: registering services and parameters, the four dependency kinds, lookup by class, lazy instantiation, freezing, the names modules register and the ServiceRegistry that types them.'
 ---
 
 # Dependency injection
@@ -55,6 +55,45 @@ two styles: `snake_case` in the core (`service_container`, `event_manager`,
 `typescript_task`) and `kebab-case` with a module prefix in the web packages
 (`web-process`, `webserver-express-adapter`, `rest-validator`). A configuration
 is a parameter named after its file (`parameter('builder')`).
+
+## The service registry
+
+`ServiceRegistry` (`packages/di/src/dependencies.ts`) is an interface mapping
+service names to their types. It is the only place a name is tied to a type:
+`getService(name)` returns `ServiceRegistry[name]`, `service(name)` returns a
+`ServiceDependency<ServiceRegistry[name]>`, and `registerService` /
+`addService` refuse a class or object of another type under a declared name —
+so the declaration and the registration cannot drift apart.
+
+A module declares the services it registers by augmenting the interface in
+its `src/index.ts`, above the module class:
+
+```ts
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    [TASK_NAME]: ShellTask;     // a name held in a constant is not repeated
+    'web-process': WebProcess;
+  }
+}
+```
+
+- **Every service a module registers gets an entry**; lookups of a declared
+  name take no type argument (`getService('event_manager')`, not
+  `getService<EventManager>(…)`).
+- **It is additive.** Undeclared names keep working: `getService<T>(name)`
+  with the type the caller gives, `service(name)` as a `ServiceDependency<any>`
+  (`any`, not `unknown`, so that it fits any constructor parameter),
+  registration unchecked. Applications are not required to declare theirs.
+- **An augmentation only exists in a compilation that includes the module's
+  declarations.** A package sees `event_manager` because it imports
+  `@alliage/lifecycle` (directly or through another module); an application
+  that imports nothing from a module adds it to `types` in its `tsconfig.json`.
+  This is also why the entry lives in `index.ts`: it is what `types` and any
+  import of the package load.
+- `ServiceDependency<T>` carries its type in `__type`, an optional property
+  that is never set at runtime.
+- The typings are covered by type-level tests
+  ([testing](/.agents/context/project/testing.md#unit-tests)).
 
 Public API of the container: `packages/di/README.md`.
 

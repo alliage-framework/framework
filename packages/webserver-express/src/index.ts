@@ -5,6 +5,12 @@ import { EventManager, AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { ExpressAdapter } from './adapter/index.js';
 import { CONFIG_NAME, schema } from './config.js';
 
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    'webserver-express-adapter': ExpressAdapter;
+  }
+}
+
 export default class WebserverExpressModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {

@@ -49,6 +49,21 @@ import { GenerateSchemaTask } from "./task/generate-schema-task.js";
 import { addAccessControlHeaders } from "./utils/http.js";
 import { CORSMiddleware } from "./middleware/cors-middleware.js";
 
+declare module "@alliage/di" {
+  interface ServiceRegistry {
+    "rest-metadata-manager": MetadataManager;
+    "rest-schema-generator": SchemaGenerator;
+    "rest-validator": Validator;
+    "rest-json-parser-middleware": JSONParserMiddleware;
+    "rest-error-middleware": ErrorMiddleware;
+    "rest-cors-middleware": CORSMiddleware;
+    "rest-schema-middleware": SchemaMiddleware;
+    "rest-generate-schema-process": GenerateSchemaProcess;
+    "rest-dump-schema-process": DumpSchemaProcess;
+    "rest-generate-schema-task": GenerateSchemaTask;
+  }
+}
+
 export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   private metadataManager!: MetadataManager;
   private validator!: Validator;
@@ -82,12 +97,11 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
 
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    this.metadataManager = serviceContainer.getService<MetadataManager>(
+    this.metadataManager = serviceContainer.getService(
       "rest-metadata-manager"
     );
-    this.validator = serviceContainer.getService<Validator>("rest-validator");
-    this.eventManager =
-      serviceContainer.getService<EventManager>("event_manager");
+    this.validator = serviceContainer.getService("rest-validator");
+    this.eventManager = serviceContainer.getService("event_manager");
     this.config = serviceContainer.getParameter(MAIN_CONFIG_NAME);
   };
 

@@ -4,7 +4,6 @@ import {
   RUN_EVENTS,
   LifeCycleRunEvent,
   AbstractLifeCycleAwareModule,
-  EventManager,
 } from '@alliage/lifecycle';
 import { Constructor } from '@alliage/di';
 
@@ -26,7 +25,7 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
 
   handleRun = async (event: LifeCycleRunEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getService<EventManager>('event_manager');
+    const eventManager = serviceContainer.getService('event_manager');
 
     const processes = serviceContainer
       .getAllInstancesOf<AbstractProcess>(AbstractProcess as Constructor)

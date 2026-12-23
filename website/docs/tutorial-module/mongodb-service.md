@@ -62,6 +62,13 @@ import { CONFIG_EVENTS, loadConfig, validators } from "@alliage/config-loader";
 import { CONFIG_NAME, schema } from "./config.js";
 import { MongoDBService } from "./mongodb-service.js";
 
+// Gives its type to the service wherever it is looked up by name
+declare module "@alliage/di" {
+  interface ServiceRegistry {
+    "mongodb-service": MongoDBService;
+  }
+}
+
 export default class MongoDBModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
@@ -84,7 +91,7 @@ export default class MongoDBModule extends AbstractLifeCycleAwareModule {
 
   registerServices(container: ServiceContainer) {
     // Register the MongoDB service with its configuration
-    container.registerService(MongoDBService, MongoDBService, [
+    container.registerService("mongodb-service", MongoDBService, [
       parameter(CONFIG_NAME),
     ]);
   }
@@ -111,6 +118,19 @@ export class MyService {
     const collection = this.mongodbService.getCollection('my_collection');
     return collection.find({}).toArray();
   }
+}
+```
+
+The service can also be injected by its name. Thanks to the `ServiceRegistry` declaration of the module, `service("mongodb-service")` and `getService("mongodb-service")` are typed as `MongoDBService` in any application that installs the module, without repeating the type:
+
+```typescript
+import { service } from "@alliage/di";
+import { Service } from "@alliage/service-loader";
+import type { MongoDBService } from "mongodb-module";
+
+@Service('my_service', [service("mongodb-service")])
+export class MyService {
+  constructor(private readonly mongodbService: MongoDBService) {}
 }
 ```
 

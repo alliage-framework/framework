@@ -253,12 +253,17 @@ const user = userRepository.findById(42);
 #### TypeScript Example:
 
 ```ts
-// Get the user repository service with type information
+// A name declared in the ServiceRegistry gives its type by itself
+const eventManager = serviceContainer.getService('event_manager'); // EventManager
+
+// Any other name is still accepted, with the type you give
 const userRepository = serviceContainer.getService<UserRepository>('user_repository');
 
 // Use the service
 const user = userRepository.findById(42);
 ```
+
+See [Typed service names](#typed-service-names).
 
 ### `getInstanceOf(ctor: Constructor)`
 
@@ -414,7 +419,7 @@ The `@alliage/di` module provides different types of dependencies that can be in
 
 ### `service(name: string)`
 
-Creates a dependency reference to a service by name.
+Creates a dependency reference to a service by name. When the name is declared in the [`ServiceRegistry`](#typed-service-names), the dependency carries the type of the service (`service('event_manager')` is a `ServiceDependency<EventManager>`); for any other name you may give it yourself (`service<Logger>('logger')`).
 
 ### `instanceOf(constructor: Constructor)`
 
@@ -431,6 +436,46 @@ Creates a dependency reference to a parameter by path or using a custom getter f
 The path can be either:
 - A string path like `'database.credentials.username'`
 - A function that receives all parameters and returns the desired value
+
+## Typed service names
+
+`ServiceRegistry` is an interface that maps the names of the services to their types. `getService(name)` and `service(name)` read the type of a service from it, so nobody has to repeat (or guess) that type where the service is used.
+
+The module that registers a service declares it, once, by augmenting the interface next to its module class:
+
+```ts
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
+import { ServiceContainer } from '@alliage/di';
+
+import { DatabaseService } from './database-service.js';
+
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    database_service: DatabaseService;
+  }
+}
+
+export default class DatabaseModule extends AbstractLifeCycleAwareModule {
+  registerServices(serviceContainer: ServiceContainer) {
+    // Checked against the registry: registering another class under this name does not compile
+    serviceContainer.registerService('database_service', DatabaseService);
+  }
+}
+```
+
+Everywhere the module is installed:
+
+```ts
+serviceContainer.getService('database_service'); // DatabaseService
+service('database_service'); // ServiceDependency<DatabaseService>
+```
+
+Things to know:
+
+- **The registry is optional.** A name that is not declared works as before: `getService<T>(name)` returns the type you give, `registerService` and `addService` accept any class or object.
+- **An application can use it too**, with the same `declare module '@alliage/di'` block in any of its source files, for the services it declares with `@Service`.
+- **A module's names are known once TypeScript has seen the module.** Importing anything from it, even indirectly, is enough (`@alliage/process-manager` brings `@alliage/lifecycle`, for example). For a module your code never imports, add it to the `types` of your `tsconfig.json` (`"types": ["node", "@alliage/lifecycle"]`) or write `import type {} from '@alliage/lifecycle';` once.
+- The services of the official modules are declared: `service_container`, `event_manager`, `web-process`, `webserver-express-adapter`, the `rest-*` services…
 
 ### Default Dependencies
 
@@ -587,6 +632,7 @@ export default class MyModule extends AbstractModule {
     );
     
     // Use services
+    // Or declare 'database_service' in the ServiceRegistry and drop the type argument
     const dbService = serviceContainer.getService<DatabaseService>('database_service');
     dbService.query('SELECT * FROM users');
     
