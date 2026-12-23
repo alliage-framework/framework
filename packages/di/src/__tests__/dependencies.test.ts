@@ -3,6 +3,7 @@ import {
   parameter,
   instanceOf,
   allInstancesOf,
+  defineService,
   DEPENDENCY,
   ParameterDefinition,
 } from '../dependencies';
@@ -87,4 +88,23 @@ describe('dependency-injection/dependencies', () => {
       });
     });
   });
-}); 
+
+  describe('#defineService', () => {
+    class Ctor {}
+
+    it('should return a service definition', () => {
+      const dependencies = [instanceOf(Ctor)];
+
+      expect(defineService('test_name', Ctor, dependencies as any)).toEqual({
+        kind: 'service',
+        name: 'test_name',
+        ctor: Ctor,
+        dependencies,
+      });
+    });
+
+    it('should have no dependency by default', () => {
+      expect(defineService('test_name', Ctor).dependencies).toEqual([]);
+    });
+  });
+});

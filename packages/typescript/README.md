@@ -24,7 +24,7 @@ yarn install @alliage/typescript
 
 The package should be automatically registered in the `alliage-modules.json` file and a `tsconfig.json` file should be created at the root of your project.
 
-You can update it to fit your needs. If you want to know more about this file, you can read the official TypeScript [documentation](https://www.typescriptlang.org/docs/handbook/tsconfig-json.html).
+It includes `src` and the `alliage-modules.d.ts` file that `@alliage/module-installer` generates, which types the names of the services of your modules; keep that file included if you change it. You can update the rest to fit your needs. If you want to know more about this file, you can read the official TypeScript [documentation](https://www.typescriptlang.org/docs/handbook/tsconfig-json.html).
 
 ### Run in dev mode
 

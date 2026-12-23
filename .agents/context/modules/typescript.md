@@ -72,6 +72,10 @@ shipping their own `tsconfig.json`. The templates of `dists/` still carry
 their own copy: keep the decorator options and the target of the two in
 agreement.
 
+Its `include` lists `src` and `alliage-modules.d.ts`: without the generated
+file in the project, no service name type-checks
+([the generated types](/.agents/context/modules/module-installer.md#the-generated-types)).
+
 The typescript integration suite covers this — it compiles a `@Service` class
 with the copied file and runs the output — and snapshots the copied file, so a
 change of `base-files/tsconfig.json` needs the snapshot updated

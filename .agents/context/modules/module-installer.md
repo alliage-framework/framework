@@ -19,7 +19,7 @@ In order, each one a separate nested run of the install script:
 |---|---|
 | `dependencies` | runs the install script for each module of the manifest's `dependencies` |
 | `procedures` | runs every installation procedure (see below) |
-| `registration` | for a `module` (not a `compound`), writes the entry in `alliage-modules.json`: `module`, `deps`, `envs`, `hash` |
+| `registration` | for a `module` (not a `compound`), writes the entry in `alliage-modules.json`: `module`, `deps`, `envs`, `hash`, then rewrites [`alliage-modules.d.ts`](#the-generated-types) |
 
 Each phase re-runs `InstallScript` with the remaining phases as arguments, so
 the kernel is rebuilt between phases: a module registered by an earlier phase
@@ -44,6 +44,28 @@ Consequences for this repository:
 
 A package without `alliageManifest`, or one that cannot be resolved, is
 silently ignored — `install` returns without error.
+
+## The generated types
+
+`src/modules-types.ts`. Each registration rewrites `./alliage-modules.d.ts`
+from the whole `alliage-modules.json`: one `import type ModuleN from '<module>'`
+per entry, and an augmentation of `@alliage/di` making `ServiceRegistry` and
+`ParameterRegistry` extend `ServicesOf<ModuleN>` / `ParametersOf<ModuleN>`.
+It is what types names in an application
+([definitions and the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries)).
+
+- It is derived data, committed like `alliage-modules.json`, and only written
+  when a module is (re)registered: the hash check above skips it too, so the
+  templates **commit their own copy**, which must match their
+  `alliage-modules.json` ([templates](/.agents/context/distribution/templates.md)).
+- It must be in the application's TypeScript project: the `tsconfig.json` of
+  `@alliage/typescript` includes it by name.
+- Entries registered by a local path are left out: the path is relative to the
+  working directory and is not something TypeScript can import as written.
+- The registries are the union over all environments (`envs` is ignored).
+- The applications' `tsconfig.json` has `skipLibCheck`, so an import the file
+  cannot resolve is not reported; `ServicesOf<any>` is empty so that it costs
+  that module's names and nothing else.
 
 ## Installation procedures
 

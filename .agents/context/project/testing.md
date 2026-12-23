@@ -26,13 +26,6 @@ service container and event manager — no kernel is started.
   `test:unit` scripts run without coverage for that reason. New code comes
   with its tests; a line that genuinely cannot be exercised gets a
   `/* v8 ignore … */` comment saying why, as the existing ones do.
-- **Types that are part of the API are tested too.** `packages/di` enables
-  Vitest's `typecheck` for `src/**/__tests__/**/*.test-d.ts`: those files are
-  compiled, not run, and assert types with `expectTypeOf` and
-  `// @ts-expect-error`. They run within `pnpm test:unit`. The ordinary
-  `*.test.ts` files are not type-checked (`ignoreSourceErrors`). A package
-  that gains such types copies the `typecheck` block of
-  `packages/di/vitest.config.ts`.
 - A package's imports of **other** packages resolve to their `dist`
   ([the stale-dist trap](/.agents/context/project/commands.md#the-stale-dist-trap)).
 - `packages/webserver` aliases its own name to `src/index.ts` in its Vitest
@@ -41,6 +34,13 @@ service container and event manager — no kernel is started.
   take seconds, need `src/generated/` and an env var set by its Vitest config
   ([rest-api](/.agents/context/web/rest-api.md)).
 - `packages/create-app-cli` tests create a real temporary git repository.
+- **Type-level tests** are `*.test-d.ts` files in `__tests__`: Vitest only
+  compiles them (`typecheck` in `packages/di/vitest.config.ts`), with
+  `expectTypeOf` for what must be inferred and `// @ts-expect-error` for what
+  must not compile. They have their own `tsconfig.typecheck.json` because the
+  regular test files are never type-checked and do not all compile.
+  `packages/di` and `packages/service-loader` have some, for the dependency
+  lists and the parameter types; a package that needs them copies the two settings.
 
 ## Integration tests
 

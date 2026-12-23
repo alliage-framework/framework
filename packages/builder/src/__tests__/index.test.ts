@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Arguments } from '@alliage/framework';
-import { ServiceContainer, service } from '@alliage/di';
+import { ServiceContainer, instanceOf } from '@alliage/di';
 import { BUILD_EVENTS, LifeCycleBuildEvent, EventManager } from '@alliage/lifecycle';
 import { CONFIG_EVENTS } from '@alliage/config-loader';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -34,11 +34,11 @@ describe('builder', () => {
       const serviceContainer = new ServiceContainer();
       const registerServiceSpy = vi.spyOn(serviceContainer, 'registerService');
 
-      module.registerServices(serviceContainer);
+      module.provides.forEach((definition) => serviceContainer.register(definition));
 
       it('should register the shell task', () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(TASK_NAME, ShellTask, [
-          service('event_manager'),
+          instanceOf(EventManager),
         ]);
       });
     });

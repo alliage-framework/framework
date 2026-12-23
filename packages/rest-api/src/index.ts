@@ -3,7 +3,7 @@ import {
   ConfigLoadEvent,
   loadConfig,
 } from "@alliage/config-loader";
-import { instanceOf, parameter, ServiceContainer } from "@alliage/di";
+import { defineService, instanceOf, parameter } from "@alliage/di";
 import {
   INIT_EVENTS,
   LifeCycleInitEvent,
@@ -43,6 +43,42 @@ import { addAccessControlHeaders } from "./utils/http.js";
 import { CORSMiddleware } from "./middleware/cors-middleware.js";
 
 export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
+  provides = [
+    defineService("rest-metadata-manager", MetadataManager, [
+      parameter("environment"),
+      parameter(mainConfig, (config) => config.metadata.sources),
+      parameter(mainConfig, (config) => config.metadata.path),
+      parameter(mainConfig, (config) => config.development.disableMetadataGeneration),
+    ]),
+    defineService("rest-schema-generator", SchemaGenerator, [
+      instanceOf(EventManager),
+      instanceOf(MetadataManager),
+      parameter(openapiSpecsConfig),
+    ]),
+    defineService("rest-validator", Validator),
+    defineService("rest-json-parser-middleware", JSONParserMiddleware),
+    defineService("rest-error-middleware", ErrorMiddleware, [
+      instanceOf(EventManager),
+      parameter("environment"),
+    ]),
+    defineService("rest-cors-middleware", CORSMiddleware, [
+      parameter(mainConfig, (config) => config.allowedOrigins),
+    ]),
+    defineService("rest-schema-middleware", SchemaMiddleware, [
+      instanceOf(SchemaGenerator),
+      parameter(mainConfig, (config) => config.schema),
+    ]),
+    defineService("rest-generate-schema-process", GenerateSchemaProcess, [
+      instanceOf(MetadataManager),
+    ]),
+    defineService("rest-dump-schema-process", DumpSchemaProcess, [
+      instanceOf(SchemaGenerator),
+    ]),
+    defineService("rest-generate-schema-task", GenerateSchemaTask, [
+      instanceOf(MetadataManager),
+    ]),
+  ];
+
   private metadataManager!: MetadataManager;
   private validator!: Validator;
   private eventManager!: EventManager;
@@ -68,12 +104,11 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
 
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    this.metadataManager = serviceContainer.getService<MetadataManager>(
-      "rest-metadata-manager"
-    );
-    this.validator = serviceContainer.getService<Validator>("rest-validator");
+    this.metadataManager =
+      serviceContainer.getInstanceOf(MetadataManager);
+    this.validator = serviceContainer.getInstanceOf(Validator);
     this.eventManager =
-      serviceContainer.getService<EventManager>("event_manager");
+      serviceContainer.getInstanceOf(EventManager);
     this.config = serviceContainer.getParameter(mainConfig);
   };
 
@@ -246,55 +281,6 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
    */
   private clearRequestMetadata(request: AbstractRequest) {
     this.requestMetadataMap.delete(request);
-  }
-
-  registerServices(serviceContainer: ServiceContainer) {
-    serviceContainer.registerService("rest-metadata-manager", MetadataManager, [
-      parameter("environment"),
-      parameter(mainConfig, (config) => config.metadata.sources),
-      parameter(mainConfig, (config) => config.metadata.path),
-      parameter(
-        mainConfig,
-        (config) => config.development.disableMetadataGeneration
-      ),
-    ]);
-    serviceContainer.registerService("rest-schema-generator", SchemaGenerator, [
-      instanceOf(EventManager),
-      instanceOf(MetadataManager),
-      parameter(openapiSpecsConfig),
-    ]);
-    serviceContainer.registerService("rest-validator", Validator);
-    serviceContainer.registerService(
-      "rest-json-parser-middleware",
-      JSONParserMiddleware
-    );
-    serviceContainer.registerService("rest-error-middleware", ErrorMiddleware, [
-      instanceOf(EventManager),
-      parameter("environment"),
-    ]);
-    serviceContainer.registerService("rest-cors-middleware", CORSMiddleware, [
-      parameter(mainConfig, (config) => config.allowedOrigins),
-    ]);
-    serviceContainer.registerService(
-      "rest-schema-middleware",
-      SchemaMiddleware,
-      [instanceOf(SchemaGenerator), parameter(mainConfig, (config) => config.schema)]
-    );
-    serviceContainer.registerService(
-      "rest-generate-schema-process",
-      GenerateSchemaProcess,
-      [instanceOf(MetadataManager)]
-    );
-    serviceContainer.registerService(
-      "rest-dump-schema-process",
-      DumpSchemaProcess,
-      [instanceOf(SchemaGenerator)]
-    );
-    serviceContainer.registerService(
-      "rest-generate-schema-task",
-      GenerateSchemaTask,
-      [instanceOf(MetadataManager)]
-    );
   }
 }
 

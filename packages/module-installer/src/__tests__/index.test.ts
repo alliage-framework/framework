@@ -4,7 +4,7 @@ import { promises as fs } from 'fs';
 import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'vitest';
 
 import { Arguments, InstallScript } from '@alliage/framework';
-import { ServiceContainer, service } from '@alliage/di';
+import { ServiceContainer, instanceOf } from '@alliage/di';
 import { INSTALL_EVENTS, LifeCycleInstallEvent, EventManager } from '@alliage/lifecycle';
 
 import ModuleInstallerModule from '..';
@@ -62,13 +62,13 @@ describe('module-installer', () => {
         const sc = new ServiceContainer();
         vi.spyOn(sc, 'registerService');
 
-        module.registerServices(sc);
+        module.provides.forEach((definition) => sc.register(definition));
 
         expect(sc.registerService).toHaveBeenCalledTimes(1);
         expect(sc.registerService).toHaveBeenCalledWith(
           PROCEDURE_NAME,
           FileCopyInstallationProcedure,
-          [service('event_manager')],
+          [instanceOf(EventManager)],
         );
       });
     });
@@ -497,6 +497,10 @@ describe('module-installer', () => {
             null,
             2,
           ),
+        );
+        expect(writeSpy).toHaveBeenCalledWith(
+          './alliage-modules.d.ts',
+          expect.stringContaining("import type Module1 from 'test-module';"),
         );
       });
 

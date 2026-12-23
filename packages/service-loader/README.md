@@ -101,14 +101,12 @@ export default Service('my_service', [
 
 ```typescript
 import { Service } from '@alliage/service-loader';
-import { service, parameter, Dependency } from '@alliage/di';
+import { instanceOf, parameter } from '@alliage/di';
 
-interface OtherService {
-  getName(): string;
-}
+import OtherService from './other-service.js';
 
 @Service('my_service', [
-  service('other_service'),
+  instanceOf(OtherService),
   parameter('parameters.dummy_parameter'),
 ])
 export default class MyService {
@@ -124,6 +122,16 @@ export default class MyService {
     // Service implementation
     return `Using ${this.dummyParameter} with ${this.otherService.getName()}`;
   }
+}
+```
+
+In TypeScript, the dependencies are checked against the constructor of the class: there must be one per parameter, in the same order, and of a type the parameter accepts. `instanceOf()` and `allInstancesOf()` know their type, and so does `service()` for the services of the installed modules ([typed names](../di#typed-names)); `parameter()` is accepted for any parameter, so only its position is checked. The services of your own application are injected by class, as above.
+
+```typescript
+// Compile error: the constructor expects two dependencies
+@Service('my_service', [instanceOf(OtherService)])
+export default class MyService {
+  constructor(otherService: OtherService, dummyParameter: string) {}
 }
 ```
 

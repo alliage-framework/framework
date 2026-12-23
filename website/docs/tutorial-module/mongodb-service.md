@@ -57,12 +57,17 @@ Update `src/index.ts` to register the service and manage its lifecycle:
 
 ```typescript
 import { AbstractLifeCycleAwareModule, RUN_EVENTS, LifeCycleRunEvent } from "@alliage/lifecycle";
-import { parameter, ServiceContainer } from "@alliage/di";
+import { defineService, parameter } from "@alliage/di";
 import { CONFIG_EVENTS, loadConfig } from "@alliage/config-loader";
 import { config } from "./config.js";
 import { MongoDBService } from "./mongodb-service.js";
 
 export default class MongoDBModule extends AbstractLifeCycleAwareModule {
+  // The MongoDB service and its configuration: the module registers what is listed here
+  provides = [
+    defineService("mongodb-service", MongoDBService, [parameter(config)]),
+  ];
+
   getEventHandlers() {
     return {
       [CONFIG_EVENTS.LOAD]: loadConfig(config),
@@ -77,13 +82,6 @@ export default class MongoDBModule extends AbstractLifeCycleAwareModule {
         await mongodbService.close();
       },
     };
-  }
-
-  registerServices(container: ServiceContainer) {
-    // Register the MongoDB service with its configuration
-    container.registerService(MongoDBService, MongoDBService, [
-      parameter(config),
-    ]);
   }
 }
 
@@ -108,6 +106,19 @@ export class MyService {
     const collection = this.mongodbService.getCollection('my_collection');
     return collection.find({}).toArray();
   }
+}
+```
+
+The service can also be injected by its name. Because the module lists it in `provides`, installing the module in an application adds it to the generated `alliage-modules.d.ts`, and `service("mongodb-service")` and `getService("mongodb-service")` are typed as `MongoDBService` there, without repeating the type:
+
+```typescript
+import { service } from "@alliage/di";
+import { Service } from "@alliage/service-loader";
+import type { MongoDBService } from "mongodb-module";
+
+@Service('my_service', [service("mongodb-service")])
+export class MyService {
+  constructor(private readonly mongodbService: MongoDBService) {}
 }
 ```
 

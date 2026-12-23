@@ -2,7 +2,8 @@ import * as cp from 'child_process';
 import type { SpawnSyncReturns } from 'child_process';
 
 import { Arguments, PrimitiveContainer } from '@alliage/framework';
-import { ServiceContainer, service } from '@alliage/di';
+import { ServiceContainer, instanceOf } from '@alliage/di';
+import { EventManager } from '@alliage/lifecycle';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { MockedFunction } from 'vitest';
 
@@ -160,7 +161,7 @@ describe('typescript-module', () => {
 
         expect(spawnMock).not.toHaveBeenCalled();
         expect(registerServiceSpy).toHaveBeenCalledWith('typescript_task', TypeScriptTask, [
-          service('event_manager'),
+          instanceOf(EventManager),
         ]);
       });
 

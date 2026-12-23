@@ -257,13 +257,13 @@ export default Service('my_process', [
 // my-process.ts
 import { AbstractProcess, SIGNAL, SignalPayload } from '@alliage/process-manager';
 import { Service } from '@alliage/service-loader';
-import { service } from '@alliage/di';
+import { instanceOf } from '@alliage/di';
 import { Arguments } from '@alliage/framework';
-import { Database } from './types';
+import { Database } from './database.js';
 
 @Service('my_process', [
   // Dependency injection for database service
-  service('database'),
+  instanceOf(Database),
 ])
 export default class MyProcess extends AbstractProcess {
   private database: Database;
