@@ -7,10 +7,6 @@ export const schema = z.strictObject({
     enable: z.boolean(),
     path: z.string(),
   }),
-  metadata: z.strictObject({
-    sources: z.array(z.string()),
-    path: z.string(),
-  }),
   allowedOrigins: z
     .array(
       z.strictObject({
@@ -21,9 +17,6 @@ export const schema = z.strictObject({
       })
     )
     .optional(),
-  development: z.strictObject({
-    disableMetadataGeneration: z.boolean(),
-  }),
   validation: z.strictObject({
     requests: z.strictObject({
       enable: z.boolean(),

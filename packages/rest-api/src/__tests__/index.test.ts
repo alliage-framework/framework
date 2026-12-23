@@ -4,7 +4,7 @@ import fs from "fs";
 
 import yaml from "js-yaml";
 import { ConfigLoadEvent, CONFIG_EVENTS } from "@alliage/config-loader";
-import { instanceOf, ServiceContainer } from "@alliage/di";
+import { allInstancesOf, instanceOf, ServiceContainer } from "@alliage/di";
 import {
   EventManager,
   INIT_EVENTS,
@@ -19,17 +19,25 @@ import {
   AbstractResponse,
   Params,
   AbstractController,
+  RouteHandler,
 } from "@alliage/webserver";
 import { Arguments, INITIALIZATION_CONTEXT } from "@alliage/framework";
+import { z } from "zod";
 
-import AlliageRestAPIModule, { DumpSchemaProcess, SchemaGenerator } from "../index.js";
+import AlliageRestAPIModule, {
+  Contract,
+  defineContract,
+  DumpSchemaProcess,
+  ERROR_SOURCE,
+  Implement,
+  RestEngine,
+  SchemaGenerator,
+  ValidationErrors,
+} from "../index.js";
+import { ORPCEngine } from "../engine/orpc/index.js";
 import { ErrorMiddleware } from "../middleware/error-middleware.js";
 import { JSONParserMiddleware } from "../middleware/json-parser-middleware.js";
 import { SchemaMiddleware } from "../middleware/schema-middleware.js";
-import { GenerateSchemaProcess } from "../process/generate-schema-process.js";
-import { MetadataManager } from "../service/metadata-manager.js";
-import { Validator } from "../service/validator.js";
-import { GenerateSchemaTask } from "../task/generate-schema-task.js";
 import { schema as openApiSchema } from "../config/openapi-specs.js";
 import { schema as mainSchema, Config as MainConfig } from "../config/main.js";
 import { HttpError } from "../error.js";
@@ -37,13 +45,13 @@ import {
   RestAPIInvalidRequestEvent,
   RestAPIInvalidResponseEvent,
   RestAPIPostValidateRequestEvent,
+  RestAPIPostValidateResponseEvent,
   RestAPIPreValidateRequestEvent,
   RestAPIPreValidateResponseEvent,
   REST_API_EVENTS,
 } from "../events.js";
 import { CORSMiddleware } from "../middleware/cors-middleware.js";
 
-const METADATA_PATH = `/tmp/${path.basename(__filename)}.metadata.json`;
 const DEFAULT_CONFIG = yaml.load(
   fs
     .readFileSync(path.resolve(__dirname, "../../base-files/main-config.yaml"))
@@ -68,41 +76,29 @@ describe("rest-api", () => {
     const module = new AlliageRestAPIModule();
 
     describe("#getEventHandlers", () => {
-      it("should listen to the load, post init, and all webserver events", () => {
+      it("should listen to the load, post init, and the webserver events", () => {
         expect(module.getEventHandlers()).toEqual({
           [CONFIG_EVENTS.LOAD]: module.handleConfigLoadEvent,
           [INIT_EVENTS.POST_INIT]: module.handlePostInitEvent,
           [ADAPTER_EVENTS.PRE_REQUEST]: module.handlePreRequest,
           [ADAPTER_EVENTS.POST_CONTROLLER]: module.handlePostController,
           [ADAPTER_EVENTS.PRE_CONTROLLER]: module.handlePreController,
-          [ADAPTER_EVENTS.SERVER_STARTED]: module.handleServerStarted,
         });
       });
     });
 
     describe("#registerServices", () => {
       const serviceContainer = new ServiceContainer();
-      const registerServiceSpy = vi.spyOn(
-        serviceContainer,
-        "registerService"
-      );
+      const registerServiceSpy = vi.spyOn(serviceContainer, "registerService");
 
       beforeAll(() => {
         module.registerServices(serviceContainer);
       });
 
-      it("should register the metadata manager", () => {
+      it("should register the engine", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
-          "rest-metadata-manager",
-          MetadataManager,
-          [
-            expect.objectContaining({ path: "environment" }),
-            expect.objectContaining({ path: "rest-api.metadata.sources" }),
-            expect.objectContaining({ path: "rest-api.metadata.path" }),
-            expect.objectContaining({
-              path: "rest-api.development.disableMetadataGeneration",
-            }),
-          ]
+          "rest-engine",
+          ORPCEngine
         );
       });
 
@@ -112,18 +108,12 @@ describe("rest-api", () => {
           SchemaGenerator,
           [
             instanceOf(EventManager),
-            instanceOf(MetadataManager),
+            instanceOf(ORPCEngine),
+            allInstancesOf(AbstractController as never),
             expect.objectContaining({
               path: "rest-api-openapi-specs",
             }),
           ]
-        );
-      });
-
-      it("should register the validator", () => {
-        expect(registerServiceSpy).toHaveBeenCalledWith(
-          "rest-validator",
-          Validator
         );
       });
 
@@ -164,14 +154,6 @@ describe("rest-api", () => {
         );
       });
 
-      it("should register the generate schema process", () => {
-        expect(registerServiceSpy).toHaveBeenCalledWith(
-          "rest-generate-schema-process",
-          GenerateSchemaProcess,
-          [instanceOf(MetadataManager)]
-        );
-      });
-
       it("should register the dump schema process", () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(
           "rest-dump-schema-process",
@@ -180,12 +162,8 @@ describe("rest-api", () => {
         );
       });
 
-      it("should register the generate schema task", () => {
-        expect(registerServiceSpy).toHaveBeenCalledWith(
-          "rest-generate-schema-task",
-          GenerateSchemaTask,
-          [instanceOf(MetadataManager)]
-        );
+      it("should not register anything else", () => {
+        expect(registerServiceSpy).toHaveBeenCalledTimes(7);
       });
     });
 
@@ -211,31 +189,55 @@ describe("rest-api", () => {
     });
 
     describe("Webserver event handlers", () => {
-      async function createServicesAndModule({
+      const contract = defineContract({
+        method: "POST",
+        path: "/api/check-age/:country",
+        status: 201,
+        params: z.object({ country: z.string() }),
+        body: z.object({ age: z.number() }),
+        response: z.object({ message: z.string() }),
+      });
+
+      /**
+       * Returns the handler of a route implementing the given contract
+       */
+      function createHandler(contract: Contract) {
+        class Controller extends AbstractController {
+          @Implement(contract)
+          action() {
+            return undefined;
+          }
+        }
+        return new Controller().getRoutes()[0][2];
+      }
+
+      const handler = createHandler(contract);
+      const controller = {} as AbstractController;
+      const ERRORS: ValidationErrors[] = [
+        {
+          source: ERROR_SOURCE.BODY,
+          errors: [{ message: "Invalid input", path: ["age"] }],
+        },
+      ];
+
+      function createServicesAndModule({
         env = "production",
-        sources = [] as string[],
         config = DEFAULT_CONFIG,
       } = {}) {
         const eventManager = new EventManager();
-        const metadataManager = new MetadataManager(
-          env,
-          sources,
-          METADATA_PATH,
-          false,
-          path.resolve(__dirname, "./fixtures/tsconfig.json")
-        );
-        const validator = new Validator();
+        const engine = {
+          validateRequest: vi.fn(),
+          validateResponse: vi.fn(),
+          generateSpecs: vi.fn(),
+        } satisfies RestEngine;
         const serviceContainer = new ServiceContainer();
 
-        serviceContainer.addService("rest-metadata-manager", metadataManager);
-        serviceContainer.addService("rest-validator", validator);
+        serviceContainer.addService("rest-engine", engine);
         serviceContainer.addService("event_manager", eventManager);
         serviceContainer.setParameter("rest-api", config);
 
         const module = new AlliageRestAPIModule();
 
-        await metadataManager.generateMetadata();
-        await metadataManager.loadMetadata();
         module.handlePostInitEvent(
           new LifeCycleInitEvent(INIT_EVENTS.POST_INIT, {
             serviceContainer,
@@ -245,12 +247,7 @@ describe("rest-api", () => {
           })
         );
         return {
-          services: {
-            eventManager,
-            metadataManager,
-            validator,
-            serviceContainer,
-          },
+          services: { eventManager, engine, serviceContainer },
           restApiModule: module,
         };
       }
@@ -265,7 +262,8 @@ describe("rest-api", () => {
       } = {}) {
         return {
           getMethod: vi.fn().mockReturnValue(method),
-          getHeader: vi.fn()
+          getHeader: vi
+            .fn()
             .mockImplementation((name: string) => headers[name]),
           getBody: vi.fn().mockReturnValue(body),
           getQuery: vi.fn().mockReturnValue(query),
@@ -274,35 +272,41 @@ describe("rest-api", () => {
         } as unknown as AbstractRequest;
       }
 
-      function createResponse({
-        status = 200,
-        headers = {} as Record<string, string>,
-        body = undefined as unknown,
-      } = {}) {
-        return {
+      function createResponse() {
+        let body: unknown;
+        const response = {
           setStatus: vi.fn(),
           setHeader: vi.fn(),
-          setBody: vi.fn(),
-          getStatus: vi.fn().mockReturnValue(status),
-          getHeader: vi.fn()
-            .mockImplementation((name: string) => headers[name]),
-          getBody: vi.fn().mockReturnValue(body),
+          setBody: vi.fn((newBody: unknown) => {
+            body = newBody;
+            return response;
+          }),
+          getBody: vi.fn(() => body),
           end: vi.fn(),
-        } as unknown as AbstractResponse;
+        };
+        return response as typeof response & AbstractResponse;
       }
 
-      describe("#handleServerStarted", () => {
-        it("should load the metadata", async () => {
-          const { restApiModule, services } = await createServicesAndModule();
-
-          const loadMetadataSpy = vi.spyOn(services.metadataManager, "loadMetadata")
-            .mockResolvedValue();
-
-          await restApiModule.handleServerStarted();
-
-          expect(loadMetadataSpy).toHaveBeenCalled();
-        });
-      });
+      function withValidation(
+        validation: {
+          requests?: Partial<MainConfig["validation"]["requests"]>;
+          responses?: Partial<MainConfig["validation"]["responses"]>;
+        } = {}
+      ): MainConfig {
+        return {
+          ...DEFAULT_CONFIG,
+          validation: {
+            requests: {
+              ...DEFAULT_CONFIG.validation.requests,
+              ...validation.requests,
+            },
+            responses: {
+              ...DEFAULT_CONFIG.validation.responses,
+              ...validation.responses,
+            },
+          },
+        };
+      }
 
       describe("#handlePreRequest", () => {
         it("should add the access control headers and return a 204 status code when the method is OPTION and a CORS config is defined", async () => {
@@ -512,904 +516,354 @@ describe("rest-api", () => {
       });
 
       describe("#handlePreController", () => {
+        function createEvent(
+          request: AbstractRequest,
+          routeHandler: RouteHandler = handler
+        ) {
+          return new AdapterPreControllerEvent(
+            controller,
+            routeHandler,
+            request,
+            createResponse(),
+            [request, "RESPONSE", "express"],
+            "express"
+          );
+        }
+
+        function listen(eventManager: EventManager) {
+          const listeners = {
+            pre: vi.fn(),
+            invalid: vi.fn(),
+            post: vi.fn(),
+          };
+          eventManager.on(REST_API_EVENTS.PRE_VALIDATE_REQUEST, listeners.pre);
+          eventManager.on(REST_API_EVENTS.INVALID_REQUEST, listeners.invalid);
+          eventManager.on(REST_API_EVENTS.POST_VALIDATE_REQUEST, listeners.post);
+          return listeners;
+        }
+
+        it("should give the validated input to the action if the request is valid", async () => {
+          const {
+            restApiModule,
+            services: { eventManager, engine },
+          } = createServicesAndModule();
+          const listeners = listen(eventManager);
+          const request = createRequest();
+          const event = createEvent(request);
+          const input = { params: { country: "USA" }, body: { age: 18 } };
+          engine.validateRequest.mockResolvedValueOnce({
+            success: true,
+            value: input,
+          });
+
+          await restApiModule.handlePreController(event);
+
+          expect(engine.validateRequest).toHaveBeenCalledWith(contract, request);
+          expect(event.getArguments()).toEqual([
+            input,
+            request,
+            "RESPONSE",
+            "express",
+          ]);
+
+          const preEvent: RestAPIPreValidateRequestEvent =
+            listeners.pre.mock.calls[0][0];
+          expect(preEvent.getContract()).toBe(contract);
+          expect(preEvent.getRequest()).toBe(request);
+          const postEvent: RestAPIPostValidateRequestEvent =
+            listeners.post.mock.calls[0][0];
+          expect(postEvent.getContract()).toBe(contract);
+          expect(postEvent.getRequest()).toBe(request);
+          expect(listeners.invalid).not.toHaveBeenCalled();
+        });
+
         it("should send an error if the request is not valid", async () => {
           const {
             restApiModule,
-            services: { eventManager, metadataManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
+            services: { eventManager, engine },
+          } = createServicesAndModule();
+          const listeners = listen(eventManager);
+          const request = createRequest();
+          const event = createEvent(request);
+          engine.validateRequest.mockResolvedValueOnce({
+            success: false,
+            errors: ERRORS,
           });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              // This part of the request is not valid
-              age: "dix-huit",
-            },
-            query: {
-              country: "USA",
-            },
+
+          const error = await restApiModule
+            .handlePreController(event)
+            .catch((e) => e);
+
+          expect(error).toBeInstanceOf(HttpError);
+          expect((error as HttpError<number, unknown>).getData()).toEqual({
+            code: 400,
+            payload: ERRORS,
           });
-          const response = createResponse();
 
-          const expectedMetadata = metadataManager.findMetadata(
-            "POST",
-            "/api/check-age"
-          );
+          expect(listeners.pre).toHaveBeenCalledTimes(1);
+          const invalidEvent: RestAPIInvalidRequestEvent =
+            listeners.invalid.mock.calls[0][0];
+          expect(invalidEvent.getContract()).toBe(contract);
+          expect(invalidEvent.getRequest()).toBe(request);
+          expect(invalidEvent.getErrors()).toEqual(ERRORS);
+          expect(listeners.post).not.toHaveBeenCalled();
+          expect(event.getArguments()).toEqual([request, "RESPONSE", "express"]);
+        });
 
-          const preValidateRequestHandler = vi.fn(
-            (e: RestAPIPreValidateRequestEvent) => {
-              expect(e.getType()).toEqual(REST_API_EVENTS.PRE_VALIDATE_REQUEST);
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getRequest()).toBe(request);
-            }
-          );
-          const invalidRequestHandler = vi.fn(
-            (e: RestAPIInvalidRequestEvent) => {
-              expect(e.getType()).toEqual(REST_API_EVENTS.INVALID_REQUEST);
-              expect(e.getErrors()).toEqual([
-                {
-                  errors: [
-                    {
-                      instancePath: "/age",
-                      keyword: "type",
-                      message: "must be number",
-                      params: {
-                        type: "number",
-                      },
-                      schemaPath: "#/properties/age/type",
-                    },
-                  ],
-                  source: "body",
-                },
-              ]);
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getRequest()).toBe(request);
-            }
-          );
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_REQUEST,
-            preValidateRequestHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.INVALID_REQUEST,
-            invalidRequestHandler
-          );
-
-          try {
-            await restApiModule.handlePreController(
-              new AdapterPreControllerEvent(
-                {} as AbstractController,
-                () => undefined,
-                request,
-                response,
-                [],
-                "express"
-              )
-            );
-            throw new Error("Didn't throw error");
-          } catch (e) {
-            if (!(e instanceof HttpError)) {
-              throw e;
-            }
-            const error = e as HttpError<number, unknown>;
-            expect(error.getData()).toEqual({
-              code: 400,
-              payload: [
-                {
-                  errors: [
-                    {
-                      instancePath: "/age",
-                      keyword: "type",
-                      message: "must be number",
-                      params: {
-                        type: "number",
-                      },
-                      schemaPath: "#/properties/age/type",
-                    },
-                  ],
-                  source: "body",
-                },
-              ],
+        it.each([
+          [
+            "the config",
+            withValidation({ requests: { enable: false } }),
+            handler,
+          ],
+          [
+            "the contract",
+            DEFAULT_CONFIG,
+            createHandler({ ...contract, validateInput: false }),
+          ],
+        ])(
+          "should give the raw input to the action if the validation is disabled in %s",
+          async (_, config, routeHandler) => {
+            const {
+              restApiModule,
+              services: { eventManager, engine },
+            } = createServicesAndModule({ config });
+            const listeners = listen(eventManager);
+            const request = createRequest({
+              params: { country: "USA" },
+              query: { lang: "en" },
+              body: { age: "18" },
             });
-          }
+            const event = createEvent(request, routeHandler);
 
-          expect(preValidateRequestHandler).toHaveBeenCalledTimes(1);
-          expect(invalidRequestHandler).toHaveBeenCalledTimes(1);
-        });
+            await restApiModule.handlePreController(event);
 
-        it("should not send an error if the request is valid", async () => {
-          const {
-            restApiModule,
-            services: { eventManager, metadataManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
-          });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: "18",
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const response = createResponse();
-
-          const expectedMetadata = metadataManager.findMetadata(
-            "POST",
-            "/api/check-age"
-          );
-
-          const preValidateRequestHandler = vi.fn(
-            (e: RestAPIPreValidateRequestEvent) => {
-              expect(e.getType()).toEqual(REST_API_EVENTS.PRE_VALIDATE_REQUEST);
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getRequest()).toBe(request);
-            }
-          );
-          const postValidateRequestHandler = vi.fn(
-            (e: RestAPIPostValidateRequestEvent) => {
-              expect(e.getType()).toEqual(
-                REST_API_EVENTS.POST_VALIDATE_REQUEST
-              );
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getRequest()).toBe(request);
-            }
-          );
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_REQUEST,
-            preValidateRequestHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_REQUEST,
-            postValidateRequestHandler
-          );
-
-          await restApiModule.handlePreController(
-            new AdapterPreControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              [],
-              "express"
-            )
-          );
-
-          expect(preValidateRequestHandler).toHaveBeenCalledTimes(1);
-          expect(postValidateRequestHandler).toHaveBeenCalledTimes(1);
-        });
-
-        it("should do nothing if the request validation is disabled in the config", async () => {
-          const {
-            restApiModule,
-            services: { eventManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                requests: {
-                  ...DEFAULT_CONFIG.validation.requests,
-                  enable: false,
-                },
+            expect(engine.validateRequest).not.toHaveBeenCalled();
+            expect(listeners.pre).not.toHaveBeenCalled();
+            expect(listeners.post).not.toHaveBeenCalled();
+            expect(event.getArguments()).toEqual([
+              {
+                params: { country: "USA" },
+                query: { lang: "en" },
+                body: { age: "18" },
               },
-            },
-          });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: "18",
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const response = createResponse();
-
-          const preValidateRequestHandler = vi.fn();
-          const postValidateRequestHandler = vi.fn();
-
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_REQUEST,
-            preValidateRequestHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_REQUEST,
-            postValidateRequestHandler
-          );
-
-          await restApiModule.handlePreController(
-            new AdapterPreControllerEvent(
-              {} as AbstractController,
-              () => undefined,
               request,
-              response,
-              [],
-              "express"
-            )
-          );
+              "RESPONSE",
+              "express",
+            ]);
+          }
+        );
 
-          expect(preValidateRequestHandler).not.toHaveBeenCalled();
-          expect(postValidateRequestHandler).not.toHaveBeenCalled();
-        });
-
-        it("should do nothing if there are no metadata for the given request", async () => {
+        it("should do nothing if the action does not implement a contract", async () => {
           const {
             restApiModule,
-            services: { eventManager },
-          } = await createServicesAndModule({
-            sources: [],
-          });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: "18",
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const response = createResponse();
+            services: { eventManager, engine },
+          } = createServicesAndModule();
+          const listeners = listen(eventManager);
+          const request = createRequest();
+          const event = createEvent(request, () => undefined);
 
-          const preValidateRequestHandler = vi.fn();
-          const postValidateRequestHandler = vi.fn();
+          await restApiModule.handlePreController(event);
 
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_REQUEST,
-            preValidateRequestHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_REQUEST,
-            postValidateRequestHandler
-          );
-
-          await restApiModule.handlePreController(
-            new AdapterPreControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              [],
-              "express"
-            )
-          );
-
-          expect(preValidateRequestHandler).not.toHaveBeenCalled();
-          expect(postValidateRequestHandler).not.toHaveBeenCalled();
-        });
-
-        it("should do nothing if the validation is disabled in the controller", async () => {
-          const {
-            restApiModule,
-            services: { eventManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/validation-metadata-controller.ts"
-              ),
-            ],
-          });
-          const request = createRequest({
-            path: "/api/get-action",
-            method: "GET",
-          });
-          const response = createResponse();
-
-          const preValidateRequestHandler = vi.fn();
-          const postValidateRequestHandler = vi.fn();
-
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_REQUEST,
-            preValidateRequestHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_REQUEST,
-            postValidateRequestHandler
-          );
-
-          await restApiModule.handlePreController(
-            new AdapterPreControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              [],
-              "express"
-            )
-          );
-
-          expect(preValidateRequestHandler).not.toHaveBeenCalled();
-          expect(postValidateRequestHandler).not.toHaveBeenCalled();
+          expect(engine.validateRequest).not.toHaveBeenCalled();
+          expect(listeners.pre).not.toHaveBeenCalled();
+          expect(event.getArguments()).toEqual([request, "RESPONSE", "express"]);
         });
       });
 
       describe("#handlePostController", () => {
-        it("should send an error if the response is not valid", async () => {
+        function createEvent(
+          response: AbstractResponse,
+          returnedValue: unknown,
+          routeHandler: RouteHandler = handler
+        ) {
+          return new AdapterPostControllerEvent(
+            controller,
+            routeHandler,
+            createRequest(),
+            response,
+            returnedValue,
+            "express"
+          );
+        }
+
+        function listen(eventManager: EventManager) {
+          const listeners = {
+            pre: vi.fn(),
+            invalid: vi.fn(),
+            post: vi.fn(),
+          };
+          eventManager.on(REST_API_EVENTS.PRE_VALIDATE_RESPONSE, listeners.pre);
+          eventManager.on(REST_API_EVENTS.INVALID_RESPONSE, listeners.invalid);
+          eventManager.on(REST_API_EVENTS.POST_VALIDATE_RESPONSE, listeners.post);
+          return listeners;
+        }
+
+        it("should set the status code and the validated body if the response is valid", async () => {
           const {
             restApiModule,
-            services: { eventManager, metadataManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                responses: {
-                  errors: {
-                    returnErrors: true,
-                    statusCode: 500,
-                  },
-                  enable: true,
-                },
-              },
-            },
+            services: { eventManager, engine },
+          } = createServicesAndModule();
+          const listeners = listen(eventManager);
+          const response = createResponse();
+          const returnedValue = { message: "OK", secret: "42" };
+          engine.validateResponse.mockResolvedValueOnce({
+            success: true,
+            value: { message: "OK" },
           });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: 18,
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const invalidBody = { invalid: "body" };
-
-          const response = createResponse({ body: invalidBody });
-
-          const expectedMetadata = metadataManager.findMetadata(
-            "POST",
-            "/api/check-age"
-          );
-          const expectedErrors = [
-            {
-              errors: [
-                {
-                  instancePath: "",
-                  keyword: "required",
-                  message: "must have required property 'message'",
-                  params: {
-                    missingProperty: "message",
-                  },
-                  schemaPath: "#/required",
-                },
-                {
-                  instancePath: "",
-                  keyword: "additionalProperties",
-                  message: "must NOT have additional properties",
-                  params: {
-                    additionalProperty: "invalid",
-                  },
-                  schemaPath: "#/additionalProperties",
-                },
-              ],
-              source: "body",
-            },
-          ];
-
-          const preValidateResponseHandler = vi.fn(
-            (e: RestAPIPreValidateResponseEvent) => {
-              expect(e.getType()).toEqual(
-                REST_API_EVENTS.PRE_VALIDATE_RESPONSE
-              );
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getResponse()).toBe(response);
-            }
-          );
-          const invalidResponseHandler = vi.fn(
-            (e: RestAPIInvalidResponseEvent) => {
-              expect(e.getType()).toEqual(REST_API_EVENTS.INVALID_RESPONSE);
-              expect(e.getErrors()).toEqual(expectedErrors);
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getResponse()).toBe(response);
-            }
-          );
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_RESPONSE,
-            preValidateResponseHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.INVALID_RESPONSE,
-            invalidResponseHandler
-          );
-
-          try {
-            await restApiModule.handlePostController(
-              new AdapterPostControllerEvent(
-                {} as AbstractController,
-                () => undefined,
-                request,
-                response,
-                invalidBody,
-                "express"
-              )
-            );
-            throw new Error("Didn't throw error");
-          } catch (e) {
-            if (!(e instanceof HttpError)) {
-              throw e;
-            }
-            const error = e as HttpError<number, unknown>;
-            expect(error.getData()).toEqual({
-              code: 500,
-              payload: expectedErrors,
-            });
-          }
-
-          expect(preValidateResponseHandler).toHaveBeenCalledTimes(1);
-          expect(invalidResponseHandler).toHaveBeenCalledTimes(1);
-        });
-
-        it("should not send an error if the response is valid", async () => {
-          const {
-            restApiModule,
-            services: { eventManager, metadataManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                responses: {
-                  errors: {
-                    returnErrors: true,
-                    statusCode: 500,
-                  },
-                  enable: true,
-                },
-              },
-            },
-          });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: 18,
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const validBody = { message: "test" };
-
-          const response = createResponse({ body: validBody });
-
-          const expectedMetadata = metadataManager.findMetadata(
-            "POST",
-            "/api/check-age"
-          );
-
-          const preValidateResponseHandler = vi.fn(
-            (e: RestAPIPreValidateResponseEvent) => {
-              expect(e.getType()).toEqual(
-                REST_API_EVENTS.PRE_VALIDATE_RESPONSE
-              );
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getResponse()).toBe(response);
-            }
-          );
-          const postValidateResponseHandler = vi.fn(
-            (e: RestAPIInvalidResponseEvent) => {
-              expect(e.getType()).toEqual(
-                REST_API_EVENTS.POST_VALIDATE_RESPONSE
-              );
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getResponse()).toBe(response);
-            }
-          );
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_RESPONSE,
-            preValidateResponseHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_RESPONSE,
-            postValidateResponseHandler
-          );
 
           await restApiModule.handlePostController(
-            new AdapterPostControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              validBody,
-              "express"
-            )
+            createEvent(response, returnedValue)
           );
 
-          expect(response.setBody).toHaveBeenCalledWith(validBody);
-          expect(response.setStatus).toHaveBeenCalledWith(200);
-          expect(preValidateResponseHandler).toHaveBeenCalledTimes(1);
-          expect(postValidateResponseHandler).toHaveBeenCalledTimes(1);
+          expect(engine.validateResponse).toHaveBeenCalledWith(
+            contract,
+            returnedValue
+          );
+          expect(response.setStatus).toHaveBeenCalledWith(201);
+          expect(response.getBody()).toEqual({ message: "OK" });
+
+          const preEvent: RestAPIPreValidateResponseEvent =
+            listeners.pre.mock.calls[0][0];
+          expect(preEvent.getContract()).toBe(contract);
+          expect(preEvent.getResponse()).toBe(response);
+          const postEvent: RestAPIPostValidateResponseEvent =
+            listeners.post.mock.calls[0][0];
+          expect(postEvent.getContract()).toBe(contract);
+          expect(postEvent.getResponse()).toBe(response);
+          expect(listeners.invalid).not.toHaveBeenCalled();
         });
 
-        it("should not send error in case of invalid request if it's disabled in the config", async () => {
+        it("should use the status code 200 by default and leave the body empty when the action returns nothing", async () => {
           const {
             restApiModule,
-            services: { eventManager, metadataManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                responses: {
-                  errors: {
-                    returnErrors: false,
-                    statusCode: 500,
-                  },
-                  enable: true,
-                },
-              },
-            },
-          });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: 18,
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const invalidBody = { invalid: "body" };
-
-          const response = createResponse({ body: invalidBody });
-
-          const expectedMetadata = metadataManager.findMetadata(
-            "POST",
-            "/api/check-age"
-          );
-          const expectedErrors = [
-            {
-              errors: [
-                {
-                  instancePath: "",
-                  keyword: "required",
-                  message: "must have required property 'message'",
-                  params: {
-                    missingProperty: "message",
-                  },
-                  schemaPath: "#/required",
-                },
-                {
-                  instancePath: "",
-                  keyword: "additionalProperties",
-                  message: "must NOT have additional properties",
-                  params: {
-                    additionalProperty: "invalid",
-                  },
-                  schemaPath: "#/additionalProperties",
-                },
-              ],
-              source: "body",
-            },
-          ];
-
-          const preValidateResponseHandler = vi.fn(
-            (e: RestAPIPreValidateResponseEvent) => {
-              expect(e.getType()).toEqual(
-                REST_API_EVENTS.PRE_VALIDATE_RESPONSE
-              );
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getResponse()).toBe(response);
-            }
-          );
-          const invalidResponseHandler = vi.fn(
-            (e: RestAPIInvalidResponseEvent) => {
-              expect(e.getType()).toEqual(REST_API_EVENTS.INVALID_RESPONSE);
-              expect(e.getErrors()).toEqual(expectedErrors);
-              expect(e.getMetadata()).toEqual(expectedMetadata);
-              expect(e.getResponse()).toBe(response);
-            }
-          );
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_RESPONSE,
-            preValidateResponseHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.INVALID_RESPONSE,
-            invalidResponseHandler
-          );
-
-          await restApiModule.handlePostController(
-            new AdapterPostControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              invalidBody,
-              "express"
-            )
-          );
-
-          expect(preValidateResponseHandler).toHaveBeenCalledTimes(1);
-          expect(invalidResponseHandler).toHaveBeenCalledTimes(1);
-        });
-
-        it("should not validate the response if there's not metadata for the given request", async () => {
-          const {
-            restApiModule,
-            services: { eventManager },
-          } = await createServicesAndModule({
-            sources: [],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                responses: {
-                  errors: {
-                    returnErrors: true,
-                    statusCode: 500,
-                  },
-                  enable: true,
-                },
-              },
-            },
-          });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: 18,
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const validBody = { message: "test" };
-
-          const response = createResponse({ body: validBody });
-
-          const preValidateResponseHandler = vi.fn();
-          const postValidateResponseHandler = vi.fn();
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_RESPONSE,
-            preValidateResponseHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_RESPONSE,
-            postValidateResponseHandler
-          );
-
-          await restApiModule.handlePostController(
-            new AdapterPostControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              validBody,
-              "express"
-            )
-          );
-
-          expect(response.setBody).toHaveBeenCalledWith(validBody);
-          expect(response.setStatus).not.toHaveBeenCalled();
-          expect(preValidateResponseHandler).not.toHaveBeenCalled();
-          expect(postValidateResponseHandler).not.toHaveBeenCalled();
-        });
-
-        it("should not validate the response if it's disabled in the config", async () => {
-          const {
-            restApiModule,
-            services: { eventManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                responses: {
-                  ...DEFAULT_CONFIG.validation.responses,
-                  enable: false,
-                },
-              },
-            },
-          });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: 18,
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const validBody = { message: "test" };
-
-          const response = createResponse({ body: validBody });
-
-          const preValidateResponseHandler = vi.fn();
-          const postValidateResponseHandler = vi.fn();
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_RESPONSE,
-            preValidateResponseHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_RESPONSE,
-            postValidateResponseHandler
-          );
-
-          await restApiModule.handlePostController(
-            new AdapterPostControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              validBody,
-              "express"
-            )
-          );
-
-          expect(response.setBody).toHaveBeenCalledWith(validBody);
-          expect(response.setStatus).toHaveBeenCalledWith(200);
-          expect(preValidateResponseHandler).not.toHaveBeenCalled();
-          expect(postValidateResponseHandler).not.toHaveBeenCalled();
-        });
-
-        it("should not validate the response if it's disabled in the controller", async () => {
-          const {
-            restApiModule,
-            services: { eventManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/validation-metadata-controller.ts"
-              ),
-            ],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                responses: {
-                  errors: {
-                    returnErrors: true,
-                    statusCode: 500,
-                  },
-                  enable: true,
-                },
-              },
-            },
-          });
-          const request = createRequest({
-            path: "/api/post-action",
-            method: "POST",
-          });
+            services: { engine },
+          } = createServicesAndModule();
           const response = createResponse();
 
-          const preValidateResponseHandler = vi.fn();
-          const postValidateResponseHandler = vi.fn();
-          eventManager.on(
-            REST_API_EVENTS.PRE_VALIDATE_RESPONSE,
-            preValidateResponseHandler
-          );
-          eventManager.on(
-            REST_API_EVENTS.POST_VALIDATE_RESPONSE,
-            postValidateResponseHandler
-          );
-
           await restApiModule.handlePostController(
-            new AdapterPostControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
+            createEvent(
               response,
               undefined,
-              "express"
+              createHandler({ method: "DELETE", path: "/api/users/:id" })
             )
           );
 
-          expect(preValidateResponseHandler).not.toHaveBeenCalled();
-          expect(postValidateResponseHandler).not.toHaveBeenCalled();
+          expect(response.setStatus).toHaveBeenCalledWith(200);
+          expect(response.setBody).not.toHaveBeenCalled();
+          expect(engine.validateResponse).not.toHaveBeenCalled();
         });
-      });
 
-      describe("#getRequestMetadata", () => {
-        it("should not fetch metadata twice for the same request", async () => {
+        it("should send the response as it is if it is not valid and the errors must not be returned", async () => {
           const {
             restApiModule,
-            services: { metadataManager },
-          } = await createServicesAndModule({
-            sources: [
-              path.resolve(
-                __dirname,
-                "./fixtures/controllers/test1-controller.ts"
-              ),
-            ],
-            config: {
-              ...DEFAULT_CONFIG,
-              validation: {
-                ...DEFAULT_CONFIG.validation,
-                responses: {
-                  ...DEFAULT_CONFIG.validation.responses,
-                  enable: false,
-                },
-              },
-            },
+            services: { eventManager, engine },
+          } = createServicesAndModule();
+          const listeners = listen(eventManager);
+          const response = createResponse();
+          const returnedValue = { message: 42 };
+          engine.validateResponse.mockResolvedValueOnce({
+            success: false,
+            errors: ERRORS,
           });
-          const request = createRequest({
-            path: "/api/check-age",
-            method: "POST",
-            body: {
-              age: 18,
-            },
-            query: {
-              country: "USA",
-            },
-          });
-          const body = { message: "test" };
-          const response = createResponse({ body });
 
-          const findMetadataSpy = vi.spyOn(metadataManager, "findMetadata");
-
-          await restApiModule.handlePreController(
-            new AdapterPreControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              [],
-              "express"
-            )
-          );
           await restApiModule.handlePostController(
-            new AdapterPostControllerEvent(
-              {} as AbstractController,
-              () => undefined,
-              request,
-              response,
-              body,
-              "express"
-            )
+            createEvent(response, returnedValue)
           );
 
-          expect(findMetadataSpy).toHaveBeenCalledTimes(1);
+          expect(response.getBody()).toBe(returnedValue);
+          expect(listeners.pre).toHaveBeenCalledTimes(1);
+          const invalidEvent: RestAPIInvalidResponseEvent =
+            listeners.invalid.mock.calls[0][0];
+          expect(invalidEvent.getContract()).toBe(contract);
+          expect(invalidEvent.getResponse()).toBe(response);
+          expect(invalidEvent.getErrors()).toEqual(ERRORS);
+          expect(listeners.post).toHaveBeenCalledTimes(1);
+        });
+
+        it("should send an error if the response is not valid and the errors must be returned", async () => {
+          const {
+            restApiModule,
+            services: { eventManager, engine },
+          } = createServicesAndModule({
+            config: withValidation({
+              responses: { errors: { returnErrors: true, statusCode: 502 } },
+            }),
+          });
+          const listeners = listen(eventManager);
+          engine.validateResponse.mockResolvedValueOnce({
+            success: false,
+            errors: ERRORS,
+          });
+
+          const error = await restApiModule
+            .handlePostController(
+              createEvent(createResponse(), { message: 42 })
+            )
+            .catch((e) => e);
+
+          expect(error).toBeInstanceOf(HttpError);
+          expect((error as HttpError<number, unknown>).getData()).toEqual({
+            code: 502,
+            payload: ERRORS,
+          });
+          expect(listeners.invalid).toHaveBeenCalledTimes(1);
+          expect(listeners.post).not.toHaveBeenCalled();
+        });
+
+        it.each([
+          [
+            "it is disabled in the config",
+            withValidation({ responses: { enable: false } }),
+            handler,
+          ],
+          [
+            "it is disabled in the contract",
+            DEFAULT_CONFIG,
+            createHandler({ ...contract, validateOutput: false }),
+          ],
+          [
+            "the contract does not declare a response",
+            DEFAULT_CONFIG,
+            createHandler({ ...contract, response: undefined }),
+          ],
+        ])(
+          "should not validate the response if %s",
+          async (_, config, routeHandler) => {
+            const {
+              restApiModule,
+              services: { eventManager, engine },
+            } = createServicesAndModule({ config });
+            const listeners = listen(eventManager);
+            const response = createResponse();
+            const returnedValue = { message: 42 };
+
+            await restApiModule.handlePostController(
+              createEvent(response, returnedValue, routeHandler)
+            );
+
+            expect(response.setStatus).toHaveBeenCalledWith(201);
+            expect(response.getBody()).toBe(returnedValue);
+            expect(engine.validateResponse).not.toHaveBeenCalled();
+            expect(listeners.pre).not.toHaveBeenCalled();
+            expect(listeners.post).not.toHaveBeenCalled();
+          }
+        );
+
+        it("should do nothing if the action does not implement a contract", async () => {
+          const {
+            restApiModule,
+            services: { engine },
+          } = createServicesAndModule();
+          const response = createResponse();
+
+          await restApiModule.handlePostController(
+            createEvent(response, { message: "OK" }, () => undefined)
+          );
+
+          expect(response.setStatus).not.toHaveBeenCalled();
+          expect(response.setBody).not.toHaveBeenCalled();
+          expect(engine.validateResponse).not.toHaveBeenCalled();
         });
       });
     });

@@ -158,19 +158,12 @@ Simplify your controller to use the new orchestration service:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
+import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
-import { createHttpError } from "@alliage/rest-api";
+import { AbstractController } from "@alliage/webserver";
+
+import { getMealPairing } from "../contracts/meal-pairing.js";
 import MealPairingService from "../services/meal-pairing.service.js";
-
-export interface MealPairing {
-  meal: string;
-  cocktail: string;
-}
-
-export interface MealPairingQuery {
-  ingredient: string;
-}
 
 // Now we only need to inject one service
 @Service("meal_pairing_controller", [instanceOf(MealPairingService)])
@@ -179,22 +172,20 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  @Get("/api/meal-pairing")
-  async getMealPairing(
-    request: AbstractRequest<unknown, MealPairingQuery>
-  ): Promise<MealPairing> {
-    const { ingredient } = request.getQuery();
-    
+  @Implement(getMealPairing)
+  async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+    const { ingredient } = query;
+
     // Let the meal pairing service handle all the complexity
     const mealPairing = await this.mealPairingService.getMealPairing(ingredient);
-    
+
     if (mealPairing === null) {
       throw createHttpError(404, {
         message: `No meal found with provided ingredient`,
         ingredient,
       });
     }
-    
+
     return {
       meal: mealPairing.meal,
       cocktail: mealPairing.cocktail,

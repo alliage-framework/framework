@@ -1,16 +1,8 @@
+import { ActionInput, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
+import { AbstractController } from "@alliage/webserver";
 
-interface Params {
-  /**
-   * @pattern "^[a-zA-Z]+$"
-   */
-  name: string;
-}
-
-interface Query {
-  lang?: "en" | "fr";
-}
+import { sayHello } from "../contracts/hello.js";
 
 const translations = {
   en: {
@@ -23,13 +15,12 @@ const translations = {
 
 @Service("main_controller")
 export default class MainController extends AbstractController {
-  @Get("/api/hello/:name")
-  async main(request: AbstractRequest<Params, Query>) {
-    const { lang = "en" } = request.getQuery();
-    const { name } = request.getParams();
+  @Implement(sayHello)
+  async main({ params, query }: ActionInput<typeof sayHello>) {
+    const { lang = "en" } = query;
 
     return {
-      message: translations[lang].message(name),
+      message: translations[lang].message(params.name),
     };
   }
 }

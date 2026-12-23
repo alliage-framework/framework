@@ -1,145 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Main scenario > Metadata generation > With builder task > should generate the metadata from the controllers types 1`] = `
-{
-  "post": [
-    {
-      "actionMetadata": {
-        "bodyType": {
-          "additionalProperties": false,
-          "properties": {
-            "age": {
-              "type": "number",
-            },
-          },
-          "required": [
-            "age",
-          ],
-          "type": "object",
-        },
-        "controllerName": "MainController",
-        "defaultStatusCode": 200,
-        "errors": [],
-        "name": "sayHello",
-        "paramsType": {
-          "additionalProperties": false,
-          "properties": {
-            "name": {
-              "pattern": "[a-zA-Z]+",
-              "type": "string",
-            },
-          },
-          "required": [
-            "name",
-          ],
-          "type": "object",
-        },
-        "queryType": {
-          "additionalProperties": false,
-          "properties": {
-            "language": {
-              "enum": [
-                "fr",
-                "en",
-              ],
-              "type": "string",
-            },
-          },
-          "type": "object",
-        },
-        "returnType": {
-          "additionalProperties": false,
-          "properties": {
-            "message": {
-              "type": "string",
-            },
-          },
-          "required": [
-            "message",
-          ],
-          "type": "object",
-        },
-        "tags": [],
-        "validateInput": true,
-        "validateOutput": true,
-      },
-      "path": "/api/hello/{name}",
-      "pattern": "/^(?:\\/api\\/hello\\/([^\\/]+))(?:\\/$)?$/i",
-    },
-  ],
-}
-`;
-
-exports[`Main scenario > Metadata generation > With process > should generate the metadata from the controllers types 1`] = `
-{
-  "post": [
-    {
-      "actionMetadata": {
-        "bodyType": {
-          "additionalProperties": false,
-          "properties": {
-            "age": {
-              "type": "number",
-            },
-          },
-          "required": [
-            "age",
-          ],
-          "type": "object",
-        },
-        "controllerName": "MainController",
-        "defaultStatusCode": 200,
-        "errors": [],
-        "name": "sayHello",
-        "paramsType": {
-          "additionalProperties": false,
-          "properties": {
-            "name": {
-              "pattern": "[a-zA-Z]+",
-              "type": "string",
-            },
-          },
-          "required": [
-            "name",
-          ],
-          "type": "object",
-        },
-        "queryType": {
-          "additionalProperties": false,
-          "properties": {
-            "language": {
-              "enum": [
-                "fr",
-                "en",
-              ],
-              "type": "string",
-            },
-          },
-          "type": "object",
-        },
-        "returnType": {
-          "additionalProperties": false,
-          "properties": {
-            "message": {
-              "type": "string",
-            },
-          },
-          "required": [
-            "message",
-          ],
-          "type": "object",
-        },
-        "tags": [],
-        "validateInput": true,
-        "validateOutput": true,
-      },
-      "path": "/api/hello/{name}",
-      "pattern": "/^(?:\\/api\\/hello\\/([^\\/]+))(?:\\/$)?$/i",
-    },
-  ],
-}
-`;
-
 exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
 {
   "info": {
@@ -156,7 +16,7 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
     "title": "Alliage REST API",
     "version": "1.0.0",
   },
-  "openapi": "3.0.3",
+  "openapi": "3.1.1",
   "paths": {
     "/api/hello/{name}": {
       "post": {
@@ -167,14 +27,15 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
             "name": "name",
             "required": true,
             "schema": {
-              "pattern": "[a-zA-Z]+",
+              "pattern": "^[a-zA-Z]+$",
               "type": "string",
             },
           },
           {
+            "allowEmptyValue": true,
+            "allowReserved": true,
             "in": "query",
             "name": "language",
-            "required": false,
             "schema": {
               "enum": [
                 "fr",
@@ -188,7 +49,6 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
                 "properties": {
                   "age": {
                     "type": "number",
@@ -208,7 +68,6 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
                   "properties": {
                     "message": {
                       "type": "string",
@@ -224,7 +83,7 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
             "description": "Success response",
           },
         },
-        "tags": [],
+        "summary": "Says hello",
       },
     },
   },
@@ -270,7 +129,7 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
     "title": "Alliage REST API",
     "version": "1.0.0",
   },
-  "openapi": "3.0.3",
+  "openapi": "3.1.1",
   "paths": {
     "/api/hello/{name}": {
       "post": {
@@ -281,14 +140,15 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
             "name": "name",
             "required": true,
             "schema": {
-              "pattern": "[a-zA-Z]+",
+              "pattern": "^[a-zA-Z]+$",
               "type": "string",
             },
           },
           {
+            "allowEmptyValue": true,
+            "allowReserved": true,
             "in": "query",
             "name": "language",
-            "required": false,
             "schema": {
               "enum": [
                 "fr",
@@ -302,7 +162,6 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
                 "properties": {
                   "age": {
                     "type": "number",
@@ -322,7 +181,6 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
                   "properties": {
                     "message": {
                       "type": "string",
@@ -338,7 +196,7 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
             "description": "Success response",
           },
         },
-        "tags": [],
+        "summary": "Says hello",
       },
     },
   },
