@@ -1,50 +1,23 @@
-import { asConst, FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 export const CONFIG_NAME = 'webserver';
 
-export const schema = asConst({
-  allOf: [
-    {
-      properties: {
-        host: {
-          type: 'string',
-        },
-        port: {
-          type: 'number',
-        },
-      },
-      required: ['port'],
-      type: 'object',
-    },
-    {
-      anyOf: [
-        {
-          properties: {
-            certificate: {
-              type: 'string',
-            },
-            isSecured: {
-              enum: [true],
-              type: 'boolean',
-            },
-            privateKey: {
-              type: 'string',
-            },
-          },
-          required: ['certificate', 'isSecured', 'privateKey'],
-          type: 'object',
-        },
-        {
-          properties: {
-            isSecured: {
-              enum: [false],
-              type: 'boolean',
-            },
-          },
-        }
-      ]
-    }
-  ],
-});
+export const schema = z
+  .looseObject({
+    host: z.string().optional(),
+    port: z.number(),
+  })
+  .and(
+    z.union([
+      z.looseObject({
+        isSecured: z.literal(true),
+        certificate: z.string(),
+        privateKey: z.string(),
+      }),
+      z.looseObject({
+        isSecured: z.literal(false).optional(),
+      }),
+    ]),
+  );
 
-export type Config = FromSchema<typeof schema>;
+export type Config = z.infer<typeof schema>;

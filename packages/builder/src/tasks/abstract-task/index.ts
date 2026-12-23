@@ -1,13 +1,13 @@
-import { Ajv } from 'ajv';
-import { FromSchema, JSONSchema } from 'json-schema-to-ts';
-export abstract class AbstractTask<Schema extends JSONSchema = JSONSchema> {
+import { z } from 'zod';
+
+export abstract class AbstractTask<Schema extends z.ZodType = z.ZodType> {
   getParamsSchema(): Schema {
-    return {} as Schema;
+    return z.unknown() as unknown as Schema;
   }
 
   abstract getName(): string;
 
-  abstract run(params: FromSchema<Schema>): void | Promise<void>;
+  abstract run(params: z.infer<Schema>): void | Promise<void>;
 }
 
 export class TaskParamsValidationError extends Error {
@@ -30,10 +30,9 @@ export class UnknownTaskError extends Error {
   }
 }
 
-export function validateParams(taskName: string, schema: JSONSchema, params: unknown) {
-  const ajv = new Ajv({ allErrors: true, strictSchema: true, logger: false });
-  const res = ajv.validate(schema, params);
-  if (!res) {
-    throw new TaskParamsValidationError(taskName, ajv.errors);
+export function validateParams(taskName: string, schema: z.ZodType, params: unknown) {
+  const result = schema.safeParse(params);
+  if (!result.success) {
+    throw new TaskParamsValidationError(taskName, result.error.issues);
   }
 }

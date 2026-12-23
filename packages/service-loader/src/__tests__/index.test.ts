@@ -30,7 +30,7 @@ describe('service-loader', () => {
       it('should listen to CONFIG_EVENTS.LOAD and INIT_EVENTS.POST_INIT events', () => {
         const validateMockReturnValue = () => {};
         const loadConfigMockReturnValue = () => {};
-        (validators.jsonSchema as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
+        (validators.zod as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
         (loadConfig as unknown as MockInstance).mockReturnValueOnce(loadConfigMockReturnValue);
 
         expect(module.getEventHandlers()).toEqual({
@@ -38,7 +38,7 @@ describe('service-loader', () => {
           [INIT_EVENTS.INIT]: module.handleInit,
         });
 
-        expect(validators.jsonSchema).toHaveBeenCalledWith(schema);
+        expect(validators.zod).toHaveBeenCalledWith(schema);
         expect(loadConfig).toHaveBeenCalledWith(CONFIG_NAME, validateMockReturnValue);
       });
     });

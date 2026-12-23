@@ -22,7 +22,7 @@ import { TASK_NAME, ShellTask } from './tasks/shell-task/index.js';
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.jsonSchema(schema)),
+      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
       [BUILD_EVENTS.BUILD]: this.handleBuild,
     };
   }

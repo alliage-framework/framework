@@ -60,7 +60,7 @@ vi.mock("@alliage/di", async (importOriginal) => {
 
 vi.mock("@alliage/config-loader", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@alliage/config-loader")>()),
-  validators: { jsonSchema: (schema: object) => schema },
+  validators: { zod: (schema: object) => schema },
 }));
 
 describe("rest-api", () => {

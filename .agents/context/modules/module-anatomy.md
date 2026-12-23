@@ -30,7 +30,7 @@ loses both.
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.jsonSchema(schema)),
+      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
       [BUILD_EVENTS.BUILD]: this.handleBuild,
     };
   }
@@ -52,7 +52,7 @@ packages/<name>/
   src/
     index.ts          # the module class + re-exports
     events.ts         # event enum(s) and event classes
-    config.ts         # CONFIG_NAME, JSON schema, Config type
+    config.ts         # CONFIG_NAME, Zod schema, Config type
     __tests__/
   base-files/         # files copied into the application at install
   package.json        # alliageManifest

@@ -72,11 +72,11 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
     event
       .addConfig({
         fileName: MAIN_CONFIG_NAME,
-        validator: validators.jsonSchema(mainSchema),
+        validator: validators.zod(mainSchema),
       })
       .addConfig({
         fileName: OPENAPI_SPECS_CONFIG_NAME,
-        validator: validators.jsonSchema(openapiSpecsSchema),
+        validator: validators.zod(openapiSpecsSchema),
       });
   };
 

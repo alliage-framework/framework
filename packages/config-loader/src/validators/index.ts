@@ -1,4 +1,4 @@
-import { validate } from './json-schema.js';
+import { validate } from './zod.js';
 
 export class ConfigurationSchemaValidationError extends Error {
   public errors: object[] | null | undefined;
@@ -13,5 +13,5 @@ export class ConfigurationSchemaValidationError extends Error {
 }
 
 export const validators = {
-  jsonSchema: validate,
+  zod: validate,
 };

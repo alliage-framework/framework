@@ -50,9 +50,10 @@ silently ignored — `install` returns without error.
 A procedure is a service extending `AbstractInstallationProcedure`
 (`getName()`, `getParamsSchema()`, `proceed(manifest, modulePath)`), found
 with `getAllInstancesOf`. Its name is a key of
-`alliageManifest.installationProcedures` and its schema validates that key, so
-the manifest schema is the base schema plus one property per registered
-procedure. An unknown key is a validation error (`ManifestValidationError`).
+`alliageManifest.installationProcedures` and its Zod schema validates that key,
+so the manifest schema is the base schema (`src/schemas/manifest.ts`) plus one
+optional property per registered procedure. An unknown key is a validation
+error (`ManifestValidationError`, with the Zod issues in `errors`).
 
 The only built-in one is `copyFiles` (`src/installation-procedure/file-copy`).
 A module can add its own by registering a service.

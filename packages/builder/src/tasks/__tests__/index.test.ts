@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { AbstractTask, TaskParamsValidationError, validateParams, UnknownTaskError } from '..';
 import { describe, it, expect } from 'vitest';
 
@@ -14,8 +15,8 @@ describe('builder/tasks/abstract-task', () => {
     const task = new Task();
 
     describe('#getParamsSchema', () => {
-      it('should return an empty schema by default', () => {
-        expect(task.getParamsSchema()).toEqual({});
+      it('should return a schema accepting anything by default', () => {
+        expect(task.getParamsSchema().safeParse({ any: 'thing' }).success).toBe(true);
       });
     });
   });
@@ -46,18 +47,14 @@ describe('builder/tasks/abstract-task', () => {
 
   describe('validateParams', () => {
     it('should not do any thing if the value format is valid', () => {
-      expect(() => validateParams('test_task', { type: 'number' }, 42)).not.toThrow();
-    });
-
-    it('should consider the value as valid if the schema is empty', () => {
-      expect(() => validateParams('test_task', {}, 42)).not.toThrow();
+      expect(() => validateParams('test_task', z.number(), 42)).not.toThrow();
     });
 
     it('should throw an error if the value format is invalid', () => {
       let error = null;
 
       try {
-        validateParams('test_task', { type: 'number' }, '42');
+        validateParams('test_task', z.number(), '42');
       } catch (e) {
         error = e as TaskParamsValidationError;
       }
@@ -66,15 +63,7 @@ describe('builder/tasks/abstract-task', () => {
       expect(error?.message).toEqual('Invalid params for test_task build task');
       expect(error?.taskName).toEqual('test_task');
       expect(error?.errors).toEqual([
-        {
-          instancePath: '',
-          keyword: 'type',
-          message: 'must be number',
-          params: {
-            type: 'number',
-          },
-          schemaPath: '#/type',
-        },
+        expect.objectContaining({ code: 'invalid_type', expected: 'number', path: [] }),
       ]);
     });
   });

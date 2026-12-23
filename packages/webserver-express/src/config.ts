@@ -1,16 +1,9 @@
-import { asConst, FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 export const CONFIG_NAME = 'webserver-express';
 
-export const schema = asConst({
-  properties: {
-    settings: {
-      additionalProperties: {},
-      type: 'object',
-    },
-  },
-  required: ['settings'],
-  type: 'object',
+export const schema = z.looseObject({
+  settings: z.record(z.string(), z.unknown()),
 });
 
-export type Config = FromSchema<typeof schema>;
+export type Config = z.infer<typeof schema>;

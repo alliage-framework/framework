@@ -1,32 +1,14 @@
-import { asConst, FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 export const CONFIG_NAME = 'builder';
-export const schema = asConst({
-  type: 'object',
-  additionalProperties: false,
-  required: ['tasks'],
-  properties: {
-    tasks: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['name', 'description', 'params'],
-        properties: {
-          name: {
-            type: 'string',
-          },
-          description: {
-            type: 'string',
-          },
-          params: {
-            type: 'object',
-            additionalProperties: true,
-          },
-        },
-      },
-    },
-  },
+export const schema = z.strictObject({
+  tasks: z.array(
+    z.strictObject({
+      name: z.string(),
+      description: z.string(),
+      params: z.record(z.string(), z.unknown()),
+    }),
+  ),
 });
 
-export type Config = FromSchema<typeof schema>;
+export type Config = z.infer<typeof schema>;

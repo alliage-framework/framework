@@ -28,8 +28,8 @@ A task is a service extending `AbstractTask`:
 ```ts
 export class ShellTask extends AbstractTask<typeof schema> {
   getName() { return 'shell'; }
-  getParamsSchema() { return schema; }           // JSON schema of `params`
-  async run(params: FromSchema<typeof schema>) { /* … */ }
+  getParamsSchema() { return schema; }           // Zod schema of `params`
+  async run(params: z.infer<typeof schema>) { /* … */ }
 }
 ```
 
@@ -50,8 +50,11 @@ Built-in: `shell` (`params.cmd`), which also emits `BEFORE_RUN`, `SUCCESS` and
 
 ## Parameters
 
-- Validation uses Ajv 8 in strict schema mode; error objects have Ajv 8's
-  shape (`instancePath`, `must be number`).
+- Validation uses the task's Zod schema; `TaskParamsValidationError.errors`
+  are Zod issues (`code`, `path`, `message`). It only checks: the task
+  receives the params of the file, not the output of the schema, so defaults
+  and transforms declared there have no effect. A task without
+  `getParamsSchema()` accepts anything.
 - `{ENV}` anywhere in a string parameter, at any depth, is replaced by the
   current environment before the task runs. This is specific to the builder
   and unrelated to the `$(VAR)` placeholders of

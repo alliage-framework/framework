@@ -66,29 +66,22 @@ To load your configuration file, listen to the `CONFIG_EVENTS.LOAD` event and us
 // MyModule.js
 import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { z } from 'zod';
 
-// Define your JSON schema for validation
-const schema = {
-  type: 'object',
-  required: ['host', 'port', 'credentials'],
-  properties: {
-    host: { type: 'string' },
-    port: { type: 'number' },
-    credentials: {
-      type: 'object',
-      required: ['username', 'password'],
-      properties: {
-        username: { type: 'string' },
-        password: { type: 'string' }
-      }
-    }
-  }
-};
+// Define your Zod schema for validation
+const schema = z.strictObject({
+  host: z.string(),
+  port: z.number(),
+  credentials: z.strictObject({
+    username: z.string(),
+    password: z.string()
+  })
+});
 
 export class MyModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig('webserver', validators.jsonSchema(schema))
+      [CONFIG_EVENTS.LOAD]: loadConfig('webserver', validators.zod(schema))
     };
   }
 }
@@ -102,29 +95,22 @@ export default MyModule;
 // MyModule.ts
 import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { z } from 'zod';
 
-// Define your JSON schema for validation
-const schema = {
-  type: 'object',
-  required: ['host', 'port', 'credentials'],
-  properties: {
-    host: { type: 'string' },
-    port: { type: 'number' },
-    credentials: {
-      type: 'object',
-      required: ['username', 'password'],
-      properties: {
-        username: { type: 'string' },
-        password: { type: 'string' }
-      }
-    }
-  }
-};
+// Define your Zod schema for validation
+const schema = z.strictObject({
+  host: z.string(),
+  port: z.number(),
+  credentials: z.strictObject({
+    username: z.string(),
+    password: z.string()
+  })
+});
 
 export class MyModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig('webserver', validators.jsonSchema(schema))
+      [CONFIG_EVENTS.LOAD]: loadConfig('webserver', validators.zod(schema))
     };
   }
 }
@@ -134,20 +120,27 @@ export default MyModule;
 
 The `loadConfig` function takes two parameters:
 1. The name of your configuration file (without the `.yaml` extension)
-2. A validation function that you can create using the `validators.jsonSchema` helper
+2. A validation function that you can create using the `validators.zod` helper
 
 ### Validating Configuration Files
 
 Validation ensures that users don't input invalid parameters that could break your application. There are two ways to validate a configuration file:
 
 1. Create your own validation function that throws an error if the configuration is invalid
-2. Use the built-in `validators.jsonSchema` helper with a [JSON Schema](https://json-schema.org/)
+2. Use the built-in `validators.zod` helper with a [Zod](https://zod.dev) schema (Zod 4, to install in your module: `npm install zod`)
 
-For the example above, we used a JSON schema to validate our configuration file. This schema ensures that:
+For the example above, we used a Zod schema to validate our configuration file. This schema ensures that:
 - The configuration is an object
 - It has required properties: `host`, `port`, and `credentials`
 - Each property has the correct type
 - The `credentials` object has required `username` and `password` properties
+- There is no unknown property, so a typo in a key is reported instead of being ignored
+
+The configuration stored in the service container is the one returned by the schema: its defaults and transformations are applied. Use `z.strictObject` to reject unknown properties or `z.looseObject` to keep them; a plain `z.object` silently removes them.
+
+In TypeScript, the type of the configuration can be inferred from the schema with `z.infer<typeof schema>`.
+
+When the configuration is invalid, a `ConfigurationSchemaValidationError` is thrown. Its `configPath` property is the path of the file and its `errors` property contains the [Zod issues](https://zod.dev/error-formatting).
 
 ### Injecting Environment Variables
 

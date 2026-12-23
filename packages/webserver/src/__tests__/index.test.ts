@@ -14,7 +14,7 @@ vi.mock('@alliage/config-loader', async () => {
   return {
     ...(await vi.importActual('@alliage/config-loader')),
     validators: {
-      jsonSchema: vi.fn(),
+      zod: vi.fn(),
     },
     loadConfig: vi.fn(),
   };
@@ -34,14 +34,14 @@ describe('webserver', () => {
       it('should listen to CONFIG_EVENTS.LOAD events', () => {
         const validateMockReturnValue = () => undefined;
         const loadConfigMockReturnValue = () => undefined;
-        (validators.jsonSchema as MockedFunction<typeof validators.jsonSchema>).mockReturnValueOnce(validateMockReturnValue);
+        (validators.zod as MockedFunction<typeof validators.zod>).mockReturnValueOnce(validateMockReturnValue);
         (loadConfig as MockedFunction<typeof loadConfig>).mockReturnValueOnce(loadConfigMockReturnValue);
 
         expect(module.getEventHandlers()).toEqual({
           [CONFIG_EVENTS.LOAD]: loadConfigMockReturnValue,
         });
 
-        expect(validators.jsonSchema).toHaveBeenCalledWith(schema);
+        expect(validators.zod).toHaveBeenCalledWith(schema);
         expect(loadConfig).toHaveBeenCalledWith(CONFIG_NAME, validateMockReturnValue);
       });
     });

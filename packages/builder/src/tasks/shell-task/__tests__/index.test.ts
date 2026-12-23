@@ -31,16 +31,12 @@ describe('builder/tasks/shell-task', () => {
 
     describe('#getParamsSchema', () => {
       it('should return a schema expecting a an object with a string "cmd" property', () => {
-        expect(task.getParamsSchema()).toEqual({
-          type: 'object',
-          additionalProperties: false,
-          required: ['cmd'],
-          properties: {
-            cmd: {
-              type: 'string',
-            },
-          },
-        });
+        const schema = task.getParamsSchema();
+
+        expect(schema.safeParse({ cmd: 'echo test' }).success).toBe(true);
+        expect(schema.safeParse({}).success).toBe(false);
+        expect(schema.safeParse({ cmd: 42 }).success).toBe(false);
+        expect(schema.safeParse({ cmd: 'echo test', other: true }).success).toBe(false);
       });
     });
 

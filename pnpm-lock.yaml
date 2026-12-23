@@ -131,12 +131,9 @@ importers:
 
   packages/builder:
     dependencies:
-      ajv:
-        specifier: ^8.17.1
-        version: 8.20.0
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/config-loader':
         specifier: workspace:^
@@ -156,12 +153,12 @@ importers:
 
   packages/config-loader:
     dependencies:
-      ajv:
-        specifier: ^8.17.1
-        version: 8.20.0
       yaml:
         specifier: ^2.7.1
         version: 2.9.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/di':
         specifier: workspace:^
@@ -172,9 +169,6 @@ importers:
       '@alliage/lifecycle':
         specifier: workspace:^
         version: link:../lifecycle
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
 
   packages/create-app-cli:
     dependencies:
@@ -272,18 +266,15 @@ importers:
 
   packages/module-installer:
     dependencies:
-      ajv:
-        specifier: ^8.17.1
-        version: 8.20.0
       fs-extra:
         specifier: ^11.3.0
         version: 11.4.1
       glob:
         specifier: ^11.0.1
         version: 11.1.0
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/di':
         specifier: workspace:^
@@ -303,9 +294,9 @@ importers:
       glob:
         specifier: ^11.0.1
         version: 11.1.0
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/config-loader':
         specifier: workspace:^
@@ -358,9 +349,6 @@ importers:
       comment-parser:
         specifier: ^1.4.1
         version: 1.4.11
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
       path-to-regexp:
         specifier: ^8.2.0
         version: 8.4.2
@@ -373,6 +361,9 @@ importers:
       ts-morph:
         specifier: ^26.0.0
         version: 26.0.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/builder':
         specifier: workspace:^
@@ -459,9 +450,9 @@ importers:
       glob:
         specifier: ^11.0.1
         version: 11.1.0
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/config-loader':
         specifier: workspace:^
@@ -481,9 +472,9 @@ importers:
 
   packages/typescript:
     dependencies:
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/builder':
         specifier: workspace:^
@@ -524,9 +515,9 @@ importers:
 
   packages/webserver:
     dependencies:
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/config-loader':
         specifier: workspace:^
@@ -549,9 +540,9 @@ importers:
 
   packages/webserver-express:
     dependencies:
-      json-schema-to-ts:
-        specifier: ^3.1.1
-        version: 3.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@alliage/config-loader':
         specifier: workspace:^
@@ -7867,6 +7858,9 @@ packages:
   yocto-queue@1.2.2:
     resolution: {integrity: sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ==}
     engines: {node: '>=12.20'}
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
@@ -17232,5 +17226,7 @@ snapshots:
   yocto-queue@0.1.0: {}
 
   yocto-queue@1.2.2: {}
+
+  zod@4.6.7: {}
 
   zwitch@2.0.4: {}
