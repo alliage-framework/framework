@@ -57,9 +57,14 @@ there is no `context` and they throw
 ## Middleware order
 
 Within a phase, order comes from `applyBefore()` / `applyAfter()`, which return
-middleware **classes**; the web process sorts with them before handing the
-list to the adapter. Middlewares that declare nothing keep their relative
-order from the container, which is not something to rely on. A middleware
+middleware **classes**; the web process orders the list with them before
+handing it to the adapter. It is a dependency order (each middleware after
+everything that must precede it), not an `Array.prototype.sort` with a
+comparator: constraints only relate some pairs, and a comparator answering
+"equal" for the others ignored a constraint as soon as an unrelated middleware
+sat between the two. Circular constraints are an error at startup. Middlewares
+that declare nothing keep their relative order from the container, which is
+not something to rely on. A middleware
 whose `apply` declares the second parameter (`error`) is an error handler.
 
 ## Adapter events
