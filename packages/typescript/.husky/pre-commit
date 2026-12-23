@@ -1,0 +1,2 @@
+bash scripts/update-peer-deps.sh
+git add .
