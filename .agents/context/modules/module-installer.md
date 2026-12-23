@@ -42,8 +42,10 @@ Consequences for this repository:
 - the core integration suite computes the expected hash from
   `packages/lifecycle/package.json`, because all core modules share a version.
 
-A package without `alliageManifest`, or one that cannot be resolved, is
-silently ignored — `install` returns without error.
+A package without `alliageManifest` is silently ignored. One that cannot be
+resolved is ignored too — `install` returns without error, because the
+templates run it for every package the application adds — but a line on stderr
+says that nothing was installed.
 
 ## The generated types
 
@@ -78,6 +80,8 @@ optional property per registered procedure. An unknown key is a validation
 error (`ManifestValidationError`, with the Zod issues in `errors`).
 
 The only built-in one is `copyFiles` (`src/installation-procedure/file-copy`).
+Its schema refuses absolute paths and `..` segments on both sides: what a
+package declares stays in its own directory and in the project's.
 A module can add its own by registering a service.
 
 ## Resolution

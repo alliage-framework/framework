@@ -50,6 +50,17 @@ describe('module-installer/installation-procedures/file-copy', () => {
         expect(schema.safeParse([['source', 'destination', 'other']]).success).toBe(false);
         expect(schema.safeParse([['source', 42]]).success).toBe(false);
       });
+
+      it('should refuse the paths leading out of the module and of the project', () => {
+        const schema = procedure.getParamsSchema();
+
+        expect(schema.safeParse([['base-files/*.yaml', 'config/module.yaml']]).success).toBe(true);
+        expect(schema.safeParse([['../../.npmrc', 'config/module.yaml']]).success).toBe(false);
+        expect(schema.safeParse([['/etc/passwd', 'config/module.yaml']]).success).toBe(false);
+        expect(schema.safeParse([['base-files/hook', '../.git/hooks/pre-commit']]).success).toBe(false);
+        expect(schema.safeParse([['base-files/hook', 'config\\..\\..\\hook']]).success).toBe(false);
+        expect(schema.safeParse([['base-files/hook', '/usr/local/bin/hook']]).success).toBe(false);
+      });
     });
 
     describe('#proceed', () => {
