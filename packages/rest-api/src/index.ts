@@ -298,6 +298,8 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   }
 }
 
+// Exported for `alliage-config-schemas`, which generates the JSON Schemas of the files from them
+export { mainConfig, openapiSpecsConfig };
 export * from "./events.js";
 export * from "./error.js";
 export * from "./middleware/index.js";

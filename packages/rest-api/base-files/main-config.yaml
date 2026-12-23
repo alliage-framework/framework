@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../node_modules/@alliage/rest-api/dist/schemas/rest-api.json
 schema:
   enable: true
   path: /api/specs

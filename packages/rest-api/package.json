@@ -23,7 +23,7 @@
   "author": "Boris LEBON <bo.lebon@gmail.com>",
   "license": "MIT",
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && alliage-config-schemas",
     "clean": "rm -rf dist",
     "test:unit": "vitest run",
     "download-openapi-schema": "sh scripts/download-openapi-schema.sh",

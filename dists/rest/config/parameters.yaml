@@ -1,2 +1,3 @@
+# yaml-language-server: $schema=../node_modules/@alliage/parameters-loader/dist/schemas/parameters.json
 # Put any parameter you want here !
 parameters: ~

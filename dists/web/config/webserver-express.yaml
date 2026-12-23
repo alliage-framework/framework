@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../node_modules/@alliage/webserver-express/dist/schemas/webserver-express.json
 # Express settings. See (http://expressjs.com/en/api.html#app.settings.table)
 settings:
   x-powered-by: false

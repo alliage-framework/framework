@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../node_modules/@alliage/webserver/dist/schemas/webserver.json
 port: 8080
 host: localhost
 isSecured: false

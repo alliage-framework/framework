@@ -8,12 +8,16 @@
   "files": [
     "README.md",
     "dist",
+    "bin",
     "LICENSE"
   ],
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "alliage-config-schemas": "bin/config-schemas.js"
+  },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "clean": "rm -rf dist",

@@ -80,6 +80,8 @@ export interface ConfigDefinition<N extends string = string, T = unknown>
   extends ParameterDefinition<T> {
   readonly kind: 'config';
   readonly name: N;
+  /** The Zod schema, which the JSON Schema of the file is generated from. */
+  readonly schema: z.ZodType;
   validator(configPath: string, config: unknown): T;
   /** What loads the configuration, for whoever subscribes the definition as a whole. */
   readonly eventHandlers: { [CONFIG_EVENTS.LOAD]: (loadEvent: ConfigLoadEvent) => void };
@@ -98,6 +100,7 @@ export function defineConfig<const N extends string, S extends z.ZodType>(
   return {
     kind: 'config',
     name,
+    schema,
     validator,
     eventHandlers: { [CONFIG_EVENTS.LOAD]: loadConfig(name, validator) },
   };

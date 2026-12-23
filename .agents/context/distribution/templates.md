@@ -14,7 +14,9 @@ project ([create-app-cli](/.agents/context/distribution/create-app-cli.md)):
 | `web` | `webserver`, `webserver-express` | a controller, `run web` |
 | `rest` | the above + `rest-api` | a typed controller, OpenAPI generation in the build |
 
-Each has `src/` with one example and its unit test, `config/`, an
+Each has `src/` with one example and its unit test, `config/` (whose files
+reference the [JSON Schema](/.agents/context/modules/configuration.md#json-schemas-for-editors)
+their module ships, as the modules' default files do), an
 `alliage-modules.json` listing its modules, an integration test using the
 sandbox, `tsconfig.json`, Vitest configs, a `README.md` and a `yarn.lock`.
 `dists/.common/` is copied over every template: today it is

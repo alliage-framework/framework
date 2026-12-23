@@ -27,7 +27,9 @@ An option is public API: once published, applications have it in their
    from the schema.
 2. **Default file.** Add the key to `base-files/config.yaml` (or the named
    file), with a comment when the meaning is not obvious. Commented-out
-   examples are fine for optional keys.
+   examples are fine for optional keys. The JSON Schema editors use follows
+   from the Zod schema at the next build
+   ([how](/.agents/context/modules/configuration.md#json-schemas-for-editors)).
 3. **First configuration of a module?** Also: `CONFIG_NAME`, the schema and
    `export const config = defineConfig(CONFIG_NAME, schema)` in
    `src/config.ts`
@@ -36,6 +38,11 @@ An option is public API: once published, applications have it in their
    `base-files` in the `files` of `package.json`; a `copyFiles` entry and
    `@alliage/config-loader` in the `alliageManifest`;
    `@alliage/config-loader` as peer and dev dependency; `zod` as a dependency.
+   For the editors: `&& alliage-config-schemas` at the end of the `build`
+   script, the definition exported from the entry point
+   (`export * from './config.js'`), and
+   `# yaml-language-server: $schema=../node_modules/@alliage/<package>/dist/schemas/<name>.json`
+   as the first line of the default file.
 4. **Use it.** Read it with `serviceContainer.getParameter(config)` in a
    handler, or inject `parameter(config)` or
    `parameter(config, (c) => c.someOption)` into a service; all are typed from
@@ -51,7 +58,8 @@ An option is public API: once published, applications have it in their
 
    Update the templates in `dists/*/config/` and the scenarios' `config/`
    directories when the new key should be set there, and always when an
-   option is renamed or removed.
+   option is renamed or removed. The copies in `dists/` keep the
+   `# yaml-language-server` line of the default file.
 6. **Renaming or removing** is a breaking change: say so in the commit
    (`feat!:` / `BREAKING CHANGE:`), and update every copy from step 5.
 7. **Tests.** Unit: the module honours the option, including its default

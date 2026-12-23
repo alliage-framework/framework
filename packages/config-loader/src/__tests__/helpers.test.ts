@@ -169,6 +169,7 @@ describe('configuration-loader/helpers', () => {
       expect(definition).toEqual({
         kind: 'config',
         name: 'dummyFileName',
+        schema: expect.any(z.ZodType),
         validator: expect.any(Function),
         eventHandlers: { [CONFIG_EVENTS.LOAD]: expect.any(Function) },
       });

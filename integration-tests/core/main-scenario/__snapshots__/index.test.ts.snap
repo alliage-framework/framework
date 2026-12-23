@@ -1,12 +1,14 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`Main scenario > should install correctly all the modules by updating the alliage-modules.json and copying the configuration files 1`] = `
-"tasks: []
+"# yaml-language-server: $schema=../node_modules/@alliage/builder/dist/schemas/builder.json
+tasks: []
 "
 `;
 
 exports[`Main scenario > should install correctly all the modules by updating the alliage-modules.json and copying the configuration files 2`] = `
-"basePath: 'src'
+"# yaml-language-server: $schema=../node_modules/@alliage/service-loader/dist/schemas/services.json
+basePath: 'src'
 paths: [
   'services/**/*'
 ]"
