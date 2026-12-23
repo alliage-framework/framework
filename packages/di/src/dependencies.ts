@@ -13,33 +13,65 @@ export type Constructor = {
   new (...args: any): any;
 };
 
-export interface ServiceDependency {
+/**
+ * Any class, abstract ones included: what a lookup by class accepts
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Class<T = object> = abstract new (...args: any) => T;
+
+// Each descriptor carries the type of the value the container will inject, in a
+// property that only exists for the compiler: a list of dependencies can then
+// be checked against the parameters of a constructor.
+declare const TYPE: unique symbol;
+export type Type = typeof TYPE;
+
+export interface ServiceDependency<T = unknown> {
   type: DEPENDENCY.SERVICE;
   name: string;
+  readonly [TYPE]?: T;
 }
 
-export interface ParameterDependency {
+export interface ParameterDependency<T = unknown> {
   type: DEPENDENCY.PARAMETER;
   getter: (parameters: object) => unknown;
+  readonly [TYPE]?: T;
 }
 
-export interface InstanceOfDependency {
+export interface InstanceOfDependency<T = unknown> {
   type: DEPENDENCY.INSTANCE_OF;
-  ctor: Constructor;
+  ctor: Class;
+  readonly [TYPE]?: T;
 }
 
-export interface AllInstancesOfDependency {
+export interface AllInstancesOfDependency<T = unknown> {
   type: DEPENDENCY.ALL_INSTANCES_OF;
-  ctor: Constructor;
+  ctor: Class;
+  readonly [TYPE]?: T;
 }
 
-export type Dependency =
-  | ServiceDependency
-  | ParameterDependency
-  | InstanceOfDependency
-  | AllInstancesOfDependency;
+export type Dependency<T = unknown> =
+  | ServiceDependency<T>
+  | ParameterDependency<T>
+  | InstanceOfDependency<T>
+  | AllInstancesOfDependency<T>;
 
-export function service(name: string): ServiceDependency {
+/**
+ * The dependencies a constructor requires, from its parameters: one for each,
+ * in order, injecting a value the parameter accepts
+ */
+export type DepsFor<A extends unknown[]> = { [K in keyof A]: Dependency<A[K]> };
+
+/**
+ * The values a list of dependencies injects
+ */
+export type Injected<D> = {
+  -readonly [K in keyof D]: D[K] extends Dependency<infer T> ? T : never;
+};
+
+// A name says nothing about the type of a service or of a parameter yet: `any`
+// lets them match every constructor parameter, so only their position is checked
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function service(name: string): ServiceDependency<any> {
   return {
     type: DEPENDENCY.SERVICE,
     name,
@@ -48,7 +80,7 @@ export function service(name: string): ServiceDependency {
 
 export type ParameterGetter = (parameters: object) => unknown;
 
-export function parameter(path: string | ParameterGetter): ParameterDependency {
+export function parameter(path: string | ParameterGetter): ParameterDependency<any> {
   let getter: ParameterGetter;
   if (typeof path === 'string') {
     getter = (parameters: object) => get(parameters, path);
@@ -62,14 +94,16 @@ export function parameter(path: string | ParameterGetter): ParameterDependency {
   };
 }
 
-export function instanceOf(ctor: Constructor): InstanceOfDependency {
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export function instanceOf<T extends object>(ctor: Class<T>): InstanceOfDependency<T> {
   return {
     type: DEPENDENCY.INSTANCE_OF,
     ctor,
   };
 }
 
-export function allInstancesOf(ctor: Constructor): AllInstancesOfDependency {
+export function allInstancesOf<T extends object>(ctor: Class<T>): AllInstancesOfDependency<T[]> {
   return {
     type: DEPENDENCY.ALL_INSTANCES_OF,
     ctor,

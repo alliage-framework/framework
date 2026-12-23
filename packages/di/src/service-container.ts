@@ -1,6 +1,8 @@
 import {
+  Class,
   Constructor,
   Dependency,
+  DepsFor,
   service,
   DEPENDENCY,
   instanceOf,
@@ -67,6 +69,15 @@ export class ServiceContainer {
     }
   }
 
+  /**
+   * The list of dependencies is checked against the parameters of the
+   * constructor, and can only be left out when none of them is required
+   */
+  public registerService<A extends unknown[]>(
+    name: string,
+    ctor: new (...args: A) => object,
+    ...[dependencies]: [] extends A ? [dependencies?: DepsFor<A>] : [dependencies: DepsFor<A>]
+  ): this;
   public registerService(name: string, ctor: Constructor, dependencies: Dependency[] = []) {
     this.throwIfFrozen();
     this.throwIfAlreadyExists(name);
@@ -106,19 +117,19 @@ export class ServiceContainer {
     return this.getDependency<T>(service(name));
   }
 
-  public getInstanceOf<T>(ctor: Constructor) {
-    return this.getDependency<T>(instanceOf(ctor));
+  public getInstanceOf<T extends object>(ctor: Class<T>) {
+    return this.getDependency(instanceOf(ctor));
   }
 
-  public getAllInstancesOf<T>(ctor: Constructor) {
-    return this.getDependency<T[]>(allInstancesOf(ctor));
+  public getAllInstancesOf<T extends object>(ctor: Class<T>) {
+    return this.getDependency(allInstancesOf(ctor));
   }
 
   public getParameter<T = Parameter>(path: string) {
     return this.getDependency<T>(parameter(path));
   }
 
-  public getDependency<T = unknown>(dependency: Dependency): T {
+  public getDependency<T = unknown>(dependency: Dependency<T>): T {
     return <T>this.loadDependency(dependency);
   }
 
@@ -176,7 +187,7 @@ export class ServiceContainer {
     return res;
   }
 
-  private loadInstanceOf(ctor: Constructor) {
+  private loadInstanceOf(ctor: Class) {
     const serviceName = this.getServiceNameByConstructor(ctor).next().value;
     if (!serviceName) {
       throw new InstanceNotFoundError(`Can't find any instance of ${ctor}`);
@@ -184,7 +195,7 @@ export class ServiceContainer {
     return this.loadService(serviceName);
   }
 
-  private loadAllInstancesOf(ctor: Constructor) {
+  private loadAllInstancesOf(ctor: Class) {
     const instances = [];
     for (const name of this.getServiceNameByConstructor(ctor)) {
       instances.push(this.loadService(name));
@@ -192,7 +203,7 @@ export class ServiceContainer {
     return instances;
   }
 
-  private *getServiceNameByConstructor(ctor: Constructor) {
+  private *getServiceNameByConstructor(ctor: Class) {
     for (const [name, serviceDetails] of this.serviceBag) {
       if (
         serviceDetails.ctor === ctor ||
