@@ -183,7 +183,7 @@ export class Sandbox {
   }
 
   private async removeSandboxDirectory() {
-    fs.remove(this.sandboxPath);
+    await fs.remove(this.sandboxPath);
   }
 
   install(args: string[], options: CommandOptions = {}) {
