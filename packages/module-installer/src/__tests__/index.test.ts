@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { z } from 'zod';
 import { promises as fs } from 'fs';
 import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'vitest';
 
@@ -209,12 +210,8 @@ describe('module-installer', () => {
             expect(event.getEnv()).toEqual('test');
 
             event.setExtendedPropertiesSchema({
-              foo: {
-                type: 'string',
-              },
-              test: {
-                type: 'number',
-              },
+              foo: z.string(),
+              test: z.number(),
             });
           },
         );
@@ -308,9 +305,7 @@ describe('module-installer', () => {
           }
 
           getParamsSchema() {
-            return {
-              type: 'boolean',
-            } as const;
+            return z.boolean();
           }
 
           proceed() {}
@@ -400,9 +395,7 @@ describe('module-installer', () => {
           }
 
           getParamsSchema() {
-            return {
-              type: 'boolean',
-            } as const;
+            return z.boolean();
           }
 
           proceed() {}

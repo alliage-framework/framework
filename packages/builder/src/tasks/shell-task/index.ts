@@ -1,5 +1,5 @@
 import { exec, ExecException } from 'child_process';
-import { asConst, FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 import { EventManager } from '@alliage/lifecycle';
 
@@ -23,13 +23,8 @@ export class CommandError extends Error {
   }
 }
 
-const paramsSchema = asConst({
-  type: 'object',
-  required: ['cmd'],
-  additionalProperties: false,
-  properties: {
-    cmd: { type: 'string' },
-  },
+const paramsSchema = z.strictObject({
+  cmd: z.string(),
 });
 export class ShellTask extends AbstractTask<typeof paramsSchema> {
   private eventManager: EventManager;
@@ -47,7 +42,7 @@ export class ShellTask extends AbstractTask<typeof paramsSchema> {
     return paramsSchema;
   }
 
-  async run(params: FromSchema<typeof paramsSchema>): Promise<void> {
+  async run(params: z.infer<typeof paramsSchema>): Promise<void> {
     const beforeRunEvent = new ShellTaskBeforeRunEvent(params.cmd);
     await this.eventManager.emit(beforeRunEvent.getType(), beforeRunEvent);
     const cmd = beforeRunEvent.getCommand();

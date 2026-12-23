@@ -54,7 +54,7 @@
     "@alliage/process-manager": "workspace:^"
   },
   "dependencies": {
-    "json-schema-to-ts": "^3.1.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@alliage/config-loader": "workspace:^",

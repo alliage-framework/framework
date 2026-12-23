@@ -16,19 +16,30 @@ validates them and stores each as a service container **parameter** named
 
 ```ts
 export const CONFIG_NAME = 'builder'; // → config/builder.yaml, parameter('builder')
-export const schema = asConst({ type: 'object', additionalProperties: false, /* … */ });
-export type Config = FromSchema<typeof schema>;
+export const schema = z.strictObject({ tasks: z.array(/* … */) });
+export type Config = z.infer<typeof schema>;
 ```
 
 In the module:
 
 ```ts
-[CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.jsonSchema(schema)),
+[CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
 ```
 
 and afterwards `serviceContainer.getParameter<Config>(CONFIG_NAME)`, or
-`parameter(CONFIG_NAME)` as a service dependency. The `Config` type is derived
-from the schema with `json-schema-to-ts`, so the schema is the single source.
+`parameter(CONFIG_NAME)` as a service dependency. The schema is a
+[Zod 4](https://zod.dev) schema and the `Config` type is inferred from it, so
+the schema is the single source. A module that writes one declares `zod` in
+its own `dependencies` (pnpm is strict, and the inferred types end up in the
+published `.d.ts`).
+
+`validators.zod` is the only built-in validator; `loadConfig` also accepts any
+`(configPath, config) => config` function. The parameter that gets stored is
+**what the schema returns**, not the parsed YAML:
+
+- `z.object` silently drops the keys it does not list — do not use it for a
+  configuration. Pick `z.strictObject` or `z.looseObject` on purpose.
+- defaults and transforms of the schema are applied.
 
 Also required, or installing the module leaves the application broken:
 
@@ -37,9 +48,19 @@ Also required, or installing the module leaves the application broken:
   error (`Can't find the following configuration file`);
 - `@alliage/config-loader` in the manifest's `dependencies`.
 
-Schemas use `additionalProperties: false`: a typo in a key fails at startup
-instead of being ignored. Validation errors are a
-`ConfigurationSchemaValidationError` naming the file.
+Schemas use `z.strictObject`: a typo in a key fails at startup instead of
+being ignored. `z.looseObject` is for the configurations that are open by
+design: `parameters`, `webserver`, `webserver-express`, and
+`rest-api-openapi-specs`, whose schema is
+[generated](/.agents/context/web/rest-api.md#the-generated-openapi-schema).
+Validation errors are a `ConfigurationSchemaValidationError` naming the file,
+with the Zod issues (`code`, `path`, `message`) in `errors`.
+
+The same library validates what else modules declare: the builder's
+[task parameters](/.agents/context/modules/builder.md#parameters) and the
+[manifest and installation procedures](/.agents/context/modules/module-installer.md#installation-procedures).
+Ajv is only left in `rest-api`, for requests and responses, whose JSON schemas
+are generated from TypeScript types.
 
 Procedure: [add-config-option](/.agents/skills/add-config-option/SKILL.md).
 

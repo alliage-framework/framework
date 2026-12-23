@@ -65,10 +65,13 @@ generated).
 
 ## The generated OpenAPI schema
 
-`src/generated/schemas/v3.1.{ts,json}` — the OpenAPI 3.1 meta-schema and its
-types, used to validate `rest-api-openapi-specs.yaml` — is **not committed**.
-`pnpm --filter @alliage/rest-api download-openapi-schema` downloads it from
-`spec.openapis.org` and converts it with `quicktype`. Without it the package
+`src/generated/schemas/v3.1.ts` — the OpenAPI 3.1 meta-schema as a Zod schema
+and its type, used to validate `rest-api-openapi-specs.yaml` — is **not
+committed**. `pnpm --filter @alliage/rest-api download-openapi-schema`
+downloads the JSON schema from `spec.openapis.org`, converts it with
+`quicktype --lang typescript-zod`, then turns every `z.object` into
+`z.looseObject`: a `z.object` would strip the specification extensions
+(`x-…`) from the document. Without it the package
 neither builds nor passes its tests, and nothing builds it automatically; CI
 runs the command before building. Never edit or commit these files, and keep
 the directory out of lint and coverage.

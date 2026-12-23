@@ -1,4 +1,4 @@
-import { JSONSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 import { AbstractWritableEvent } from '@alliage/lifecycle';
 
@@ -206,7 +206,7 @@ export interface InstallationSchemaValidationEventPayload {
   currentPhase: string;
   nextPhases: readonly string[];
   manifest: Manifest;
-  extendedPropertiesSchemas: Record<string, JSONSchema>;
+  extendedPropertiesSchemas: Record<string, z.ZodType>;
   env: string;
 }
 
@@ -219,7 +219,7 @@ export class InstallationSchemaValidationEvent extends AbstractWritableEvent<
     currentPhase: string,
     nextPhases: readonly string[],
     manifest: Manifest,
-    extendedPropertiesSchemas: Record<string, JSONSchema>,
+    extendedPropertiesSchemas: Record<string, z.ZodType>,
     env: string,
   ) {
     super(INSTALLATION_EVENTS.SCHEMA_VALIDATION, {
@@ -256,7 +256,7 @@ export class InstallationSchemaValidationEvent extends AbstractWritableEvent<
     return this.getPayload().env;
   }
 
-  setExtendedPropertiesSchema(extendedPropertiesSchemas: Record<string, JSONSchema>) {
+  setExtendedPropertiesSchema(extendedPropertiesSchemas: Record<string, z.ZodType>) {
     this.getWritablePayload().extendedPropertiesSchemas = extendedPropertiesSchemas;
     return this;
   }

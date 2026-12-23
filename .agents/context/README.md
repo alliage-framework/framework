@@ -102,7 +102,7 @@ Procedures. Each `SKILL.md` carries `when-to-use` in its front matter; `.claude/
 
 | Skill | Does |
 |---|---|
-| [add-config-option](/.agents/skills/add-config-option/SKILL.md) | Add or change a configuration option of a module — JSON schema, default file in base-files, use in the module, templates, integration scenarios, README and tutorials. |
+| [add-config-option](/.agents/skills/add-config-option/SKILL.md) | Add or change a configuration option of a module — Zod schema, default file in base-files, use in the module, templates, integration scenarios, README and tutorials. |
 | [add-integration-test](/.agents/skills/add-integration-test/SKILL.md) | Add an integration scenario that runs a real Alliage application with the sandbox — scenario directory, sandbox config, dependencies of the suite, assertions on output or HTTP. |
 | [add-module](/.agents/skills/add-module/SKILL.md) | Add a new Alliage module package to the monorepo — package manifest and alliageManifest, tsconfig and Vitest files, module class, release group, tests and docs. |
 | [add-module-event](/.agents/skills/add-module-event/SKILL.md) | Add an event to a module — enum entry, event class (read-only or writable), emission at the right point, tests, README and docs. |

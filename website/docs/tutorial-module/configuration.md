@@ -12,7 +12,7 @@ First, let's install the required dependencies:
 
 ```bash
 npm install --save-dev @alliage/config-loader
-npm install json-schema-to-ts
+npm install zod
 ```
 
 Update your `package.json` to include `@alliage/config-loader` as a peer dependency:
@@ -34,27 +34,23 @@ Update your `package.json` to include `@alliage/config-loader` as a peer depende
 Create `src/config.ts` to define the configuration schema:
 
 ```typescript
-import { asConst, FromSchema } from "json-schema-to-ts";
+import { z } from "zod";
 
 // Name of the configuration file
 export const CONFIG_NAME = "mongodb";
 
-// JSON schema for MongoDB configuration
-export const schema = asConst({
-  type: "object",
-  properties: {
-    host: { type: "string" },
-    port: { type: "number" },
-    username: { type: "string" },
-    password: { type: "string" },
-    database: { type: "string" },
-  },
-  additionalProperties: false,
-  required: ["host", "port", "username", "password", "database"],
+// Zod schema for MongoDB configuration.
+// "strictObject" rejects the properties that are not listed here.
+export const schema = z.strictObject({
+  host: z.string(),
+  port: z.number(),
+  username: z.string(),
+  password: z.string(),
+  database: z.string(),
 });
 
-// TypeScript type generated from the schema
-export type Config = FromSchema<typeof schema>;
+// TypeScript type inferred from the schema
+export type Config = z.infer<typeof schema>;
 ```
 
 ## Updating the module
@@ -72,7 +68,7 @@ export default class MongoDBModule extends AbstractLifeCycleAwareModule {
     return {
       [CONFIG_EVENTS.LOAD]: loadConfig(
         CONFIG_NAME,
-        validators.jsonSchema(schema)
+        validators.zod(schema)
       ),
     };
   }

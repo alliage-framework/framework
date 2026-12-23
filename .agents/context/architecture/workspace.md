@@ -15,7 +15,7 @@ is hoisted to the root for packages to borrow. Consequences that came up when
 the repositories were merged:
 
 - A package that imports a library must declare it, even if another package
-  already does. `@alliage/builder` used Ajv for years without declaring it and
+  already does. `@alliage/builder` used Ajv (its validator before Zod) for years without declaring it and
   only worked through hoisting.
 - Types count: an exported signature that mentions a type from a transitive
   package fails the build with TS2742. Annotate the return type with a type

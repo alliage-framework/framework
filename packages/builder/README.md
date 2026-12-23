@@ -54,6 +54,7 @@ To leverage the builder module, first create a task by extending the `AbstractTa
 ```js
 // MyTask.js
 import { AbstractTask } from '@alliage/builder';
+import { z } from 'zod';
 
 export class MyTask extends AbstractTask {
   getName() {
@@ -61,14 +62,9 @@ export class MyTask extends AbstractTask {
   }
 
   getParamsSchema() {
-    return {
-      type: 'object',
-      properties: {
-        myTaskParam: {
-          type: 'string',
-        },
-      },
-    };
+    return z.strictObject({
+      myTaskParam: z.string(),
+    });
   }
 
   async run(params) {
@@ -84,25 +80,22 @@ export class MyTask extends AbstractTask {
 ```ts
 // MyTask.ts
 import { AbstractTask } from '@alliage/builder';
-import { FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
-export class MyTask extends AbstractTask {
+const paramsSchema = z.strictObject({
+  myTaskParam: z.string(),
+});
+
+export class MyTask extends AbstractTask<typeof paramsSchema> {
   getName(): string {
     return 'my_task';
   }
 
   getParamsSchema() {
-    return {
-      type: 'object',
-      properties: {
-        myTaskParam: {
-          type: 'string',
-        },
-      },
-    } as const;
+    return paramsSchema;
   }
 
-  async run(params: FromSchema<ReturnType<typeof this.getParamsSchema>>): Promise<void> {
+  async run(params: z.infer<typeof paramsSchema>): Promise<void> {
     console.log(`Parameter received: ${params.myTaskParam}`);
 
     // Implement your build logic here...
@@ -113,7 +106,7 @@ export class MyTask extends AbstractTask {
 Your task must implement these methods:
 
 - `getName(): string`: Returns a unique name for the task
-- `getParamsSchema(): object`: Returns the JSON schema for parameters accepted by the task
+- `getParamsSchema()`: Returns the [Zod](https://zod.dev) schema (Zod 4, to install in your project: `npm install zod`) of the parameters accepted by the task. When it is not implemented, any parameters are accepted. Invalid parameters stop the build with a `TaskParamsValidationError` whose `errors` property contains the Zod issues
 - `run(params: object)`: Contains the build logic and receives parameters that conform to the schema
 
 ### Registering Your Task as a Service
@@ -144,7 +137,6 @@ export default Service('my_task')(MyTask);
 // MyTask.ts
 import { AbstractTask } from '@alliage/builder';
 import { Service } from '@alliage/service-loader';
-import { FromSchema } from 'json-schema-to-ts';
 
 @Service('my_task')
 export default class MyTask extends AbstractTask {

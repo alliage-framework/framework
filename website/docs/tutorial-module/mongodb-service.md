@@ -67,7 +67,7 @@ export default class MongoDBModule extends AbstractLifeCycleAwareModule {
     return {
       [CONFIG_EVENTS.LOAD]: loadConfig(
         CONFIG_NAME,
-        validators.jsonSchema(schema)
+        validators.zod(schema)
       ),
       // Connect to MongoDB when the application starts
       [RUN_EVENTS.PRE_RUN]: async (event: LifeCycleRunEvent) => {

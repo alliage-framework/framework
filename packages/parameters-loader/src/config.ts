@@ -1,9 +1,6 @@
-import { asConst, FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 export const CONFIG_NAME = 'parameters';
-export const schema = asConst({
-  type: 'object',
-  additionalProperties: true,
-});
+export const schema = z.looseObject({});
 
-export type Config = FromSchema<typeof schema>;
+export type Config = z.infer<typeof schema>;

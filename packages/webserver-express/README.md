@@ -638,27 +638,20 @@ And register them in your module:
 // src/YourModule.ts
 import { AbstractModule } from '@alliage/framework';
 import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { z } from 'zod';
 
 export default class YourModule extends AbstractModule {
   getEventHandlers() {
     return {
       [CONFIG_EVENTS.LOAD]: [
-        loadConfig('cors-config', validators.jsonSchema({
-          type: 'object',
-          properties: {
-            origin: { type: 'array', items: { type: 'string' } },
-            credentials: { type: 'boolean' }
-          },
-          required: ['origin', 'credentials']
-        })),
-        loadConfig('body-parser-config', validators.jsonSchema({
-          type: 'object',
-          properties: {
-            strict: { type: 'boolean' },
-            limit: { type: 'string' }
-          },
-          required: ['strict', 'limit']
-        }))
+        loadConfig('cors-config', validators.zod(z.looseObject({
+          origin: z.array(z.string()),
+          credentials: z.boolean()
+        }))),
+        loadConfig('body-parser-config', validators.zod(z.looseObject({
+          strict: z.boolean(),
+          limit: z.string()
+        })))
       ]
     };
   }

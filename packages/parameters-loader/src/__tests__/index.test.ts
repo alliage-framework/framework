@@ -14,14 +14,14 @@ describe('parameters-loader', () => {
       it('should listen to CONFIG_EVENTS.LOAD events', () => {
         const validateMockReturnValue = () => {};
         const loadConfigMockReturnValue = () => {};
-        (validators.jsonSchema as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
+        (validators.zod as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
         (loadConfig as unknown as MockInstance).mockReturnValueOnce(loadConfigMockReturnValue);
 
         expect(module.getEventHandlers()).toEqual({
           [CONFIG_EVENTS.LOAD]: loadConfigMockReturnValue,
         });
 
-        expect(validators.jsonSchema).toHaveBeenCalledWith(schema);
+        expect(validators.zod).toHaveBeenCalledWith(schema);
         expect(loadConfig).toHaveBeenCalledWith(CONFIG_NAME, validateMockReturnValue);
       });
     });

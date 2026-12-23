@@ -1,6 +1,6 @@
 ---
 name: add-config-option
-description: Add or change a configuration option of a module — JSON schema, default file in base-files, use in the module, templates, integration scenarios, README and tutorials.
+description: Add or change a configuration option of a module — Zod schema, default file in base-files, use in the module, templates, integration scenarios, README and tutorials.
 when-to-use:
   - A module needs a new key in its config/<name>.yaml
   - Giving a module its first configuration file
@@ -19,20 +19,21 @@ An option is public API: once published, applications have it in their
 
 ## Steps
 
-1. **Schema.** Edit `schema` in the module's `src/config.ts`. Keep
-   `additionalProperties: false`. A **new option must be optional** (not in
-   `required`) with a default applied in code — existing applications have a
-   config file without it, and a required key would stop them from starting.
-   The `Config` type follows from the schema.
+1. **Schema.** Edit the Zod `schema` in the module's `src/config.ts`. Keep
+   `z.strictObject` (never a plain `z.object`, which drops unknown keys
+   silently). A **new option must be optional** (`.optional()`) with a default
+   applied in code — existing applications have a config file without it, and
+   a required key would stop them from starting. The `Config` type follows
+   from the schema.
 2. **Default file.** Add the key to `base-files/config.yaml` (or the named
    file), with a comment when the meaning is not obvious. Commented-out
    examples are fine for optional keys.
 3. **First configuration of a module?** Also: `CONFIG_NAME` and schema in
    `src/config.ts`; `[CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME,
-   validators.jsonSchema(schema))` in `getEventHandlers()`; `base-files` in the
+   validators.zod(schema))` in `getEventHandlers()`; `base-files` in the
    `files` of `package.json`; a `copyFiles` entry and `@alliage/config-loader`
    in the `alliageManifest`; `@alliage/config-loader` as peer and dev
-   dependency.
+   dependency; `zod` as a dependency.
 4. **Use it.** Read it with `serviceContainer.getParameter<Config>(CONFIG_NAME)`
    in a handler, or inject `parameter(CONFIG_NAME)` into a service. Not in
    `registerServices()`: the files are loaded later
@@ -50,8 +51,10 @@ An option is public API: once published, applications have it in their
 6. **Renaming or removing** is a breaking change: say so in the commit
    (`feat!:` / `BREAKING CHANGE:`), and update every copy from step 5.
 7. **Tests.** Unit: the module honours the option, including its default
-   when the key is absent. Config schemas have no dedicated tests today; the
-   integration scenarios are what loads real files through them.
+   when the key is absent. Schema: `src/__tests__/config.test.ts` (in
+   `rest-api`, `src/config/__tests__/`) — the new key is accepted, a wrong
+   type and a typo are rejected. The integration scenarios are what loads
+   real files through the schemas.
 8. **User documentation.** The configuration section of the package README;
    the website tutorials that show this file
    (`grep -rn "<name>.yaml" website/docs`).

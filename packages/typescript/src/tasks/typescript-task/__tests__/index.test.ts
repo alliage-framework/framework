@@ -22,15 +22,11 @@ describe('tasks/typescript', () => {
 
     describe('#getParamsSchema', () => {
       it('should return the parameters validation schema', () => {
-        expect(task.getParamsSchema()).toEqual({
-          type: 'object',
-          properties: {
-            projectPath: {
-              type: 'string',
-            },
-          },
-          required: ['projectPath'],
-        });
+        const schema = task.getParamsSchema();
+
+        expect(schema.safeParse({ projectPath: 'tsconfig.json' }).success).toBe(true);
+        expect(schema.safeParse({}).success).toBe(false);
+        expect(schema.safeParse({ projectPath: 42 }).success).toBe(false);
       });
     });
 

@@ -23,7 +23,7 @@ import { pathToFileURL } from 'url';
 export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.jsonSchema(schema)),
+      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
       [INIT_EVENTS.INIT]: this.handleInit,
     };
   }

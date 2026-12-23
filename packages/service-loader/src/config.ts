@@ -1,27 +1,10 @@
-import { asConst, FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 export const CONFIG_NAME = 'services';
-export const schema = asConst({
-  type: 'object',
-  additionalProperties: false,
-  required: ['basePath', 'paths'],
-  properties: {
-    basePath: {
-      type: 'string',
-    },
-    paths: {
-      type: 'array',
-      items: {
-        type: 'string',
-      },
-    },
-    exclude: {
-      type: 'array',
-      items: {
-        type: 'string',
-      },
-    },
-  },
+export const schema = z.strictObject({
+  basePath: z.string(),
+  paths: z.array(z.string()),
+  exclude: z.array(z.string()).optional(),
 });
 
-export type Config = FromSchema<typeof schema>;
+export type Config = z.infer<typeof schema>;

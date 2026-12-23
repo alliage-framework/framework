@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Arguments } from '@alliage/framework';
 import { ServiceContainer, service } from '@alliage/di';
 import { BUILD_EVENTS, LifeCycleBuildEvent, EventManager } from '@alliage/lifecycle';
@@ -15,7 +16,6 @@ import {
   BuilderAfterAllTasksEvent,
 } from '../event';
 import BuilderModule from '..';
-import { JSONSchema } from 'json-schema-to-ts';
 
 vi.mock('@alliage/config-loader');
 
@@ -27,7 +27,7 @@ describe('builder', () => {
       it('should listen to CONFIG_EVENTS.LOAD and BUILD_EVENTS.BUILD events', () => {
         const validateMockReturnValue = () => {};
         const loadConfigMockReturnValue = () => {};
-        (validators.jsonSchema as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
+        (validators.zod as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
         (loadConfig as unknown as MockInstance).mockReturnValueOnce(loadConfigMockReturnValue);
 
         expect(module.getEventHandlers()).toEqual({
@@ -35,7 +35,7 @@ describe('builder', () => {
           [BUILD_EVENTS.BUILD]: module.handleBuild,
         });
 
-        expect(validators.jsonSchema).toHaveBeenCalledWith(schema);
+        expect(validators.zod).toHaveBeenCalledWith(schema);
         expect(loadConfig).toHaveBeenCalledWith(CONFIG_NAME, validateMockReturnValue);
       });
     });
@@ -60,14 +60,7 @@ describe('builder', () => {
         }
 
         getParamsSchema() {
-          return {
-            type: 'object',
-            properties: {
-              test: {
-                type: 'string',
-              },
-            },
-          } satisfies JSONSchema;
+          return z.looseObject({ test: z.string().optional() });
         }
 
         run() {}
@@ -222,14 +215,11 @@ describe('builder', () => {
       it('should raise an error if the params schema is invalid', async () => {
         const getParamsSchemaSpy = vi
           .spyOn(DummyTask.prototype, 'getParamsSchema')
-          .mockReturnValueOnce({
-            type: 'object',
-            properties: {
-              test: {
-                type: 'number' as 'string',
-              },
-            },
-          });
+          .mockReturnValueOnce(
+            z.looseObject({ test: z.number() }) as unknown as ReturnType<
+              DummyTask['getParamsSchema']
+            >,
+          );
 
         let error = null;
         try {
@@ -242,13 +232,7 @@ describe('builder', () => {
         expect(error?.message).toEqual('Invalid params for dummy_task build task');
         expect(error?.taskName).toEqual('dummy_task');
         expect(error?.errors).toEqual([
-          {
-            instancePath: '/test',
-            keyword: 'type',
-            message: 'must be number',
-            params: { type: 'number' },
-            schemaPath: '#/properties/test/type',
-          },
+          expect.objectContaining({ code: 'invalid_type', expected: 'number', path: ['test'] }),
         ]);
 
         expect(beforeAllTasksHandler).toHaveBeenCalledTimes(1);

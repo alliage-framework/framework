@@ -1,12 +1,13 @@
-import { FromSchema, JSONSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
+
 import { Manifest } from '../schemas/manifest.js';
 
-export abstract class AbstractInstallationProcedure<Schema extends JSONSchema = JSONSchema> {
+export abstract class AbstractInstallationProcedure<Schema extends z.ZodType = z.ZodType> {
   abstract getName(): string;
 
   getParamsSchema(): Schema {
-    return {} as Schema;
+    return z.unknown() as unknown as Schema;
   }
 
-  abstract proceed(manifest: Manifest<FromSchema<Schema>>, modulePath: string): void | Promise<void>;
+  abstract proceed(manifest: Manifest<z.infer<Schema>>, modulePath: string): void | Promise<void>;
 }

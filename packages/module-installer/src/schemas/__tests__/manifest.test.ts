@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { describe, it, expect } from 'vitest';
 
 import { MODULE_TYPE, validate } from '../manifest';
@@ -27,9 +28,7 @@ describe('module-installer/schemas/manifest', () => {
             },
           },
           {
-            test: {
-              type: 'number',
-            },
+            test: z.number(),
           },
         );
       } catch (e) {
@@ -40,23 +39,33 @@ describe('module-installer/schemas/manifest', () => {
       expect(error.message).toEqual("Invalid manifest in: 'test-module'");
       expect(error.moduleName).toEqual('test-module');
       expect(error.errors).toEqual([
-        {
-          instancePath: '/type',
-          keyword: 'enum',
-          message: 'must be equal to one of the allowed values',
-          params: { allowedValues: ['module', 'compound'] },
-          schemaPath: '#/properties/type/enum',
-        },
-        {
-          instancePath: '/installationProcedures/test',
-          keyword: 'type',
-          message: 'must be number',
-          params: {
-            type: 'number',
-          },
-          schemaPath: '#/properties/installationProcedures/properties/test/type',
-        },
+        expect.objectContaining({ code: 'invalid_value', path: ['type'] }),
+        expect.objectContaining({
+          code: 'invalid_type',
+          expected: 'number',
+          path: ['installationProcedures', 'test'],
+        }),
       ]);
+    });
+
+    it('should accept a manifest using only some of the installation procedures', () => {
+      expect(() =>
+        validate(
+          'test-module',
+          { type: MODULE_TYPE.MODULE, dependencies: [], installationProcedures: {} },
+          { test: z.number() },
+        ),
+      ).not.toThrow();
+    });
+
+    it('should reject an unknown installation procedure', () => {
+      expect(() =>
+        validate(
+          'test-module',
+          { type: MODULE_TYPE.MODULE, dependencies: [], installationProcedures: { unknown: 1 } },
+          { test: z.number() },
+        ),
+      ).toThrow(ManifestValidationError);
     });
   });
 }); 

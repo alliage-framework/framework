@@ -1,5 +1,4 @@
-import { Ajv } from 'ajv';
-import { asConst, FromSchema, JSONSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
 import { ManifestValidationError } from './index.js';
 
@@ -8,55 +7,27 @@ export enum MODULE_TYPE {
   MODULE = 'module',
 }
 
-export const schema = asConst({
-  type: 'object',
-  required: ['type', 'dependencies'],
-  additionalProperties: false,
-  properties: {
-    type: {
-      type: 'string',
-      enum: [MODULE_TYPE.MODULE, MODULE_TYPE.COMPOUND],
-    },
-    dependencies: {
-      type: 'array',
-      items: {
-        type: 'string',
-      },
-    },
-    environments: {
-      type: 'array',
-      items: {
-        type: 'string',
-      },
-    },
-  },
+export const schema = z.strictObject({
+  type: z.enum(MODULE_TYPE),
+  dependencies: z.array(z.string()),
+  environments: z.array(z.string()).optional(),
 });
 
-export type Manifest<T = { [key: string]: FromSchema<JSONSchema> }> = FromSchema<typeof schema> & {
+export type Manifest<T = { [key: string]: unknown }> = z.infer<typeof schema> & {
   installationProcedures: T;
 };
 
 export function validate(
   moduleName: string,
   manifest: object,
-  installationProceduresSchema: Record<string, JSONSchema> = {},
+  installationProceduresSchema: Record<string, z.ZodType> = {},
 ) {
-  const ajv = new Ajv({ allErrors: true, strictSchema: true, logger: false });
-  const res = ajv.validate(
-    {
-      ...schema,
-      properties: {
-        ...schema.properties,
-        installationProcedures: {
-          type: 'object',
-          additionalProperties: false,
-          properties: installationProceduresSchema,
-        },
-      },
-    },
-    manifest,
-  );
-  if (!res) {
-    throw new ManifestValidationError(moduleName, ajv.errors);
+  const result = schema
+    .extend({
+      installationProcedures: z.strictObject(installationProceduresSchema).partial().optional(),
+    })
+    .safeParse(manifest);
+  if (!result.success) {
+    throw new ManifestValidationError(moduleName, result.error.issues);
   }
 }

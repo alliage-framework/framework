@@ -3,19 +3,13 @@ import { EventManager } from '@alliage/lifecycle';
 
 import { getBinaryPath } from '../../helpers.js';
 import { BeforeRunEvent, AfterRunEvent } from './events.js';
-import { FromSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
-const schema = {
-  type: 'object',
-  properties: {
-    projectPath: {
-      type: 'string'
-    },
-  },
-  required: ['projectPath'],
-} as const;
+const schema = z.looseObject({
+  projectPath: z.string(),
+});
 
-export type Params = FromSchema<typeof schema>;
+export type Params = z.infer<typeof schema>;
 export class TypeScriptTask extends AbstractTask {
   private eventManager: EventManager;
 

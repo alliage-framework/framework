@@ -14,8 +14,8 @@ describe('module-installer/installation-procedure', () => {
 
     const procedure = new InstallationProcedure();
     describe('#getSchema', () => {
-      it('should return an empty object when not overriden', () => {
-        expect(procedure.getParamsSchema()).toEqual({});
+      it('should return a schema accepting anything when not overriden', () => {
+        expect(procedure.getParamsSchema().safeParse({ any: 'thing' }).success).toBe(true);
       });
     });
   });

@@ -153,29 +153,24 @@ You can create custom installation procedures by implementing the `AbstractInsta
 ```typescript
 import { execSync } from 'child_process';
 import { AbstractInstallationProcedure, Manifest } from '@alliage/module-installer';
-import { JSONSchema } from 'json-schema-to-ts';
+import { z } from 'zod';
 
-// We expect a "commands" property in the manifest
-// with an array of strings as its value
-const schema = {
-  commands: {
-    type: 'array',
-    items: {
-      type: 'string'
-    }
-  }
-} as const
+// We expect a "commands" property in the "installationProcedures"
+// of the manifest with an array of strings as its value
+const schema = z.array(z.string());
 
 export class ShellProcedure extends AbstractInstallationProcedure {
+  // The name of the procedure is the name of its property in the manifest
   getName() {
-    return 'shell_procedure';
+    return 'commands';
   }
 
+  // Zod schema of the value of this property
   getParamsSchema() {
     return schema;
   }
 
-  proceed(manifest: Manifest<{ commands: typeof schema }>): void {
+  proceed(manifest: Manifest<{ commands?: z.infer<typeof schema> }>): void {
     const { commands } = manifest.installationProcedures;
     if (commands) {
       // Execute each command in the array
@@ -191,23 +186,18 @@ export class ShellProcedure extends AbstractInstallationProcedure {
 ```javascript
 import { execSync } from 'child_process';
 import { AbstractInstallationProcedure } from '@alliage/module-installer';
+import { z } from 'zod';
 
 export class ShellProcedure extends AbstractInstallationProcedure {
+  // The name of the procedure is the name of its property in the manifest
   getName() {
-    return 'shell_procedure';
+    return 'commands';
   }
 
   getParamsSchema() {
-    // We expect a "commands" property in the manifest
-    // with an array of strings as its value
-    return {
-      commands: {
-        type: 'array',
-        items: {
-          type: 'string'
-        }
-      }
-    };
+    // We expect a "commands" property in the "installationProcedures"
+    // of the manifest with an array of strings as its value
+    return z.array(z.string());
   }
 
   proceed(manifest, _modulePath) {
@@ -267,13 +257,11 @@ Now other modules can use your installation procedure in their manifest:
   "alliageManifest": {
     // ...
     "installationProcedures": {
-      "shell_procedure": {
-        "commands": [
-          "tsc --init",
-          "cp tsconfig.json tsconfig.prod.json",
-          "cp tsconfig.json tsconfig.test.json"
-        ]
-      }
+      "commands": [
+        "tsc --init",
+        "cp tsconfig.json tsconfig.prod.json",
+        "cp tsconfig.json tsconfig.test.json"
+      ]
     }
   }
 }

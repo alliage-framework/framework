@@ -42,26 +42,13 @@ describe('module-installer/installation-procedures/file-copy', () => {
     });
 
     describe('#getSchema', () => {
-      it("should return the JSON Schema of it's configuration in the manifest", () => {
-        expect(procedure.getParamsSchema()).toEqual({
-          type: 'array',
-          items: {
-            type: 'array',
-            items: [
-              {
-                type: 'string',
-                description: 'Source',
-              },
-              {
-                type: 'string',
-                description: 'Destination',
-              },
-            ],
-            minItems: 2,
-            maxItems: 2,
-            additionalItems: false,
-          },
-        });
+      it("should return the schema of it's configuration in the manifest", () => {
+        const schema = procedure.getParamsSchema();
+
+        expect(schema.safeParse([['source', 'destination']]).success).toBe(true);
+        expect(schema.safeParse([['source']]).success).toBe(false);
+        expect(schema.safeParse([['source', 'destination', 'other']]).success).toBe(false);
+        expect(schema.safeParse([['source', 42]]).success).toBe(false);
       });
     });
 
