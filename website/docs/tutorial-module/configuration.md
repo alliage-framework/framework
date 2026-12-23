@@ -91,6 +91,7 @@ mkdir base-files
 Create `base-files/config.yaml` with default values:
 
 ```yaml
+# yaml-language-server: $schema=../node_modules/mongodb-module/dist/schemas/mongodb.json
 host: $(MONGODB_HOST?localhost)
 port: $(MONGODB_PORT?27017)
 username: $(MONGODB_USERNAME?admin)
@@ -99,6 +100,16 @@ database: $(MONGODB_DATABASE?test)
 ```
 
 This configuration uses Alliage's variable substitution syntax `$(ENV_VAR?default_value)` to allow easy configuration through environment variables.
+
+The first line points editors to the JSON Schema of the file, which gives autocompletion and error highlighting to whoever edits `config/mongodb.yaml` in an application. You don't write that schema: `alliage-config-schemas`, a command provided by `@alliage/config-loader`, generates it from the Zod schema of every configuration your module exports. Run it at the end of the `build` script of your `package.json`:
+
+```json
+{
+  "scripts": {
+    "build": "tsc -p tsconfig.json && alliage-config-schemas"
+  }
+}
+```
 
 ## Understanding the alliageManifest
 

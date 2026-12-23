@@ -1,6 +1,6 @@
 ---
 name: modules-configuration
-description: 'How a module declares, validates and reads its YAML configuration; the load pipeline and its events; environment variable placeholders; parameters.yaml.'
+description: 'How a module declares, validates and reads its YAML configuration; the JSON Schemas generated for editors; the load pipeline and its events; environment variable placeholders; parameters.yaml.'
 ---
 
 # Configuration
@@ -45,7 +45,7 @@ its own `dependencies` (pnpm is strict, and the inferred types end up in the
 published `.d.ts`).
 
 `defineConfig(name, schema)` returns a `ConfigDefinition`: `kind: 'config'`,
-the literal `name`, the `validator`, and `eventHandlers` holding its own
+the literal `name`, the `schema`, the `validator`, and `eventHandlers` holding its own
 `CONFIG_EVENTS.LOAD` handler (what `loadConfig(config)` returns), so that
 something that knows nothing of `config-loader` can subscribe it. It is a
 [`ParameterDefinition`](/.agents/context/modules/dependency-injection.md#typed-parameters)
@@ -91,6 +91,37 @@ The requests and responses of a REST API are validated against Zod schemas
 too: the ones of its [contracts](/.agents/context/web/rest-api.md#contracts-and-actions).
 
 Procedure: [add-config-option](/.agents/skills/add-config-option/SKILL.md).
+
+## JSON Schemas for editors
+
+Each module ships the JSON Schema of its configuration files, so that an
+editor completes and checks `config/<name>.yaml` while it is written. The
+schema is **generated from the definition**, never written: the Zod schema
+stays the single source.
+
+- `alliage-config-schemas`, a bin of `@alliage/config-loader`, ends the
+  `build` script of every module that has a configuration. It imports the
+  built entry point of the package (`main`), and writes
+  `dist/schemas/<name>.json` for every exported `ConfigDefinition`. **A
+  definition the entry point does not export gets no schema** — hence
+  `export * from './config.js'`, and `mainConfig` / `openapiSpecsConfig` in
+  `rest-api`. It lives in `dist/` so that `files`, `.gitignore`, `clean` and
+  the Nx cache already cover it.
+- The file references it on its first line, which the default file in
+  `base-files/` carries:
+  `# yaml-language-server: $schema=../node_modules/@alliage/<package>/dist/schemas/<name>.json`.
+  That comment is what the YAML language server (VS Code, Neovim, …) and
+  JetBrains IDEs read; the path is relative to `config/`. Both the path and
+  the file name are public API once published.
+- `toJSONSchema(schema)` (`src/json-schema.ts`) is draft-07, the dialect
+  editors support best, and describes the **file**, not the parameter: the
+  input of the schema (a key with a default is optional), and every value may
+  also be an [environment variable placeholder](#environment-variables), since
+  the file is written before they are injected. What Zod cannot express
+  (transforms, custom checks) accepts anything; startup validation remains the
+  reference.
+- A configuration loaded with `loadConfig(name, validator)` has no definition,
+  so no schema.
 
 ## The pipeline
 

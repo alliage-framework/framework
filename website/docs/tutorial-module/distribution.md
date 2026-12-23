@@ -67,7 +67,7 @@ Update your `package.json` with the necessary fields for distribution:
   ],
   "scripts": {
     // ...
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json && alliage-config-schemas"
   },
   // ...
 }

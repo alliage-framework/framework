@@ -1,1 +1,2 @@
+# yaml-language-server: $schema=../node_modules/@alliage/builder/dist/schemas/builder.json
 tasks: []

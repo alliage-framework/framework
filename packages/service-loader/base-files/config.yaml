@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../node_modules/@alliage/service-loader/dist/schemas/services.json
 basePath: 'src'
 paths: [
   'services/**/*'

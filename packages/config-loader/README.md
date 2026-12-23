@@ -177,7 +177,7 @@ In TypeScript, the configuration is typed as what the schema produces, without w
 
 Listing the definition in `provides` is what loads the file, and what lets an application that installs the module write `parameter('webserver.port')` with the same type: the name comes from the `alliage-modules.d.ts` file generated in the application. A module that does not extend `AbstractLifeCycleAwareModule` can subscribe the handler itself with `[CONFIG_EVENTS.LOAD]: loadConfig(config)`.
 
-The definition also exposes `name`, `validator` and `eventHandlers` (its `CONFIG_EVENTS.LOAD` handler, which is what `loadConfig(config)` returns).
+The definition also exposes `name`, `schema`, `validator` and `eventHandlers` (its `CONFIG_EVENTS.LOAD` handler, which is what `loadConfig(config)` returns).
 
 ### Validating Configuration Files
 
@@ -198,6 +198,35 @@ The configuration stored in the service container is the one returned by the sch
 In TypeScript, the type of the configuration can be inferred from the schema with `z.infer<typeof schema>`.
 
 When the configuration is invalid, a `ConfigurationSchemaValidationError` is thrown. Its `configPath` property is the path of the file and its `errors` property contains the [Zod issues](https://zod.dev/error-formatting).
+
+### Autocompletion and Validation in the Editor
+
+A module can ship the [JSON Schema](https://json-schema.org) of its configuration file, so that editors complete the keys and highlight the errors while the file is being written. The schema is generated from the Zod schema given to `defineConfig`: there is nothing to write twice.
+
+1. Export the definition from the entry point of your module (`export * from './config.js'`).
+2. Run `alliage-config-schemas` after your build. It writes `schemas/<name>.json` next to your built entry point (the `main` of your `package.json`) for every configuration definition it exports:
+
+   ```json
+   {
+     "scripts": {
+       "build": "tsc -p tsconfig.build.json && alliage-config-schemas"
+     }
+   }
+   ```
+
+3. Reference the schema on the first line of the default configuration file your module installs:
+
+   ```yaml
+   # yaml-language-server: $schema=../node_modules/my-module/dist/schemas/webserver.json
+   host: 127.0.0.1
+   port: 8080
+   ```
+
+The comment is understood by the [YAML language server](https://github.com/redhat-developer/yaml-language-server) (the YAML extension of VS Code, Neovim, Zed, ...) and by JetBrains IDEs. The path is relative to the `config` folder of the application. All the official modules ship their schema this way; in an application created before they did, add the line at the top of the existing files, for example `# yaml-language-server: $schema=../node_modules/@alliage/webserver/dist/schemas/webserver.json` in `config/webserver.yaml`.
+
+The generated schema describes the file as it is written: a property that has a default value in the Zod schema is optional, and any value can be an [environment variable](#injecting-environment-variables) such as `$(PORT:number?8080)`. Validations that JSON Schema can't express (transformations, custom checks) are only run when the application starts.
+
+To build the schema yourself, `toJSONSchema(schema)` returns it for any Zod schema.
 
 ### Injecting Environment Variables
 

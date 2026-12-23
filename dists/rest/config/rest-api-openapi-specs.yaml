@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../node_modules/@alliage/rest-api/dist/schemas/rest-api-openapi-specs.json
 # OpenAPI specifications (see https://swagger.io/specification/)
 openapi: 3.0.3
 info:

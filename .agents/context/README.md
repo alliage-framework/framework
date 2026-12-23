@@ -50,7 +50,7 @@ The shape of a module package and the core modules: events, services, configurat
 | Doc | Summary |
 |---|---|
 | [modules/builder.md](/.agents/context/modules/builder.md) | What alliage-scripts build does: config/builder.yaml tasks, the task contract, the built-in shell task, parameter validation and the {ENV} placeholder. |
-| [modules/configuration.md](/.agents/context/modules/configuration.md) | How a module declares, validates and reads its YAML configuration; the load pipeline and its events; environment variable placeholders; parameters.yaml. |
+| [modules/configuration.md](/.agents/context/modules/configuration.md) | How a module declares, validates and reads its YAML configuration; the JSON Schemas generated for editors; the load pipeline and its events; environment variable placeholders; parameters.yaml. |
 | [modules/dependency-injection.md](/.agents/context/modules/dependency-injection.md) | The ServiceContainer: registering services and parameters, the four dependency kinds, the check against constructors, service definitions and the generated registries that type names, lookup by class, lazy instantiation, freezing. |
 | [modules/error-handler.md](/.agents/context/modules/error-handler.md) | How uncaught errors are printed, why only the main script installs the handlers, and what the output format means for tests. |
 | [modules/lifecycle-events.md](/.agents/context/modules/lifecycle-events.md) | The event manager, the lifecycle events emitted around each kernel event and their order, when the service container freezes, and how a module defines its own events. |

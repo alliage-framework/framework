@@ -14,7 +14,9 @@ project ([create-app-cli](/.agents/context/distribution/create-app-cli.md)):
 | `web` | `webserver`, `webserver-express` | a controller, `run web` |
 | `rest` | the above + `rest-api` | a contract and the controller implementing it |
 
-Each has `src/` with one example and its unit test, `config/`, an
+Each has `src/` with one example and its unit test, `config/` (whose files
+reference the [JSON Schema](/.agents/context/modules/configuration.md#json-schemas-for-editors)
+their module ships, as the modules' default files do), an
 `alliage-modules.json` listing its modules and the `alliage-modules.d.ts`
 generated from it ([why it is committed](/.agents/context/modules/module-installer.md#the-generated-types)),
 an integration test using the
