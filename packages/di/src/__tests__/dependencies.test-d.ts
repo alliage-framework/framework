@@ -34,7 +34,7 @@ class Notifier {
 }
 
 const container = new ServiceContainer();
-const typed = <T>(): ParameterDependency<T> => parameter('typed');
+const typed = <T>(): ParameterDependency<T> => parameter('typed' as string);
 
 
 describe('dependency-injection/types', () => {
@@ -42,7 +42,7 @@ describe('dependency-injection/types', () => {
     it('should carry the type of the value they resolve to', () => {
       expectTypeOf(instanceOf(Mailer)).toEqualTypeOf<InstanceOfDependency<Mailer>>();
       expectTypeOf(allInstancesOf(Mailer)).toEqualTypeOf<AllInstancesOfDependency<Mailer[]>>();
-      expectTypeOf(parameter('path')).toEqualTypeOf<ParameterDependency<any>>();
+      expectTypeOf(parameter('path' as string)).toEqualTypeOf<ParameterDependency<any>>();
     });
 
     it('should accept abstract classes', () => {
@@ -77,7 +77,7 @@ describe('dependency-injection/types', () => {
   describe('ServiceContainer#registerService', () => {
     it('should accept a list matching the parameters of the constructor', () => {
       container.registerService('notifier', Notifier, [
-        parameter('prefix'),
+        parameter('environment'),
         instanceOf(AbstractLogger),
         allInstancesOf(Mailer),
       ]);
@@ -100,10 +100,10 @@ describe('dependency-injection/types', () => {
     it('should reject a wrong count', () => {
       // prettier-ignore
       // @ts-expect-error mailers is missing
-      container.registerService('notifier', Notifier, [parameter('prefix'), instanceOf(AbstractLogger)]);
+      container.registerService('notifier', Notifier, [parameter('environment'), instanceOf(AbstractLogger)]);
       // prettier-ignore
       // @ts-expect-error the constructor has four parameters
-      container.registerService('notifier', Notifier, [parameter('prefix'), instanceOf(AbstractLogger), allInstancesOf(Mailer), parameter('retries'), parameter('extra')]);
+      container.registerService('notifier', Notifier, [parameter('environment'), instanceOf(AbstractLogger), allInstancesOf(Mailer), typed<number>(), typed<number>()]);
       // @ts-expect-error the constructor has no parameter
       container.registerService('no_dependency', NoDependency, [instanceOf(AbstractLogger)]);
     });
@@ -112,14 +112,14 @@ describe('dependency-injection/types', () => {
       container.registerService('notifier', Notifier, [
         // @ts-expect-error a logger where the prefix is expected
         instanceOf(AbstractLogger),
-        parameter('prefix'),
+        typed<any>(),
         allInstancesOf(Mailer),
       ]);
     });
 
     it('should reject a wrong type', () => {
       container.registerService('notifier', Notifier, [
-        parameter('prefix'),
+        parameter('environment'),
         // @ts-expect-error a Mailer is not an AbstractLogger
         instanceOf(Mailer),
         // @ts-expect-error one instance where an array is expected
@@ -128,7 +128,7 @@ describe('dependency-injection/types', () => {
         typed<string>(),
       ]);
       container.registerService('notifier', Notifier, [
-        parameter('prefix'),
+        parameter('environment'),
         // @ts-expect-error an array where one instance is expected
         allInstancesOf(AbstractLogger),
         allInstancesOf(Mailer),

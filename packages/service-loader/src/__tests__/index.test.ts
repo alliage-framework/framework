@@ -6,7 +6,6 @@ import { INITIALIZATION_CONTEXT, Arguments } from '@alliage/framework';
 
 import { EventManager, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
 import { ServiceContainer, service } from '@alliage/di';
-import { CONFIG_EVENTS } from '@alliage/config-loader';
 
 import ServiceLoaderModule from '..';
 import { config, CONFIG_NAME, Config } from '../config';
@@ -25,10 +24,15 @@ describe('service-loader', () => {
   describe('ServiceLoaderModule', () => {
     const module = new ServiceLoaderModule();
 
+    describe('#provides', () => {
+      it('should provide its configuration', () => {
+        expect(module.provides).toContain(config);
+      });
+    });
+
     describe('#getEventHandlers', () => {
-      it('should listen to CONFIG_EVENTS.LOAD and INIT_EVENTS.POST_INIT events', () => {
+      it('should listen to INIT_EVENTS.POST_INIT events', () => {
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: config.eventHandlers[CONFIG_EVENTS.LOAD],
           [INIT_EVENTS.INIT]: module.handleInit,
         });
       });

@@ -45,8 +45,8 @@ twice: the constructor is the only source of the types.
   inferred.
 - `service(name)` is typed from the `ServiceRegistry`
   ([below](#definitions-and-the-registries)), and `parameter(path)` from the
-  `ParameterRegistry` ([typed parameters](#typed-parameters)); a parameter
-  name the registry does not declare is still `any`. Do not
+  `ParameterRegistry` ([typed parameters](#typed-parameters)); a name
+  neither registry declares is a compile error. Do not
   default a descriptor to `any` elsewhere: `unknown` is the default of
   `Dependency<T>`, and is rejected by a typed parameter.
 - A constructor typed as the bare `Constructor` (what service-loader has after
@@ -84,12 +84,15 @@ themselves — never add a `declare module '@alliage/di'` block to a module.
 - Under a declared name, a path that leads nowhere is a compile error.
   `undefined` is removed from the result: reading a missing value throws
   `UnknownParameterError`, it never returns.
-- What the registry does not describe is `any`: an undeclared name, the
-  unlisted keys of a loose object, the bracket syntax (`'list[0]'`; `'list.0'`
-  is typed). For undeclared names this is **temporary**: they become a
-  compile error once the registry is generated for applications. Until then
-  an error would break every `parameter('parameters.…')` with no way to
-  declare it.
+- A name the registry does not declare is a compile error, like a service
+  name: the registry is generated for applications from the `provides` of
+  their modules, so a missing name is a typo or a module that does not list
+  its configuration. The ways out are a non-literal path
+  (`parameter(path as string)`, typed `unknown`), an explicit
+  `getParameter<T>('name')`, or declaring the name in the application.
+- What a declared name does not describe is `any`: the unlisted keys of a
+  loose object (every `parameters.…` path by default) and the bracket syntax
+  (`'list[0]'`; `'list.0'` is typed).
 - `getParameter<T>(path)` still overrides the type, for an undeclared name.
 
 An interface is used because it is the one TypeScript construct that can be

@@ -36,7 +36,8 @@ export interface ServiceDependency<T = unknown> {
 /**
  * The parameters an application can look up by name, with their type. Filled
  * like the ServiceRegistry, by the generated `alliage-modules.d.ts` (see
- * `ParametersOf`). A name that is not declared stays usable and is typed `any`.
+ * `ParametersOf`). Inside a module it only holds what `@alliage/di` sets, so a
+ * module reads a configuration through its definition: `parameter(config)`.
  */
 export interface ParameterRegistry {
   environment: string;
@@ -63,21 +64,26 @@ type Walk<T, P extends string> = P extends `${infer K}.${infer Rest}`
   ? Walk<Step<T, K>, Rest>
   : Step<T, P>;
 
-type Resolve<P extends string> = P extends keyof ParameterRegistry
-  ? ParameterRegistry[P]
-  : P extends `${infer Name}.${infer Rest}`
-    ? Name extends keyof ParameterRegistry
-      ? Walk<ParameterRegistry[Name], Rest>
-      : unknown
-    : unknown;
+// `never` for a name that is not in the registry. A path that is not a literal
+// (built at runtime) cannot be checked and stays open.
+type Resolve<P extends string> = string extends P
+  ? unknown
+  : P extends keyof ParameterRegistry
+    ? ParameterRegistry[P]
+    : P extends `${infer Name}.${infer Rest}`
+      ? Name extends keyof ParameterRegistry
+        ? Walk<ParameterRegistry[Name], Rest>
+        : never
+      : never;
 
 /**
  * The type of the parameter at a dotted path (`'webserver.port'`), read from
- * the ParameterRegistry. `any` where the registry does not say: the path
- * starts with a name that is not declared, goes through an open part of a
- * type (the unlisted keys of a loose object), or uses the bracket syntax
- * (`'list[0]'`). `any` rather than `unknown` so that such a parameter can
- * still be given to a constructor that types its argument.
+ * the ParameterRegistry. `any` where the registry cannot say: the path goes
+ * through an open part of a type (the unlisted keys of a loose object), uses
+ * the bracket syntax (`'list[0]'`) or is not a literal. `any` rather than
+ * `unknown` so that such a parameter can still be given to a constructor that
+ * types its argument. `never` when the path starts with a name that is not in
+ * the registry, or leads to nothing in its type.
  */
 export type ParameterValue<P extends string> = P extends `${string}[${string}`
   ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -88,8 +94,7 @@ export type ParameterValue<P extends string> = P extends `${string}[${string}`
     : Exclude<Resolve<P>, undefined | null>;
 
 /**
- * Resolves to the path itself, or to `never` when the path starts with a
- * declared name and leads to nothing in its type.
+ * Resolves to the path itself, or to `never` when no parameter can be there.
  */
 export type ParameterPath<P extends string> = [ParameterValue<P>] extends [never] ? never : P;
 

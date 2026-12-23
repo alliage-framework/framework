@@ -3,7 +3,6 @@ import path from "path";
 import fs from "fs";
 
 import yaml from "js-yaml";
-import { ConfigLoadEvent, CONFIG_EVENTS } from "@alliage/config-loader";
 import { DEPENDENCY, instanceOf, ServiceContainer } from "@alliage/di";
 import {
   EventManager,
@@ -57,7 +56,6 @@ describe("rest-api", () => {
     describe("#getEventHandlers", () => {
       it("should listen to the load, post init, and all webserver events", () => {
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: module.handleConfigLoadEvent,
           [INIT_EVENTS.POST_INIT]: module.handlePostInitEvent,
           [ADAPTER_EVENTS.PRE_REQUEST]: module.handlePreRequest,
           [ADAPTER_EVENTS.POST_CONTROLLER]: module.handlePostController,
@@ -90,7 +88,10 @@ describe("rest-api", () => {
           );
 
       beforeAll(() => {
-        module.provides.forEach((definition) => serviceContainer.register(definition));
+        module.provides.forEach(
+        (provided) =>
+          provided.kind === "service" && serviceContainer.register(provided)
+      );
       });
 
       it("should register the metadata manager", () => {
@@ -196,24 +197,10 @@ describe("rest-api", () => {
       });
     });
 
-    describe("#handleConfigLoadEvent", () => {
-      const event = new ConfigLoadEvent();
-      beforeAll(() => {
-        module.handleConfigLoadEvent(event);
-      });
-
-      it("should load the main config file", () => {
-        expect(event.getConfigs()).toContainEqual({
-          fileName: "rest-api",
-          validator: mainConfig.validator,
-        });
-      });
-
-      it("should load the openAPI specs config file", () => {
-        expect(event.getConfigs()).toContainEqual({
-          fileName: "rest-api-openapi-specs",
-          validator: openApiConfig.validator,
-        });
+    describe("#provides", () => {
+      it("should provide the main and the openAPI specs configurations", () => {
+        expect(module.provides).toContain(mainConfig);
+        expect(module.provides).toContain(openApiConfig);
       });
     });
 

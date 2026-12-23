@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { Arguments } from '@alliage/framework';
 import { ServiceContainer, instanceOf } from '@alliage/di';
 import { BUILD_EVENTS, LifeCycleBuildEvent, EventManager } from '@alliage/lifecycle';
-import { CONFIG_EVENTS } from '@alliage/config-loader';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
 import { CONFIG_NAME, config } from '../config';
@@ -21,10 +20,15 @@ describe('builder', () => {
   describe('BuilderModule', () => {
     const module = new BuilderModule();
 
+    describe('#provides', () => {
+      it('should provide its configuration', () => {
+        expect(module.provides).toContain(config);
+      });
+    });
+
     describe('#getEventHandlers', () => {
-      it('should listen to CONFIG_EVENTS.LOAD and BUILD_EVENTS.BUILD events', () => {
+      it('should listen to BUILD_EVENTS.BUILD events', () => {
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: config.eventHandlers[CONFIG_EVENTS.LOAD],
           [BUILD_EVENTS.BUILD]: module.handleBuild,
         });
       });
@@ -34,7 +38,9 @@ describe('builder', () => {
       const serviceContainer = new ServiceContainer();
       const registerServiceSpy = vi.spyOn(serviceContainer, 'registerService');
 
-      module.provides.forEach((definition) => serviceContainer.register(definition));
+      module.provides.forEach(
+          (provided) => provided.kind === 'service' && serviceContainer.register(provided),
+        );
 
       it('should register the shell task', () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(TASK_NAME, ShellTask, [

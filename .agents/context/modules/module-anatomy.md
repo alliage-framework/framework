@@ -28,11 +28,10 @@ that overrides `getKernelEventHandlers()` loses all of it.
 
 ```ts
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
-  provides = [defineService(TASK_NAME, ShellTask, [instanceOf(EventManager)])];
+  provides = [config, defineService(TASK_NAME, ShellTask, [instanceOf(EventManager)])];
 
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(config),
       [BUILD_EVENTS.BUILD]: this.handleBuild,
     };
   }
@@ -44,8 +43,9 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 Handlers are arrow-function properties: they are called detached.
 
 **`provides` is the single description of what a module brings**: each service
-is defined once there (name, class, dependencies), the base class registers
-it, and the generated `alliage-modules.d.ts` of an application reads the same
+is defined once there (name, class, dependencies) and each configuration is
+listed by its `defineConfig` value; the base class registers the services and
+subscribes the configurations' load handlers, and the generated `alliage-modules.d.ts` of an application reads the same
 list to type the name
 ([definitions and the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries)).
 An item is a `ServiceDefinition` or anything with an `eventHandlers` property,

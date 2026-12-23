@@ -46,8 +46,14 @@ describe('di/parameters types', () => {
       parameter('environment.name');
     });
 
-    it('should type as any what the registry does not describe', () => {
-      expectTypeOf(typeOf(parameter('undeclared.value'))).toBeAny();
+    it('should reject a name that is not in the registry', () => {
+      // @ts-expect-error unknown name
+      parameter('undeclared');
+      // @ts-expect-error unknown name
+      parameter('undeclared.value');
+    });
+
+    it('should type as any what the registry cannot describe', () => {
       expectTypeOf(typeOf(parameter('loose.other.value'))).toBeAny();
       expectTypeOf(typeOf(parameter('strict.hosts[0]'))).toBeAny();
       expectTypeOf(typeOf(parameter('strict' as string))).toBeAny();
@@ -72,7 +78,8 @@ describe('di/parameters types', () => {
     it('should type getParameter and getDependency from the registry', () => {
       expectTypeOf(container.getParameter('strict.server.port')).toEqualTypeOf<number>();
       expectTypeOf(container.getDependency(parameter('strict.hosts'))).toEqualTypeOf<string[]>();
-      expectTypeOf(container.getParameter('undeclared')).toBeAny();
+      // @ts-expect-error unknown name
+      container.getParameter('undeclared');
       // @ts-expect-error unknown key
       container.getParameter('strict.server.prot');
     });
