@@ -13,8 +13,9 @@ export class UnprocessableEnvVariableError extends Error {}
 
 const TYPE_PROCESSORS = {
   number: (value: string) => parseFloat(value),
+  // A variable that is not set is not `false`: the schema decides whether the value can be missing
   boolean: (value: string) =>
-    value !== undefined && value !== '' && value !== 'false' && value !== '0',
+    value === undefined ? undefined : value !== '' && value !== 'false' && value !== '0',
   string: (value: string) => value,
   array: (value: string) => value.split(',').map((subValue: string) => subValue.trim()),
   json: (value: string) => JSON.parse(value),

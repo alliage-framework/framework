@@ -261,7 +261,7 @@ credentials: '$(WEBSERVER_CREDENTIALS:json)' # parse as JSON
 
 Available conversions:
 - `number`: Converts the value to a number using `parseFloat`
-- `boolean`: Returns `false` if the value is `undefined`, `"0"`, or `"false"`, otherwise returns `true`
+- `boolean`: Returns `false` if the value is `""`, `"0"`, or `"false"`, otherwise returns `true`. A variable that is not set stays `undefined`, so that a required option is reported as missing instead of being silently turned off: give it a default (`$(NAME:boolean?false)`) when that is what you want
 - `array`: Splits the string into an array of strings using `,` as a separator
 - `json`: Parses the value as JSON using `JSON.parse`
 
