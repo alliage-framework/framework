@@ -123,7 +123,7 @@ asserted in `packages/di/src/__tests__/parameters.test-d.ts`
 Service and parameter names are strings and are public API. Existing ones use
 two styles: `snake_case` in the core (`service_container`, `event_manager`,
 `typescript_task`) and `kebab-case` with a module prefix in the web packages
-(`web-process`, `webserver-express-adapter`, `rest-validator`). A configuration
+(`web-process`, `webserver-express-adapter`, `rest-engine`). A configuration
 is a parameter named after its file (`parameter('builder')`).
 
 ## Definitions and the registries

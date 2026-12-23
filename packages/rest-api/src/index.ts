@@ -1,4 +1,4 @@
-import { defineService, instanceOf, parameter } from "@alliage/di";
+import { allInstancesOf, defineService, instanceOf, parameter } from "@alliage/di";
 import {
   INIT_EVENTS,
   LifeCycleInitEvent,
@@ -7,21 +7,23 @@ import {
 } from "@alliage/lifecycle";
 import {
   ADAPTER_EVENTS,
+  AbstractController,
   AdapterPostControllerEvent,
   AdapterPreControllerEvent,
   AdapterPreRequestEvent,
-  AbstractRequest,
   HTTP_METHOD,
 } from "@alliage/webserver";
 
 import { config as mainConfig, Config as MainConfig } from "./config/main.js";
 import { config as openapiSpecsConfig } from "./config/openapi-specs.js";
+import { DEFAULT_STATUS } from "./contract.js";
+import { getContract } from "./decorations.js";
+import { RestEngine } from "./engine/interface.js";
+import { ORPCEngine } from "./engine/orpc/index.js";
 import { createHttpError } from "./error.js";
 import { ErrorMiddleware } from "./middleware/error-middleware.js";
 import { JSONParserMiddleware } from "./middleware/json-parser-middleware.js";
-import { ActionMetadata, MetadataManager } from "./service/metadata-manager.js";
 import { SchemaGenerator } from "./service/schema-generator.js";
-import { Validator } from "./service/validator.js";
 import {
   RestAPIInvalidRequestEvent,
   RestAPIInvalidResponseEvent,
@@ -30,10 +32,8 @@ import {
   RestAPIPreValidateRequestEvent,
   RestAPIPreValidateResponseEvent,
 } from "./events.js";
-import { GenerateSchemaProcess } from "./process/generate-schema-process.js";
 import { DumpSchemaProcess } from "./process/dump-schema-process.js";
 import { SchemaMiddleware } from "./middleware/schema-middleware.js";
-import { GenerateSchemaTask } from "./task/generate-schema-task.js";
 import { addAccessControlHeaders } from "./utils/http.js";
 import { CORSMiddleware } from "./middleware/cors-middleware.js";
 
@@ -41,18 +41,13 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   provides = [
     mainConfig,
     openapiSpecsConfig,
-    defineService("rest-metadata-manager", MetadataManager, [
-      parameter("environment"),
-      parameter(mainConfig, (config) => config.metadata.sources),
-      parameter(mainConfig, (config) => config.metadata.path),
-      parameter(mainConfig, (config) => config.development.disableMetadataGeneration),
-    ]),
+    defineService("rest-engine", ORPCEngine),
     defineService("rest-schema-generator", SchemaGenerator, [
       instanceOf(EventManager),
-      instanceOf(MetadataManager),
+      instanceOf(ORPCEngine),
+      allInstancesOf(AbstractController),
       parameter(openapiSpecsConfig),
     ]),
-    defineService("rest-validator", Validator),
     defineService("rest-json-parser-middleware", JSONParserMiddleware),
     defineService("rest-error-middleware", ErrorMiddleware, [
       instanceOf(EventManager),
@@ -65,23 +60,14 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       instanceOf(SchemaGenerator),
       parameter(mainConfig, (config) => config.schema),
     ]),
-    defineService("rest-generate-schema-process", GenerateSchemaProcess, [
-      instanceOf(MetadataManager),
-    ]),
     defineService("rest-dump-schema-process", DumpSchemaProcess, [
       instanceOf(SchemaGenerator),
     ]),
-    defineService("rest-generate-schema-task", GenerateSchemaTask, [
-      instanceOf(MetadataManager),
-    ]),
   ];
 
-  private metadataManager!: MetadataManager;
-  private validator!: Validator;
+  private engine!: RestEngine;
   private eventManager!: EventManager;
   private config!: MainConfig;
-
-  private requestMetadataMap = new Map<AbstractRequest, ActionMetadata>();
 
   getEventHandlers() {
     return {
@@ -89,25 +75,15 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       [ADAPTER_EVENTS.PRE_REQUEST]: this.handlePreRequest,
       [ADAPTER_EVENTS.POST_CONTROLLER]: this.handlePostController,
       [ADAPTER_EVENTS.PRE_CONTROLLER]: this.handlePreController,
-      [ADAPTER_EVENTS.SERVER_STARTED]: this.handleServerStarted,
     };
   }
 
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    this.metadataManager =
-      serviceContainer.getInstanceOf(MetadataManager);
-    this.validator = serviceContainer.getInstanceOf(Validator);
+    this.engine = serviceContainer.getInstanceOf(ORPCEngine);
     this.eventManager =
       serviceContainer.getInstanceOf(EventManager);
     this.config = serviceContainer.getParameter(mainConfig);
-  };
-
-  /**
-   * Loads the metadata when the server starts
-   */
-  handleServerStarted = async () => {
-    await this.metadataManager.loadMetadata();
   };
 
   /**
@@ -133,90 +109,108 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   };
 
   /**
-   * Handles request validation
+   * Gives the action its input: the params, the query and the body of the request,
+   * validated against the contract it implements
    */
   handlePreController = async (event: AdapterPreControllerEvent) => {
-    if (!this.config.validation.requests.enable) {
+    const contract = getContract(event.getHandler());
+    if (!contract) {
       return;
     }
 
     const request = event.getRequest();
-    const metadata = this.getRequestMetadata(request);
-    
-    if (!metadata || !metadata.validateInput) {
-      return;
-    }
-    
-    const preValidateRequestEvent = new RestAPIPreValidateRequestEvent(
-      metadata,
-      request
-    );
-    await this.eventManager.emit(
-      preValidateRequestEvent.getType(),
-      preValidateRequestEvent
-    );
-    const errors = this.validator.validateRequest(metadata, request);
-    if (errors) {
-      const invalidRequestEvent = new RestAPIInvalidRequestEvent(
-        metadata,
-        request,
-        errors
+    let input: unknown = {
+      params: request.getParams(),
+      query: request.getQuery(),
+      body: request.getBody(),
+    };
+
+    if (
+      this.config.validation.requests.enable &&
+      contract.validateInput !== false
+    ) {
+      const preValidateRequestEvent = new RestAPIPreValidateRequestEvent(
+        contract,
+        request
       );
       await this.eventManager.emit(
-        invalidRequestEvent.getType(),
-        invalidRequestEvent
+        preValidateRequestEvent.getType(),
+        preValidateRequestEvent
       );
-      throw createHttpError(400, invalidRequestEvent.getErrors());
+      const result = await this.engine.validateRequest(contract, request);
+      if (!result.success) {
+        const invalidRequestEvent = new RestAPIInvalidRequestEvent(
+          contract,
+          request,
+          result.errors
+        );
+        await this.eventManager.emit(
+          invalidRequestEvent.getType(),
+          invalidRequestEvent
+        );
+        throw createHttpError(400, invalidRequestEvent.getErrors());
+      }
+      input = result.value;
+      const postValidateRequestEvent = new RestAPIPostValidateRequestEvent(
+        contract,
+        request
+      );
+      await this.eventManager.emit(
+        postValidateRequestEvent.getType(),
+        postValidateRequestEvent
+      );
     }
-    const postValidateRequestEvent = new RestAPIPostValidateRequestEvent(
-      metadata,
-      request
-    );
-    await this.eventManager.emit(
-      postValidateRequestEvent.getType(),
-      postValidateRequestEvent
-    );
+
+    event.setArguments([input, ...event.getArguments()]);
   };
 
   /**
-   * Handles response validation + automatic assignation of reponse's body and status code
+   * Sets the status code and the body of the response from what the action returned,
+   * validated against the contract it implements
    */
   handlePostController = async (event: AdapterPostControllerEvent) => {
-    const request = event.getRequest();
+    const contract = getContract(event.getHandler());
+    if (!contract) {
+      return;
+    }
+
     const response = event.getResponse();
     const returnedValue = event.getReturnedValue();
-    // We retrieve the metadata previously found
-    const metadata = this.getRequestMetadata(request);
 
     if (returnedValue) {
       response.setBody(returnedValue);
     }
+    response.setStatus(contract.status ?? DEFAULT_STATUS);
 
-    if (!metadata) {
-      return;
-    }
-
-    response.setStatus(metadata.defaultStatusCode);
-
-    if (!this.config.validation.responses.enable || !metadata.validateOutput) {
+    if (
+      !this.config.validation.responses.enable ||
+      contract.validateOutput === false ||
+      !contract.response
+    ) {
       return;
     }
 
     const preValidateResponseEvent = new RestAPIPreValidateResponseEvent(
-      metadata,
+      contract,
       response
     );
     await this.eventManager.emit(
       preValidateResponseEvent.getType(),
       preValidateResponseEvent
     );
-    const errors = this.validator.validateResponse(metadata, response);
-    if (errors) {
+    const result = await this.engine.validateResponse(
+      contract,
+      response.getBody()
+    );
+    if (result.success) {
+      // The validated body only holds what the contract declares
+      response.setBody(result.value as object);
+    } else {
       const { returnErrors } = this.config.validation.responses.errors;
       const invalidResponseEvent = new RestAPIInvalidResponseEvent(
-        metadata,
+        contract,
         response,
-        errors
+        result.errors
       );
       await this.eventManager.emit(
         invalidResponseEvent.getType(),
@@ -232,52 +226,21 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
     }
 
     const postValidateResponseEvent = new RestAPIPostValidateResponseEvent(
-      metadata,
+      contract,
       response
     );
     await this.eventManager.emit(
       postValidateResponseEvent.getType(),
       postValidateResponseEvent
     );
-
-    // We delete the metadata corresponding to
-    // the current request
-    this.clearRequestMetadata(request);
   };
-
-  /**
-   * Returns metadata corresponding to the given request and cache it
-   * @param request
-   * @returns
-   */
-  private getRequestMetadata(request: AbstractRequest) {
-    if (this.requestMetadataMap.has(request)) {
-       
-      return this.requestMetadataMap.get(request)!;
-    }
-    const metadata = this.metadataManager.findMetadata(
-      request.getMethod(),
-      request.getPath()
-    );
-    if (metadata) {
-      this.requestMetadataMap.set(request, metadata);
-    }
-
-    return metadata;
-  }
-
-  /**
-   * Clear metadata corresponding to the given request from the cache
-   * @param request
-   */
-  private clearRequestMetadata(request: AbstractRequest) {
-    this.requestMetadataMap.delete(request);
-  }
 }
 
+export * from "./contract.js";
+export { Implement } from "./decorations.js";
+export * from "./engine/interface.js";
 export * from "./events.js";
 export * from "./error.js";
 export * from "./middleware/index.js";
 export * from "./process/index.js";
 export * from "./service/index.js";
-export * from "./task/index.js";

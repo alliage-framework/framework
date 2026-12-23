@@ -129,5 +129,4 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-.alliage-rest-api-metadata
 .alliage-sandboxes

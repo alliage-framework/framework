@@ -45,8 +45,7 @@ Tasks run sequentially and a failing one stops the build.
 
 Built-in: `shell` (`params.cmd`), which also emits `BEFORE_RUN`, `SUCCESS` and
 `ERROR` events. Other modules contribute tasks by registering a service:
-`typescript` ([typescript](/.agents/context/modules/typescript.md)) and
-`rest-generate-schema` ([rest-api](/.agents/context/web/rest-api.md)).
+`typescript` ([typescript](/.agents/context/modules/typescript.md)).
 
 ## Parameters
 

@@ -60,7 +60,7 @@ TypeScript, Vitest, ESLint, Prettier, tsx, Nx and husky are in the **root**
 | `eslint.config.js`, `.prettierrc` | none |
 
 Change a shared setting at the root. A package overrides only what differs
-(`create-app-cli` sets CommonJS, `rest-api` adds the `DOM` lib).
+(`create-app-cli` sets CommonJS, `rest-api` adds the `DOM` lib and `skipLibCheck`).
 
 ## Nx
 

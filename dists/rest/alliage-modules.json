@@ -130,7 +130,6 @@
   "@alliage/rest-api": {
     "module": "@alliage/rest-api",
     "deps": [
-      "@alliage/builder",
       "@alliage/config-loader",
       "@alliage/di",
       "@alliage/lifecycle",
