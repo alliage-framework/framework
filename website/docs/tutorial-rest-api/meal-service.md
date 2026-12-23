@@ -116,19 +116,12 @@ Now inject the meal service into your controller:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
+import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
-import { createHttpError } from "@alliage/rest-api";
+import { AbstractController } from "@alliage/webserver";
+
+import { getMealPairing } from "../contracts/meal-pairing.js";
 import MealService from "../services/meal.service.js";
-
-export interface MealPairing {
-  meal: string;
-  cocktail: string;
-}
-
-export interface MealPairingQuery {
-  ingredient: string;
-}
 
 // Inject the meal service into the controller
 @Service("meal_pairing_controller", [instanceOf(MealService)])
@@ -137,31 +130,56 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  @Get("/api/meal-pairing")
-  async getMealPairing(
-    request: AbstractRequest<unknown, MealPairingQuery>
-  ): Promise<MealPairing> {
-    const { ingredient } = request.getQuery();
-    
+  @Implement(getMealPairing)
+  async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+    const { ingredient } = query;
+
     // Use the meal service to fetch real data
     const meal = await this.mealService.getRandomMealWithIngredient(ingredient);
-    
+
     if (meal === null) {
-      /**
-       * Error thrown when no ingredient is found in the meal database
-       */
       throw createHttpError(404, {
         message: `No meal found with provided ingredient`,
         ingredient,
       });
     }
-    
+
     return {
       meal: meal.name,
       cocktail: "Mojito", // Still hardcoded for now
     };
   }
 }
+```
+
+The endpoint can now answer with a `404` error. That is part of what it looks like from the outside, so declare it in the contract:
+
+```typescript title="src/contracts/meal-pairing.ts"
+import { defineContract } from "@alliage/rest-api";
+import { z } from "zod";
+
+export const getMealPairing = defineContract({
+  method: "GET",
+  path: "/api/meal-pairing",
+  summary: "Suggests a cocktail to pair with a meal",
+  query: z.object({
+    ingredient: z.string(),
+  }),
+  response: z.object({
+    meal: z.string(),
+    cocktail: z.string(),
+  }),
+  // The errors the endpoint can answer with, by status code
+  errors: {
+    404: {
+      description: "No meal contains the given ingredient",
+      schema: z.object({
+        message: z.string(),
+        ingredient: z.string(),
+      }),
+    },
+  },
+});
 ```
 
 ## Understanding service injection
@@ -186,7 +204,7 @@ throw createHttpError(404, {
 `createHttpError()` creates structured HTTP error responses that:
 - Return proper HTTP status codes (404 Not Found)
 - Include detailed error information in the response body
-- Automatically contribute to OpenAPI error documentation
+- Are documented in the OpenAPI specification once declared in the `errors` of the contract
 - Maintain consistent error response format across your API
 
 ## Test with real data

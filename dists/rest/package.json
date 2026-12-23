@@ -26,7 +26,8 @@
     "@alliage/service-loader": "^0.1.0-beta.8",
     "@alliage/webserver": "^0.1.0-beta.1",
     "@alliage/webserver-express": "^0.1.0-beta.1",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@alliage/builder": "^0.1.0-beta.8",

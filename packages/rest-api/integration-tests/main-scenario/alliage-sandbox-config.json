@@ -16,7 +16,6 @@
     "@alliage/config-loader",
     "@alliage/service-loader",
     "@alliage/process-manager",
-    "@alliage/builder",
     "@alliage/webserver",
     "@alliage/webserver-express",
     "@alliage/rest-api"

@@ -2,9 +2,6 @@
 schema:
   enable: true
   path: /api/specs
-metadata:
-  sources: ["src/controllers/*"]
-  path: ".alliage-rest-api-metadata.json"
 allowedOrigins:
   - origin: $(ALLOWED_ORIGIN?http://localhost)
     headers: ["*"]
@@ -20,6 +17,3 @@ validation:
       # Doesn't return an error if the response is invalid
       returnErrors: false
       statusCode: 500
-development:
-  # Disables automatic metadata generation when in development mode
-  disableMetadataGeneration: false

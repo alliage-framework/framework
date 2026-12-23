@@ -1,13 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { AbstractRequest } from "@alliage/webserver";
 import MainController from "../main";
-
-function createDummyRequest(query: any, params: any) {
-  return {
-    getQuery: () => query,
-    getParams: () => params,
-  } as AbstractRequest<any, any>;
-}
 
 describe("controllers/main", () => {
   describe("MainController", () => {
@@ -15,9 +7,11 @@ describe("controllers/main", () => {
 
     describe("#main", () => {
       it("should return a message in english saying hello to John", async () => {
-        const request = createDummyRequest({ lang: "en" }, { name: "John" });
-
-        const res = await controller.main(request);
+        const res = await controller.main({
+          params: { name: "John" },
+          query: { lang: "en" },
+          body: undefined,
+        });
 
         expect(res).toEqual({
           message: "Hello, John!",
@@ -25,9 +19,11 @@ describe("controllers/main", () => {
       });
 
       it("should return a message in french saying hello to Jean", async () => {
-        const request = createDummyRequest({ lang: "fr" }, { name: "Jean" });
-
-        const res = await controller.main(request);
+        const res = await controller.main({
+          params: { name: "Jean" },
+          query: { lang: "fr" },
+          body: undefined,
+        });
 
         expect(res).toEqual({
           message: "Salut Jean !",
@@ -35,9 +31,11 @@ describe("controllers/main", () => {
       });
 
       it("should pick english by default if no language is provided", async () => {
-        const request = createDummyRequest({}, { name: "Marc" });
-
-        const res = await controller.main(request);
+        const res = await controller.main({
+          params: { name: "Marc" },
+          query: {},
+          body: undefined,
+        });
 
         expect(res).toEqual({
           message: "Hello, Marc!",

@@ -32,7 +32,6 @@
   "alliageManifest": {
     "type": "module",
     "dependencies": [
-      "@alliage/builder",
       "@alliage/config-loader",
       "@alliage/di",
       "@alliage/lifecycle",
@@ -54,7 +53,6 @@
     }
   },
   "devDependencies": {
-    "@alliage/builder": "workspace:^",
     "@alliage/config-loader": "workspace:^",
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
@@ -63,34 +61,33 @@
     "@alliage/process-manager": "workspace:^",
     "@alliage/sandbox": "workspace:^",
     "@alliage/service-loader": "workspace:^",
-    "@alliage/typescript": "workspace:^",
     "@alliage/webserver": "workspace:^",
     "@alliage/webserver-express": "workspace:^",
     "@alliage/webserver-sandbox": "workspace:^",
     "@types/js-yaml": "^4.0.9",
-    "@types/json-schema": "^7.0.15",
     "@types/swagger-ui-dist": "^3.30.5",
     "express": "^5.1.0",
     "js-yaml": "^4.1.0",
-    "json-schema": "^0.4.0",
     "quicktype": "^23.2.6",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3"
-  },
-  "dependencies": {
-    "@types/send": "^0.17.5",
-    "ajv": "^8.17.1",
-    "ajv-formats": "^3.0.1",
-    "comment-parser": "^1.4.1",
-    "path-to-regexp": "^8.2.0",
-    "send": "^1.2.0",
-    "swagger-ui-dist": "^5.24.1",
-    "ts-morph": "^26.0.0",
+    "typescript": "^5.8.3",
     "zod": "^4.6.7"
   },
+  "dependencies": {
+    "@orpc/contract": "1.17.4",
+    "@orpc/json-schema": "1.17.4",
+    "@orpc/openapi": "1.17.4",
+    "@orpc/openapi-client": "1.17.4",
+    "@orpc/server": "1.17.4",
+    "@orpc/zod": "1.17.4",
+    "@types/send": "^0.17.5",
+    "path-to-regexp": "^8.2.0",
+    "send": "^1.2.0",
+    "swagger-ui-dist": "^5.24.1"
+  },
   "peerDependencies": {
-    "@alliage/typescript": "workspace:^",
-    "@alliage/webserver": "workspace:^"
+    "@alliage/webserver": "workspace:^",
+    "zod": "^4.6.7"
   },
   "bugs": {
     "url": "https://github.com/alliage-framework/framework/issues"

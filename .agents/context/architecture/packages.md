@@ -23,7 +23,7 @@ packages/
   webserver/              # HTTP abstractions and the `web` process; no server
   webserver-express/      # the Express adapter
   webserver-sandbox/      # test helper: starts a web app in a sandbox
-  rest-api/               # validation + OpenAPI from the controllers' TypeScript types
+  rest-api/               # contracts: validation + OpenAPI for the actions implementing them
   sandbox/                # test helper: runs a real app in a temporary directory
   create-app-cli/         # `create-alliage-app`: scaffolds an app from dists/
 integration-tests/        # suites spanning several modules (private packages)
@@ -38,8 +38,7 @@ scripts/                  # repository tooling (check-agent-docs, test-dists)
 framework ← di ← lifecycle ← config-loader, module-installer
                            ← service-loader, parameters-loader, builder, process-manager,
                              events-listener-loader
-                           ← webserver ← webserver-express, rest-api (which also needs
-                             typescript and builder)
+                           ← webserver ← webserver-express, rest-api
 sandbox ← webserver-sandbox            (test helpers, no module code)
 ```
 

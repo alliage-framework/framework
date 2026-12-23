@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import fs from "fs";
 
 import { Sandbox } from "@alliage/sandbox";
 import { WebserverSandbox } from "@alliage/webserver-sandbox";
@@ -8,8 +7,6 @@ describe("Main scenario", () => {
   const sandbox = new Sandbox({
     scenarioPath: __dirname,
   });
-
-  const METADATA_PATH = `${sandbox.getPath()}/.alliage-rest-api-metadata.json`;
 
   const webserverSandbox = new WebserverSandbox(sandbox);
 
@@ -23,36 +20,6 @@ describe("Main scenario", () => {
 
   afterAll(async () => {
     await sandbox.clear();
-  });
-
-  describe("Metadata generation", () => {
-    beforeEach(() => {
-      if (fs.existsSync(METADATA_PATH)) {
-        fs.unlinkSync(METADATA_PATH);
-      }
-    });
-
-    describe("With process", () => {
-      it("should generate the metadata from the controllers types", async () => {
-        const p = await sandbox.run(["rest:generate-schema"]);
-        await p.waitCompletion();
-
-        const schema = fs.readFileSync(METADATA_PATH).toString();
-
-        expect(JSON.parse(schema)).toMatchSnapshot();
-      }, 8000);
-    });
-
-    describe("With builder task", () => {
-      it("should generate the metadata from the controllers types", async () => {
-        const p = await sandbox.build([]);
-        await p.waitCompletion();
-
-        const schema = fs.readFileSync(METADATA_PATH).toString();
-
-        expect(JSON.parse(schema)).toMatchSnapshot();
-      }, 8000);
-    });
   });
 
   describe("Schema generation", () => {
@@ -144,11 +111,10 @@ describe("Main scenario", () => {
         {
           errors: [
             {
-              instancePath: "/age",
-              keyword: "type",
-              message: "must be number",
-              params: { type: "number" },
-              schemaPath: "#/properties/age/type",
+              code: "invalid_type",
+              expected: "number",
+              message: "Invalid input: expected number, received string",
+              path: ["age"],
             },
           ],
           source: "body",
@@ -170,11 +136,12 @@ describe("Main scenario", () => {
         {
           errors: [
             {
-              instancePath: "/name",
-              keyword: "pattern",
-              message: 'must match pattern "[a-zA-Z]+"',
-              params: { pattern: "[a-zA-Z]+" },
-              schemaPath: "#/properties/name/pattern",
+              code: "invalid_format",
+              format: "regex",
+              message: "Invalid string: must match pattern /^[a-zA-Z]+$/",
+              origin: "string",
+              path: ["name"],
+              pattern: "/^[a-zA-Z]+$/",
             },
           ],
           source: "params",
@@ -196,11 +163,10 @@ describe("Main scenario", () => {
         {
           errors: [
             {
-              instancePath: "/language",
-              keyword: "enum",
-              message: "must be equal to one of the allowed values",
-              params: { allowedValues: ["fr", "en"] },
-              schemaPath: "#/properties/language/enum",
+              code: "invalid_value",
+              message: 'Invalid option: expected one of "fr"|"en"',
+              path: ["language"],
+              values: ["fr", "en"],
             },
           ],
           source: "query",

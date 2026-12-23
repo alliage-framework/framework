@@ -12,7 +12,7 @@ project ([create-app-cli](/.agents/context/distribution/create-app-cli.md)):
 |---|---|---|
 | `standard` | — | a `main` process printing a greeting |
 | `web` | `webserver`, `webserver-express` | a controller, `run web` |
-| `rest` | the above + `rest-api` | a typed controller, OpenAPI generation in the build |
+| `rest` | the above + `rest-api` | a contract and the controller implementing it |
 
 Each has `src/` with one example and its unit test, `config/` (whose files
 reference the [JSON Schema](/.agents/context/modules/configuration.md#json-schemas-for-editors)
