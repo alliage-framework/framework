@@ -1,0 +1,2 @@
+nx run-many --target=update-deps --all --parallel
+git add .
