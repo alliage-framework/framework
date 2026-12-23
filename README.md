@@ -38,6 +38,9 @@ version when publishing. Shared settings live in `tsconfig.base.json`, `eslint.c
 `@alliage/rest-api` needs a generated OpenAPI schema that is not committed. Generate it once with
 `pnpm --filter @alliage/rest-api download-openapi-schema` before building that package.
 
+Conventions, architecture notes and pitfalls for contributors, human or AI, are in
+[`CLAUDE.md`](CLAUDE.md), with a few package-specific ones in `packages/*/CLAUDE.md`.
+
 ## Layout
 
 | Path | Content | Imported from |
