@@ -30,7 +30,7 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
 
   handleInit = async (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
-    const eventManager = serviceContainer.getInstanceOf<EventManager>(EventManager);
+    const eventManager = serviceContainer.getInstanceOf(EventManager);
 
     const config = serviceContainer.getParameter<Config>(CONFIG_NAME);
     const servicesConfig = config;

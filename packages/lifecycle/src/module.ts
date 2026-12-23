@@ -31,7 +31,7 @@ export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
 
   onInit = async (_args: Arguments, env: string, container: PrimitiveContainer) => {
     const serviceContainer = container.get<ServiceContainer>('service_container');
-    const eventManager = serviceContainer.getInstanceOf<EventManager>(EventManager);
+    const eventManager = serviceContainer.getInstanceOf(EventManager);
 
     eventManager.on(INIT_EVENTS.PRE_INIT, (event: LifeCycleInitEvent) => {
       this.provides.forEach((provided) => {

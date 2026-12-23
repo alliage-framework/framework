@@ -38,8 +38,9 @@ service container and event manager — no kernel is started.
   compiles them (`typecheck` in `packages/di/vitest.config.ts`), with
   `expectTypeOf` for what must be inferred and `// @ts-expect-error` for what
   must not compile. They have their own `tsconfig.typecheck.json` because the
-  regular test files are never type-checked and do not all compile. Only
-  `packages/di` has some; a package that needs them copies the two settings.
+  regular test files are never type-checked and do not all compile.
+  `packages/di` and `packages/service-loader` have some, for the dependency
+  lists; a package that needs them copies the two settings.
 
 ## Integration tests
 

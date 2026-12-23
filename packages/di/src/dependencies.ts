@@ -15,9 +15,60 @@ export type Constructor = {
   new (...args: any): any;
 };
 
-// Key of the property that carries a type for the compiler; never set at runtime
+/**
+ * Any class, abstract ones included: what a lookup by class accepts
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Class<T = object> = abstract new (...args: any) => T;
+
+// Each descriptor carries the type of the value the container will inject, in a
+// property that only exists for the compiler: a list of dependencies can then
+// be checked against the parameters of a constructor.
 declare const TYPE: unique symbol;
 export type Type = typeof TYPE;
+
+export interface ServiceDependency<T = unknown> {
+  type: DEPENDENCY.SERVICE;
+  name: string;
+  readonly [TYPE]?: T;
+}
+
+export interface ParameterDependency<T = unknown> {
+  type: DEPENDENCY.PARAMETER;
+  getter: (parameters: object) => unknown;
+  readonly [TYPE]?: T;
+}
+
+export interface InstanceOfDependency<T = unknown> {
+  type: DEPENDENCY.INSTANCE_OF;
+  ctor: Class;
+  readonly [TYPE]?: T;
+}
+
+export interface AllInstancesOfDependency<T = unknown> {
+  type: DEPENDENCY.ALL_INSTANCES_OF;
+  ctor: Class;
+  readonly [TYPE]?: T;
+}
+
+export type Dependency<T = unknown> =
+  | ServiceDependency<T>
+  | ParameterDependency<T>
+  | InstanceOfDependency<T>
+  | AllInstancesOfDependency<T>;
+
+/**
+ * The dependencies a constructor requires, from its parameters: one for each,
+ * in order, injecting a value the parameter accepts
+ */
+export type DepsFor<A extends unknown[]> = { [K in keyof A]: Dependency<A[K]> };
+
+/**
+ * The values a list of dependencies injects
+ */
+export type Injected<D> = {
+  -readonly [K in keyof D]: D[K] extends Dependency<infer T> ? T : never;
+};
 
 /**
  * The services an application can look up by name, with their type. Nobody
@@ -35,34 +86,6 @@ export interface ParameterRegistry {
   environment: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface ServiceDependency<T = any> {
-  type: DEPENDENCY.SERVICE;
-  name: string;
-  readonly [TYPE]?: T;
-}
-
-export interface ParameterDependency {
-  type: DEPENDENCY.PARAMETER;
-  getter: (parameters: object) => unknown;
-}
-
-export interface InstanceOfDependency {
-  type: DEPENDENCY.INSTANCE_OF;
-  ctor: Constructor;
-}
-
-export interface AllInstancesOfDependency {
-  type: DEPENDENCY.ALL_INSTANCES_OF;
-  ctor: Constructor;
-}
-
-export type Dependency =
-  | ServiceDependency
-  | ParameterDependency
-  | InstanceOfDependency
-  | AllInstancesOfDependency;
-
 export function service<N extends keyof ServiceRegistry>(
   name: N,
 ): ServiceDependency<ServiceRegistry[N]> {
@@ -72,9 +95,13 @@ export function service<N extends keyof ServiceRegistry>(
   };
 }
 
+// A name says nothing about the type of a parameter yet: `any` lets it match
+// every constructor parameter, so only its position is checked
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 export type ParameterGetter = (parameters: object) => unknown;
 
-export function parameter(path: string | ParameterGetter): ParameterDependency {
+export function parameter(path: string | ParameterGetter): ParameterDependency<any> {
   let getter: ParameterGetter;
   if (typeof path === 'string') {
     getter = (parameters: object) => get(parameters, path);
@@ -88,14 +115,16 @@ export function parameter(path: string | ParameterGetter): ParameterDependency {
   };
 }
 
-export function instanceOf(ctor: Constructor): InstanceOfDependency {
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export function instanceOf<T extends object>(ctor: Class<T>): InstanceOfDependency<T> {
   return {
     type: DEPENDENCY.INSTANCE_OF,
     ctor,
   };
 }
 
-export function allInstancesOf(ctor: Constructor): AllInstancesOfDependency {
+export function allInstancesOf<T extends object>(ctor: Class<T>): AllInstancesOfDependency<T[]> {
   return {
     type: DEPENDENCY.ALL_INSTANCES_OF,
     ctor,
@@ -115,28 +144,37 @@ export interface ServiceDefinition<N extends string = string, T extends object =
   readonly [TYPE]?: T;
 }
 
-export function defineService<const N extends string, T extends object>(
+/**
+ * The list of dependencies is checked against the parameters of the
+ * constructor, as `ServiceContainer.registerService` does
+ */
+export function defineService<const N extends string, A extends unknown[], T extends object>(
   name: N,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ctor: new (...args: any) => T,
+  ctor: new (...args: A) => T,
+  ...[dependencies]: [] extends A ? [dependencies?: DepsFor<A>] : [dependencies: DepsFor<A>]
+): ServiceDefinition<N, T>;
+export function defineService(
+  name: string,
+  ctor: Constructor,
   dependencies: Dependency[] = [],
-): ServiceDefinition<N, T> {
+): ServiceDefinition {
   return { kind: 'service', name, ctor, dependencies };
 }
+
+// The type a definition listed in `provides` carries
+type Provided<D> = D extends { readonly [TYPE]?: infer T } ? T : never;
 
 /**
  * The services, by name, that the module class `M` lists in its `provides`
  * property. Only meant for the generated `alliage-modules.d.ts`.
  */
 export type ServicesOf<M> = M extends { provides: ReadonlyArray<infer D> }
-  ? { [S in Extract<D, { kind: 'service'; name: string }> as S['name']]: ProvidedType<S> }
+  ? { [S in Extract<D, { kind: 'service'; name: string }> as S['name']]: Provided<S> }
   : // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     {};
 
 /** The same for the configurations of `M`: each one is the parameter named after it. */
 export type ParametersOf<M> = M extends { provides: ReadonlyArray<infer D> }
-  ? { [C in Extract<D, { kind: 'config'; name: string }> as C['name']]: ProvidedType<C> }
+  ? { [C in Extract<D, { kind: 'config'; name: string }> as C['name']]: Provided<C> }
   : // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     {};
-
-type ProvidedType<D> = D extends { readonly [TYPE]?: infer T } ? T : never;

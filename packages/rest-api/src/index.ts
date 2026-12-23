@@ -119,10 +119,10 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();
     this.metadataManager =
-      serviceContainer.getInstanceOf<MetadataManager>(MetadataManager);
-    this.validator = serviceContainer.getInstanceOf<Validator>(Validator);
+      serviceContainer.getInstanceOf(MetadataManager);
+    this.validator = serviceContainer.getInstanceOf(Validator);
     this.eventManager =
-      serviceContainer.getInstanceOf<EventManager>(EventManager);
+      serviceContainer.getInstanceOf(EventManager);
     this.config = serviceContainer.getParameter(MAIN_CONFIG_NAME);
   };
 

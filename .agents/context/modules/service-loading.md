@@ -26,6 +26,9 @@ service definition:
 export default class MainProcess extends AbstractProcess { /* … */ }
 ```
 
+The dependencies are checked at compile time against the constructor of the
+decorated class
+([how](/.agents/context/modules/dependency-injection.md#the-list-is-checked-against-the-constructor)).
 `@Service` returns a subclass holding the name and the dependencies in a
 static property; files whose export has no definition are imported and
 ignored. Events (`BEFORE_ALL`, `BEFORE_ONE`, `AFTER_ONE`, `AFTER_ALL`) let a

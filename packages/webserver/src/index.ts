@@ -1,4 +1,4 @@
-import { allInstancesOf, Constructor, defineService, instanceOf, parameter } from '@alliage/di';
+import { allInstancesOf, defineService, instanceOf, parameter } from '@alliage/di';
 import { AbstractLifeCycleAwareModule, EventManager } from '@alliage/lifecycle';
 import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
 
@@ -12,9 +12,9 @@ export default class WebserverModule extends AbstractLifeCycleAwareModule {
   provides = [
     defineService('web-process', WebProcess, [
       parameter(CONFIG_NAME),
-      instanceOf(<Constructor>AbstractAdapter),
-      allInstancesOf(<Constructor>AbstractMiddleware),
-      allInstancesOf(<Constructor>AbstractController),
+      instanceOf(AbstractAdapter),
+      allInstancesOf(AbstractMiddleware),
+      allInstancesOf(AbstractController),
       instanceOf(EventManager),
     ]),
   ];
