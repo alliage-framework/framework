@@ -58,7 +58,7 @@ The shape of a module package and the core modules: events, services, configurat
 | [modules/module-installer.md](/.agents/context/modules/module-installer.md) | What alliage-scripts install does: the three phases, the version hash that makes it idempotent, installation procedures (copyFiles), and how modules are resolved. |
 | [modules/processes.md](/.agents/context/modules/processes.md) | What alliage-scripts run does: how a process is selected and configured, its return value and exit code, signals, shutdown of long-running processes. |
 | [modules/service-loading.md](/.agents/context/modules/service-loading.md) | How an application's classes become services: config/services.yaml globs, the @Service decorator, and events listeners loaded by events-listener-loader. |
-| [modules/typescript.md](/.agents/context/modules/typescript.md) | The TypeScript module: the typescript build task, how --use-typescript re-executes the command through tsx, --watch, ALLIAGE_TS_SERVICES_BASEPATH, and the base tsconfig trap. |
+| [modules/typescript.md](/.agents/context/modules/typescript.md) | The TypeScript module: the typescript build task, how --use-typescript re-executes the command through tsx, --watch, ALLIAGE_TS_SERVICES_BASEPATH, and why the base tsconfig targets ES2022 without legacy decorators. |
 
 ## Web
 

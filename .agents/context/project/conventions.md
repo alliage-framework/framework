@@ -26,11 +26,12 @@ The decorators exported by the modules are written against the **standard
 `context.addInitializer`, which legacy decorators do not provide. `tsconfig.base.json`
 therefore does not enable `experimentalDecorators`, and must not.
 
-Trap: the `tsconfig.json` that `@alliage/typescript` copies into an application
-(`packages/typescript/base-files/tsconfig.json`) *does* enable
-`experimentalDecorators`, while the templates of `dists/` ship their own
-`tsconfig.json` with it commented out. The route decorators need the templates'
-setting ([typescript](/.agents/context/modules/typescript.md#the-base-tsconfig)).
+The same holds for applications: the `tsconfig.json` that `@alliage/typescript`
+copies into an application (`packages/typescript/base-files/tsconfig.json`)
+and the ones of the templates in `dists/` leave `experimentalDecorators`
+commented out, and target `ES2022` so that `tsc` downlevels decorator syntax
+Node.js cannot parse. Keep the two in agreement
+([typescript](/.agents/context/modules/typescript.md#the-base-tsconfig)).
 
 ## Public API
 

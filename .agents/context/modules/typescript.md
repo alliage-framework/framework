@@ -1,6 +1,6 @@
 ---
 name: modules-typescript
-description: 'The TypeScript module: the typescript build task, how --use-typescript re-executes the command through tsx, --watch, ALLIAGE_TS_SERVICES_BASEPATH, and the base tsconfig trap.'
+description: 'The TypeScript module: the typescript build task, how --use-typescript re-executes the command through tsx, --watch, ALLIAGE_TS_SERVICES_BASEPATH, and why the base tsconfig targets ES2022 without legacy decorators.'
 ---
 
 # TypeScript
@@ -52,14 +52,30 @@ package and of every package whose tests run it (`rest-api`)
 ## The base tsconfig
 
 Installing the module copies `base-files/tsconfig.json` to the application's
-`tsconfig.json`. That file sets `experimentalDecorators` and
-`emitDecoratorMetadata`, while the route decorators of `@alliage/webserver`
-are standard decorators and break under `experimentalDecorators`
-([decorators](/.agents/context/project/conventions.md#decorators)). The
-templates of `dists/` carry their own `tsconfig.json` with both options
-commented out, so generated applications are fine; an application that
-installs the module by hand and adds the web server gets the incompatible
-setting. Treat the two files as needing to agree when touching either.
+`tsconfig.json`. Two of its settings go together and must not be changed
+separately:
+
+- `experimentalDecorators` and `emitDecoratorMetadata` are **commented out**.
+  The route decorators of `@alliage/webserver` are standard decorators and
+  throw under `experimentalDecorators`
+  ([decorators](/.agents/context/project/conventions.md#decorators)).
+- `target` (and `lib`) is **`ES2022`**, not `ESNext`. With standard decorators
+  and an `ESNext` target, `tsc` leaves the `@decorator` syntax in the emitted
+  JavaScript, which Node.js cannot parse: the compiled application dies with
+  `SyntaxError: Invalid or unexpected token` on the first decorated class,
+  while `--use-typescript` keeps working because `tsx` transforms it. `ES2022`
+  makes `tsc` downlevel the decorators.
+
+The file used to enable the legacy decorators with an `ESNext` target, which
+compiled but broke the web server's routes; only the templates escaped it by
+shipping their own `tsconfig.json`. The templates of `dists/` still carry
+their own copy: keep the decorator options and the target of the two in
+agreement.
+
+The typescript integration suite covers this — it compiles a `@Service` class
+with the copied file and runs the output — and snapshots the copied file, so a
+change of `base-files/tsconfig.json` needs the snapshot updated
+(`pnpm --filter @alliage/typescript test:integration -u`).
 
 ## Related
 
