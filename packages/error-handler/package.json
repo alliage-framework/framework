@@ -1,0 +1,43 @@
+{
+  "name": "@alliage/error-handler",
+  "version": "0.1.0-beta.8",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Error handling module for Alliage",
+  "files": [
+    "README.md",
+    "dist",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alliage-framework/core.git"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/core/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/core#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": []
+  },
+  "peerDependencies": {
+    "@alliage/framework": "^1.0.0-beta.3"
+  },
+  "dependencies": {
+    "chalk": "^5.4.1"
+  },
+  "devDependencies": {
+    "json-schema-to-ts": "^3.1.1"
+  }
+}

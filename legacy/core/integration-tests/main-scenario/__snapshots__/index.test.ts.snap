@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Main scenario > should install correctly all the modules by updating the alliage-modules.json and copying the configuration files 1`] = `
+"tasks: []
+"
+`;
+
+exports[`Main scenario > should install correctly all the modules by updating the alliage-modules.json and copying the configuration files 2`] = `
+"basePath: 'src'
+paths: [
+  'services/**/*'
+]"
+`;
