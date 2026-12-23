@@ -10,6 +10,7 @@ export default class WebserverExpressModule extends AbstractLifeCycleAwareModule
     defineService('webserver-express-adapter', ExpressAdapter, [
       parameter(config),
       instanceOf(EventManager),
+      parameter('environment'),
     ]),
   ];
 }

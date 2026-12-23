@@ -441,6 +441,101 @@ ezJ2DuJUnGLk5wyLyEau5cQ=
       });
     });
 
+    describe('requests that must not go through', () => {
+      const calls: string[] = [];
+
+      class OverlappingController extends AbstractController {
+        @Delete('/items/:id')
+        deleteOne(req: Request, res: Response) {
+          calls.push(`deleteOne(${req.getParams().id})`);
+          res.setBody('one');
+        }
+
+        @Delete('/items/all')
+        deleteAll(_req: Request, res: Response) {
+          calls.push('deleteAll');
+          res.setBody('all');
+        }
+
+        @Get('/secret')
+        secret(_req: Request, res: Response) {
+          calls.push('secret');
+          res.setBody('secret');
+        }
+
+        @Get('/failure')
+        failure() {
+          throw new Error('internal detail');
+        }
+      }
+
+      // What an Express authentication middleware does: it gives an error to "next"
+      const GuardMiddleware = createNativeMiddleware(
+        (req: http.IncomingMessage, _res: http.ServerResponse, next: (error?: Error) => void) =>
+          next(req.headers.authorization ? undefined : new Error('Unauthorized')),
+      );
+
+      async function request(method: 'get' | 'delete', path: string, env?: string) {
+        const requestPort = await getPort();
+        const a = new ExpressAdapter({ settings: {} }, new EventManager(), env);
+        a.initialize({
+          controllers: [new OverlappingController()],
+          middlewares: path === '/secret' ? [new GuardMiddleware()] : [],
+          options: { port: requestPort },
+        });
+        await a.start({ port: requestPort });
+        try {
+          return await axios[method](`http://localhost:${requestPort}${path}`, {
+            validateStatus: () => true,
+          });
+        } finally {
+          await a.stop();
+        }
+      }
+
+      beforeEach(() => {
+        calls.length = 0;
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      });
+
+      it('should not run the action when a native middleware gives an error to "next"', async () => {
+        const res = await request('get', '/secret');
+
+        expect(res.status).toEqual(500);
+        expect(calls).toEqual([]);
+      });
+
+      it('should only run the action of the first route matching the request', async () => {
+        const res = await request('delete', '/items/all');
+
+        expect(res.data).toEqual('one');
+        expect(calls).toEqual(['deleteOne(all)']);
+      });
+
+      it('should not send the stack trace of an unhandled error', async () => {
+        const res = await request('get', '/failure');
+
+        expect(res.status).toEqual(500);
+        expect(res.data).not.toContain('internal detail');
+        expect(res.data).not.toContain('at ');
+      });
+
+      it('should send the stack trace of an unhandled error in the "development" environment', async () => {
+        const res = await request('get', '/failure', 'development');
+
+        expect(res.status).toEqual(500);
+        expect(res.data).toContain('internal detail');
+      });
+
+      it('should not keep the requests and the responses in memory', () => {
+        // A request does not always reach the last handler: only weak references let them go
+        const { requests, responses } = adapter as unknown as Record<string, unknown>;
+
+        expect(requests).toBeInstanceOf(WeakMap);
+        expect(responses).toBeInstanceOf(WeakMap);
+      });
+    });
+
     describe('#getName', () => {
       it('should return the name of the adapter', () => {
         expect(adapter.getName()).toEqual(`express-${EXPRESS_VERSION}`);

@@ -43,11 +43,17 @@ export class ExpressAdapter extends AbstractAdapter {
 
   private serverStarted = false;
 
-  private requests = new Map<NativeRequest, Request>();
+  // Weak: a request that never reaches the last handler (unhandled error, native middleware
+  // answering by itself, aborted connection) must not be kept in memory
+  private requests = new WeakMap<NativeRequest, Request>();
 
-  private responses = new Map<NativeResponse, Response>();
+  private responses = new WeakMap<NativeResponse, Response>();
 
-  constructor(config: Config, eventManager: EventManager) {
+  constructor(
+    config: Config,
+    eventManager: EventManager,
+    private env = 'production',
+  ) {
     super();
     this.eventManager = eventManager;
     this.config = config;
@@ -57,6 +63,9 @@ export class ExpressAdapter extends AbstractAdapter {
   getName = () => ADAPTER_NAME;
 
   initialize({ middlewares, controllers, options }: InitializeParameters) {
+    // Express reads NODE_ENV, which nothing sets in an Alliage application, and answers an
+    // unhandled error with its stack trace unless its "env" is "production"
+    this.app.set('env', this.env === 'development' ? 'development' : 'production');
     Object.entries(this.config.settings).forEach(([key, value]) => this.app.set(key, value));
 
     const [preMiddlewares, postMiddlewares] = middlewares.reduce(
@@ -88,6 +97,11 @@ export class ExpressAdapter extends AbstractAdapter {
           async (req: NativeRequest, res: NativeResponse, next: NextFunction) => {
             const request = this.getRequest(req);
             const response = this.getResponse(res);
+            // Only the first route matching the request runs its action
+            if (request.getExtraPayload('controller_matched')) {
+              next();
+              return;
+            }
             request.setExtraPayload('controller_matched', true);
             try {
               if (!response.isFinished()) {
@@ -139,8 +153,7 @@ export class ExpressAdapter extends AbstractAdapter {
 
     this.registerMiddlewares(postMiddlewares);
 
-    // Remove unique Request and Response for the given req and res
-    // and end the response
+    // End the response
     this.app.use(async (req, res) => {
       const response = this.getResponse(res);
       const request = this.getRequest(req);
@@ -148,8 +161,6 @@ export class ExpressAdapter extends AbstractAdapter {
       await this.eventManager.emit(
         ...AdapterPostRequestEvent.getParams(request, response, ADAPTER_NAME),
       );
-      this.removeRequest(req);
-      this.removeResponse(res);
     });
 
     this.server = options.isSecured
@@ -230,14 +241,6 @@ export class ExpressAdapter extends AbstractAdapter {
               handler(req, res, next),
       );
     });
-  }
-
-  private removeRequest(req: NativeRequest) {
-    this.requests.delete(req);
-  }
-
-  private removeResponse(res: NativeResponse) {
-    this.responses.delete(res);
   }
 
   private getRequest(req: NativeRequest) {

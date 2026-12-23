@@ -55,6 +55,34 @@ describe('webserver-express/middleware/native-middleware', () => {
       });
     });
 
+    describe('outcome of the native middleware', () => {
+      function createContext() {
+        const dummyNativeResponse = ({ on: () => undefined } as unknown) as NativeResponse;
+        return new Context(
+          new Request(({} as unknown) as NativeRequest),
+          new Response(dummyNativeResponse),
+          'test-adapter',
+        );
+      }
+
+      it('should resolve when the middleware calls "next" without argument', async () => {
+        const NativeMiddleware = createNativeMiddleware(
+          (_req: NativeRequest, _res: NativeResponse, next: NextFunction) => next(),
+        );
+
+        await expect(new NativeMiddleware().apply(createContext())).resolves.toBeUndefined();
+      });
+
+      it('should reject with the error the middleware gives to "next"', async () => {
+        const error = new Error('Unauthorized');
+        const NativeMiddleware = createNativeMiddleware(
+          (_req: NativeRequest, _res: NativeResponse, next: NextFunction) => next(error),
+        );
+
+        await expect(new NativeMiddleware().apply(createContext())).rejects.toBe(error);
+      });
+    });
+
     describe('complex use case', () => {
       class DummyDependency1 extends AbstractMiddleware {
         getRequestPhase = () => REQUEST_PHASE.POST_CONTROLLER;

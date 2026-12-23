@@ -62,7 +62,11 @@ settings:
 
 ### Express Settings
 
-The `settings` object accepts any valid Express.js application settings. Common settings include:
+The `settings` object accepts any valid Express.js application settings.
+
+The `env` setting follows the environment the application runs in (`--env`): `development` in the `development` environment, `production` in every other one. In `production`, an error that no middleware handles is answered with a bare `500 Internal Server Error`; in `development`, Express adds the stack trace to the response. Set `env` here only to override that.
+
+Common settings include:
 
 ```yaml
 settings:
@@ -81,7 +85,7 @@ settings:
   env: production              # Environment mode
   
   # Trust proxy settings
-  trust proxy: true            # Trust proxy headers
+  trust proxy: 1               # Trust the headers set by one reverse proxy (never `true`: any client could then choose its own IP)
   
   # JSON parsing
   json escape: true            # Escape JSON responses
@@ -189,6 +193,11 @@ The `REQUEST_PHASE` enum defines when the middleware executes:
 #### Return Value
 
 Returns an `AbstractMiddleware` instance that can be registered with the Alliage service loader and will be automatically integrated into the request processing pipeline.
+
+#### Errors and early responses
+
+- When the Express middleware calls `next(error)` — which is how authentication, CSRF or body-size middlewares refuse a request — the error is thrown in the pipeline: the controller does not run, and the error goes to your error middlewares, like an error thrown by any other middleware.
+- When it answers by itself without calling `next` (a rate limiter returning `429`, `cors` answering a preflight request), the request ends there: the remaining middlewares, the controller and the `POST_REQUEST` event are skipped.
 
 #### Usage Patterns
 
@@ -447,8 +456,8 @@ settings:
   json escape: true
   json spaces: 0
   
-  # Trust reverse proxy
-  trust proxy: true
+  # Trust one reverse proxy (not `true`, which trusts the headers of any client)
+  trust proxy: 1
   
   # Set environment
   env: production
