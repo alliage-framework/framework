@@ -15,9 +15,8 @@ export default defineConfig([
       // Not part of the workspace yet
       'dists/**',
       'website/**',
-      // Generated or intentionally invalid code
+      // Generated code
       'packages/rest-api/src/generated/**',
-      'packages/rest-api/src/__tests__/fixtures/**',
     ],
   },
   { files: ['**/*.{js,mjs,cjs,ts}'], plugins: { js }, extends: ['js/recommended'] },
@@ -32,6 +31,24 @@ export default defineConfig([
           argsIgnorePattern: '^_',
           caughtErrorsIgnorePattern: '^_',
           ignoreRestSiblings: true,
+        },
+      ],
+    },
+  },
+  {
+    // oRPC stays behind the RestEngine interface, so that it can be replaced without touching the rest
+    files: ['packages/rest-api/**'],
+    ignores: ['packages/rest-api/src/engine/orpc/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@orpc/*'],
+              message: 'Only packages/rest-api/src/engine/orpc may import oRPC.',
+            },
+          ],
         },
       ],
     },

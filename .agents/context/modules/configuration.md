@@ -59,8 +59,8 @@ with the Zod issues (`code`, `path`, `message`) in `errors`.
 The same library validates what else modules declare: the builder's
 [task parameters](/.agents/context/modules/builder.md#parameters) and the
 [manifest and installation procedures](/.agents/context/modules/module-installer.md#installation-procedures).
-Ajv is only left in `rest-api`, for requests and responses, whose JSON schemas
-are generated from TypeScript types.
+The requests and responses of a REST API are validated against Zod schemas
+too: the ones of its [contracts](/.agents/context/web/rest-api.md#contracts-and-actions).
 
 Procedure: [add-config-option](/.agents/skills/add-config-option/SKILL.md).
 

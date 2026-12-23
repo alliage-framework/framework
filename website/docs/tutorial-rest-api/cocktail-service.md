@@ -94,20 +94,13 @@ Now inject both services into your controller:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
+import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
-import { createHttpError } from "@alliage/rest-api";
+import { AbstractController } from "@alliage/webserver";
+
+import { getMealPairing } from "../contracts/meal-pairing.js";
 import MealService from "../services/meal.service.js";
 import CocktailService from "../services/cocktail.service.js";
-
-export interface MealPairing {
-  meal: string;
-  cocktail: string;
-}
-
-export interface MealPairingQuery {
-  ingredient: string;
-}
 
 // Inject both meal and cocktail services
 @Service("meal_pairing_controller", [
@@ -122,25 +115,23 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  @Get("/api/meal-pairing")
-  async getMealPairing(
-    request: AbstractRequest<unknown, MealPairingQuery>
-  ): Promise<MealPairing> {
-    const { ingredient } = request.getQuery();
-    
+  @Implement(getMealPairing)
+  async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+    const { ingredient } = query;
+
     // Fetch both meal and cocktail data
     const meal = await this.mealService.getRandomMealWithIngredient(ingredient);
     // For now, we'll use a hardcoded ingredient for cocktails
     // Smart pairing logic comes in the next section
     const cocktail = await this.cocktailService.getRandomCocktailWithIngredient("Rum");
-    
+
     if (meal === null || cocktail === null) {
       throw createHttpError(404, {
         message: `No meal found with provided ingredient`,
         ingredient,
       });
     }
-    
+
     return {
       meal: meal.name,
       cocktail: cocktail.name,
@@ -148,6 +139,8 @@ export default class MealPairingController extends AbstractController {
   }
 }
 ```
+
+The contract does not change: the endpoint still looks the same from the outside.
 
 ## Understanding multiple service injection
 

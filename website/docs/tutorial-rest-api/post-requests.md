@@ -31,27 +31,50 @@ Content-Type: application/json
 }
 ```
 
+## Update the contract
+
+Once again, the change starts in the contract: the method, the path, and where the ingredient comes from.
+
+```typescript title="src/contracts/meal-pairing.ts"
+import { defineContract } from "@alliage/rest-api";
+import { z } from "zod";
+
+export const getMealPairing = defineContract({
+  method: "POST",
+  path: "/api/meal-pairing",
+  summary: "Suggests a cocktail to pair with a meal",
+  body: z.object({
+    // Validation works the same way with request bodies
+    ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+  }),
+  response: z.object({
+    meal: z.string(),
+    cocktail: z.string(),
+  }),
+  errors: {
+    404: {
+      description: "No meal contains the given ingredient",
+      schema: z.object({
+        message: z.string(),
+        ingredient: z.string(),
+      }),
+    },
+  },
+});
+```
+
 ## Update the controller
 
-Modify your controller to use POST with request body:
+The controller reads the ingredient from the `body` of its input:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
+import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Post } from "@alliage/webserver";
-import { createHttpError } from "@alliage/rest-api";
+import { AbstractController } from "@alliage/webserver";
+
+import { getMealPairing } from "../contracts/meal-pairing.js";
 import MealPairingService from "../services/meal-pairing.service.js";
-
-export interface MealPairing {
-  meal: string;
-  cocktail: string;
-}
-
-// Define request body interface
-export interface MealPairingBody {
-  // Validation works the same way with request bodies
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-}
 
 @Service("meal_pairing_controller", [instanceOf(MealPairingService)])
 export default class MealPairingController extends AbstractController {
@@ -59,24 +82,20 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  // Changed from @Get to @Post, removed URL parameter
-  @Post("/api/meal-pairing")
-  async getMealPairing(
-    // Changed to use request body instead of URL parameters
-    request: AbstractRequest<unknown, unknown, MealPairingBody>
-  ): Promise<MealPairing> {
+  @Implement(getMealPairing)
+  async getMealPairing({ body }: ActionInput<typeof getMealPairing>) {
     // Extract from request body instead of URL parameters
-    const { ingredient } = request.getBody();
-    
+    const { ingredient } = body;
+
     const mealPairing = await this.mealPairingService.getMealPairing(ingredient);
-    
+
     if (mealPairing === null) {
       throw createHttpError(404, {
         message: `No meal found with provided ingredient`,
         ingredient,
       });
     }
-    
+
     return {
       meal: mealPairing.meal,
       cocktail: mealPairing.cocktail,
@@ -87,33 +106,32 @@ export default class MealPairingController extends AbstractController {
 
 ## Understanding request body changes
 
-### HTTP method change
+### Contract changes
 ```typescript
-// Before: GET request
-@Get("/api/meal-pairing/:ingredient")
+// Before: GET request with a URL parameter
+method: "GET",
+path: "/api/meal-pairing/:ingredient",
+params: z.object({
+  ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+}),
 
-// After: POST request
-@Post("/api/meal-pairing")
-```
-
-### Type parameter changes
-```typescript
-// Request type generics: <URLParams, QueryParams, RequestBody>
-
-// Before: URL parameters
-AbstractRequest<MealPairingParams, unknown, unknown>
-
-// After: Request body
-AbstractRequest<unknown, unknown, MealPairingBody>
+// After: POST request with a body
+method: "POST",
+path: "/api/meal-pairing",
+body: z.object({
+  ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+}),
 ```
 
 ### Data extraction
 ```typescript
 // Before: URL parameters
-const { ingredient } = request.getParams();
+async getMealPairing({ params }: ActionInput<typeof getMealPairing>) {
+  const { ingredient } = params;
 
 // After: Request body
-const { ingredient } = request.getBody();
+async getMealPairing({ body }: ActionInput<typeof getMealPairing>) {
+  const { ingredient } = body;
 ```
 
 ## Test POST requests

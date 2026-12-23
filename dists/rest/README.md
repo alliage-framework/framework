@@ -25,7 +25,9 @@ This distribution comes loaded with four powerful components for REST API develo
 
 Ready to build your REST API? Start by exploring your main entry point:
 
-📁 **[`src/controllers/main.ts`](./src/processes/main.ts)** - Your API's starting point
+📁 **[`src/contracts/hello.ts`](./src/contracts/hello.ts)** - The contract of your first endpoint: its route, what it accepts and what it returns
+
+📁 **[`src/controllers/main.ts`](./src/controllers/main.ts)** - The controller implementing that contract
 
 ### 🔥 Development Mode
 
@@ -55,7 +57,6 @@ yarn alliage:build
 
 📂 **What gets generated:**
 - `dist/` folder with your compiled, production-ready code
-- `alliage-rest-api-metadata.json` file for OpenAPI schema generation
 
 ### 🚀 Production Mode
 
@@ -92,9 +93,10 @@ yarn test:integration
 ## 🚀 Key Features
 
 ### 📝 Automatic OpenAPI Documentation
-- **Zero-config documentation** - Your API schema is generated automatically
+- **Contract-first** - Declare each endpoint once, with [Zod](https://zod.dev) schemas, and implement it in a controller
+- **Validated for you** - Requests and responses are checked against their contract
 - **Interactive specs** - Browse and test your endpoints directly
-- **Always up-to-date** - Documentation stays in sync with your code
+- **Always up-to-date** - The OpenAPI schema is generated from the contracts your code implements
 
 ---
 

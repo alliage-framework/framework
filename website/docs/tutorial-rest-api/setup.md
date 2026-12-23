@@ -24,7 +24,6 @@ The Alliage CLI generates a comprehensive project with everything you need:
 
 ```
 my-meal-api/
-├── .alliage-rest-api-metadata.json  # OpenAPI generation metadata
 ├── .gitignore                       # Git ignore patterns
 ├── .scripts/install.js              # Installation script
 ├── alliage-modules.json             # Module configuration
@@ -38,43 +37,71 @@ my-meal-api/
 │   └── webserver.yaml             # Webserver configuration
 ├── integration-tests/              # Integration test setup
 ├── package.json                    # Dependencies and scripts
-├── src/controllers/                # Your API controllers
-│   ├── __tests__/main.test.ts     # Unit tests
-│   └── main.ts                    # Sample controller
+├── src/
+│   ├── contracts/                 # The contracts of your endpoints
+│   │   └── hello.ts               # Sample contract
+│   └── controllers/               # Your API controllers
+│       ├── __tests__/main.test.ts # Unit tests
+│       └── main.ts                # Sample controller
 ├── tsconfig.json                  # TypeScript configuration
 └── vitest.config.ts              # Test configuration
 ```
 
 ## Key architecture concepts
 
+### Contracts: what your endpoints look like
+
+Every endpoint starts with a **contract**: a declaration of its route, of what it accepts and of what it returns, written with [Zod](https://zod.dev) schemas. Here's the generated sample contract:
+
+```typescript title="src/contracts/hello.ts"
+import { defineContract } from "@alliage/rest-api";
+import { z } from "zod";
+
+export const sayHello = defineContract({
+  method: "GET",
+  path: "/api/hello/:name",
+  summary: "Says hello to someone",
+  params: z.object({
+    name: z.string().regex(/^[a-zA-Z]+$/),
+  }),
+  query: z.object({
+    lang: z.enum(["en", "fr"]).optional(),
+  }),
+  response: z.object({
+    message: z.string(),
+  }),
+});
+```
+
+**Key concepts about contracts:**
+
+- **Route**: `method` and `path` say which requests the endpoint answers
+- **Input**: one schema for each part of the request:
+  - **Route parameters** (`:name` in the URL) in `params`
+  - **Query parameters** (`?lang=en`) in `query`
+  - **Request body** (JSON payload) in `body`
+- **Output**: `response` describes what the endpoint returns
+- **Single source of truth**: Alliage validates the requests and the responses against the contract, and documents the endpoint from it
+
 ### Controllers: your API endpoints
 
-Controllers handle HTTP requests and responses. Here's what the generated sample controller looks like:
+Controllers implement the contracts. Here's what the generated sample controller looks like:
 
 ```typescript title="src/controllers/main.ts"
+import { ActionInput, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
+import { AbstractController } from "@alliage/webserver";
 
-interface Params {
-  /**
-   * @pattern "^[a-zA-Z]+$"
-   */
-  name: string;
-}
-
-interface Query {
-  lang?: "en" | "fr";
-}
+import { sayHello } from "../contracts/hello.js";
 
 @Service("main_controller")
 export default class MainController extends AbstractController {
-  @Get("/api/hello/:name")
-  async main(request: AbstractRequest<Params, Query>) {
-    const { lang = "en" } = request.getQuery();
-    const { name } = request.getParams();
+  @Implement(sayHello)
+  async main({ params, query }: ActionInput<typeof sayHello>) {
+    const { lang = "en" } = query;
 
     return {
-      message: translations[lang].message(name),
+      message: translations[lang].message(params.name),
     };
   }
 }
@@ -84,12 +111,9 @@ export default class MainController extends AbstractController {
 
 - **Controller Class**: Extends `AbstractController`
 - **Service Registration**: `@Service("main_controller")` registers the controller in the DI container
-- **HTTP Verb Decorators**: `@Get()`, `@Post()`, `@Put()`, `@Delete()`, `@Patch()` map routes to methods
-- **Type-Safe Requests**: `AbstractRequest<Params, Query, Body>` provides type safety for:
-  - **Route parameters** (`:name` in the URL)
-  - **Query parameters** (`?lang=en`)
-  - **Request body** (JSON payload)
-- **Flexible Return Types**: Controllers can return scalars, objects, or arrays (automatically serialized to JSON)
+- **Contract Implementation**: `@Implement(sayHello)` makes the method answer the route of the contract
+- **Type-Safe Input**: `ActionInput<typeof sayHello>` gives the method the validated `params`, `query` and `body` of the request, typed from the contract
+- **Checked Return Value**: the method must return what the `response` of the contract declares (automatically serialized to JSON)
 
 ### Configuration system
 
@@ -106,7 +130,7 @@ api:
 
 ### Automatic OpenAPI generation
 
-Your TypeScript interfaces automatically generate OpenAPI documentation. No manual specification writing needed!
+Your contracts automatically generate OpenAPI documentation. No manual specification writing needed!
 
 ## Install dependencies
 
@@ -139,7 +163,7 @@ Expected response from the API:
 The development setup includes:
 
 - **🔥 Hot Reload**: Automatically restarts when you change files
-- **📚 Live Documentation**: OpenAPI specs update as you modify code
+- **📚 Live Documentation**: OpenAPI specs update as you modify your contracts
 - **🧪 Test Suite**: Run tests with `yarn test:unit`
 - **🔍 Type Checking**: Full TypeScript support with strict checking
 

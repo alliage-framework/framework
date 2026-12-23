@@ -7,8 +7,6 @@ describe("config", () => {
   describe("main", () => {
     const config = {
       schema: { enable: true, path: "/api/specs" },
-      metadata: { sources: ["src/controllers/**/*.ts"], path: ".alliage-rest-api-metadata.json" },
-      development: { disableMetadataGeneration: false },
       validation: {
         requests: { enable: true },
         responses: { enable: true, errors: { returnErrors: false, statusCode: 500 } },

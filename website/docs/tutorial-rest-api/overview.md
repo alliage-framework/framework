@@ -15,7 +15,7 @@ By the end of this tutorial, you'll have created a production-ready REST API tha
 - 🍹 **Retrieves cocktail information** from TheCocktailDB API  
 - 🧠 **Intelligently pairs meals with cocktails** based on cuisine and category
 - ✅ **Validates input** with clear error messages
-- 📚 **Auto-generates OpenAPI documentation** from your TypeScript types
+- 📚 **Auto-generates OpenAPI documentation** from the contracts of your endpoints
 - 🧪 **Includes comprehensive tests** (unit and integration)
 - 🏗️ **Follows clean architecture** with proper separation of concerns
 
@@ -26,9 +26,9 @@ This tutorial demonstrates **real-world Alliage development** including:
 - **🎯 REST API architecture** - Controllers, services, and dependency injection
 - **🌐 External API integration** - Fetching and processing data from third-party APIs
 - **🧠 Business logic implementation** - Smart meal-to-cocktail pairing algorithms
-- **🔒 Input validation** - Type-safe validation with automatic error handling
+- **🔒 Input validation** - Contracts written with Zod, validated for you with automatic error handling
 - **🧪 Testing strategy** - Both unit tests and integration tests with mock servers
-- **📖 Documentation generation** - Automatic OpenAPI specs from TypeScript types
+- **📖 Documentation generation** - Automatic OpenAPI specs from your contracts
 - **⚙️ Configuration management** - Environment-based configuration for different contexts
 
 ## Prerequisites

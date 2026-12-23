@@ -12,7 +12,7 @@ project ([create-app-cli](/.agents/context/distribution/create-app-cli.md)):
 |---|---|---|
 | `standard` | — | a `main` process printing a greeting |
 | `web` | `webserver`, `webserver-express` | a controller, `run web` |
-| `rest` | the above + `rest-api` | a typed controller, OpenAPI generation in the build |
+| `rest` | the above + `rest-api` | a contract and the controller implementing it |
 
 Each has `src/` with one example and its unit test, `config/`, an
 `alliage-modules.json` listing its modules, an integration test using the
