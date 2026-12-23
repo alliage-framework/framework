@@ -148,15 +148,15 @@ export const config = defineConfig('webserver', schema);
 // MyModule.ts
 import { AbstractLifeCycleAwareModule, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
 import { ServiceContainer, parameter } from '@alliage/di';
-import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
 import { config } from './config.js';
 import { MyService } from './MyService.js';
 
 export default class MyModule extends AbstractLifeCycleAwareModule {
+  // Loads and validates config/webserver.yaml
+  provides = [config];
+
   getEventHandlers() {
     return {
-      // Loads and validates config/webserver.yaml
-      [CONFIG_EVENTS.LOAD]: loadConfig(config),
       [INIT_EVENTS.POST_INIT]: (event: LifeCycleInitEvent) => {
         const { port } = event.getServiceContainer().getParameter(config); // port: number
       }
@@ -174,6 +174,8 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
 ```
 
 In TypeScript, the configuration is typed as what the schema produces, without writing the type or the name a second time: `parameter(config, (c) => c.prot)` does not compile. This is the recommended way for a module to read its own configuration.
+
+Listing the definition in `provides` is what loads the file, and what lets an application that installs the module write `parameter('webserver.port')` with the same type: the name comes from the `alliage-modules.d.ts` file generated in the application. A module that does not extend `AbstractLifeCycleAwareModule` can subscribe the handler itself with `[CONFIG_EVENTS.LOAD]: loadConfig(config)`.
 
 The definition also exposes `name`, `schema`, `validator` and `eventHandlers` (its `CONFIG_EVENTS.LOAD` handler, which is what `loadConfig(config)` returns).
 

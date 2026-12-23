@@ -1,8 +1,3 @@
-import {
-  CONFIG_EVENTS,
-  ConfigLoadEvent,
-  loadConfig,
-} from "@alliage/config-loader";
 import { defineService, instanceOf, parameter } from "@alliage/di";
 import {
   INIT_EVENTS,
@@ -44,6 +39,8 @@ import { CORSMiddleware } from "./middleware/cors-middleware.js";
 
 export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   provides = [
+    mainConfig,
+    openapiSpecsConfig,
     defineService("rest-metadata-manager", MetadataManager, [
       parameter("environment"),
       parameter(mainConfig, (config) => config.metadata.sources),
@@ -88,7 +85,6 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
 
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: this.handleConfigLoadEvent,
       [INIT_EVENTS.POST_INIT]: this.handlePostInitEvent,
       [ADAPTER_EVENTS.PRE_REQUEST]: this.handlePreRequest,
       [ADAPTER_EVENTS.POST_CONTROLLER]: this.handlePostController,
@@ -96,11 +92,6 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       [ADAPTER_EVENTS.SERVER_STARTED]: this.handleServerStarted,
     };
   }
-
-  handleConfigLoadEvent = (event: ConfigLoadEvent) => {
-    loadConfig(mainConfig)(event);
-    loadConfig(openapiSpecsConfig)(event);
-  };
 
   handlePostInitEvent = (event: LifeCycleInitEvent) => {
     const serviceContainer = event.getServiceContainer();

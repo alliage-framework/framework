@@ -113,7 +113,7 @@ serviceContainer.registerService('user_repository', UserRepository, [
 serviceContainer.registerService('user_repository', UserRepository, [instanceOf(DatabaseService)]);
 ```
 
-`instanceOf()` and `allInstancesOf()` know the type they resolve to, and so does `service()`, from the [`ServiceRegistry`](#typed-names). `parameter()` does not yet, and is accepted for any parameter: only its position is checked.
+`instanceOf()` and `allInstancesOf()` know the type they resolve to, and so does `service()`, from the [`ServiceRegistry`](#typed-names). `parameter()` is typed from the [`ParameterRegistry`](#typed-names) in the same way.
 
 #### JavaScript Example:
 
@@ -384,7 +384,7 @@ const firstAllowedOrigin = serviceContainer.getParameter('allowed_origins[0]');
 // A parameter declared in the ParameterRegistry is typed
 const environment = serviceContainer.getParameter('environment'); // string
 
-// A parameter that is not declared is typed `any`; give its type explicitly
+// A parameter that is not declared needs its type given explicitly
 const apiKey = serviceContainer.getParameter<string>('api_key');
 
 // Get a nested parameter
@@ -535,6 +535,7 @@ Things to know:
     }
   }
   ```
+- **Parameter names follow the same rules.** The configuration of every installed module is in the `ParameterRegistry` (`parameter('webserver.port')`), and a name that is not is a compile error. The content of `config/parameters.yaml` is free-form, so every `parameters.…` path compiles; [describe it](../parameters-loader#typing-your-parameters) to get its types. A parameter you set yourself with `setParameter()` is declared like a service, in `interface ParameterRegistry`.
 - A module registered by a local path, and what a module registers imperatively in `registerServices()`, are not in the generated file.
 - The registry is the same for every environment: a service of a development-only module is accepted in code that runs in production.
 
@@ -565,7 +566,7 @@ serviceContainer.getParameter('environment');    // string
 parameter('environment.name');                   // compile error: no such path
 ```
 
-`environment` is the only name it declares for now. A name it does not declare stays usable and is typed `any`, so pass the type yourself (`getParameter<string>('api_key')`) or let the constructor of your service give it. `ParameterValue<'some.path'>` gives the type of a path.
+On its own it only declares `environment`. In an application, the generated `alliage-modules.d.ts` adds the configuration of every installed module (see [Typed names](#typed-names)), so `parameter('webserver.port')` is a number. A name it does not declare is a compile error: pass the type yourself (`getParameter<string>('api_key')`), declare the name, or use the getter form. `ParameterValue<'some.path'>` gives the type of a path.
 
 In both forms, optional values lose their `undefined`: reading a parameter that is not set throws an `UnknownParameterError` instead of returning.
 

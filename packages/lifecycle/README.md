@@ -478,7 +478,7 @@ The `AbstractLifecycleAwareModule` extends `AbstractModule` to simplify listenin
 
 You can use it instead of `AbstractModule` when creating your modules by implementing:
 
-- `provides` _(optional)_: The list of what the module brings to the application, each described once as a value: its services ([`defineService`](../di#defineservicename-string-constructor-class-dependencies-dependency)) and its configurations. The services are registered for you before `registerServices()` is called, and the applications that install the module get their names typed from this list ([typed names](../di#typed-names))
+- `provides` _(optional)_: The list of what the module brings to the application, each described once as a value: its services ([`defineService`](../di#defineservicename-string-constructor-class-dependencies-dependency)) and its configurations. The services are registered for you before `registerServices()` is called, the configuration files are loaded, and the applications that install the module get their names typed from this list ([typed names](../di#typed-names))
 - `getEventHandlers()`: Returns event listeners mapped to event types
 - `registerServices(serviceContainer: ServiceContainer, env: string)` _(optional)_: Registers services or sets parameters in the service container, for what cannot be listed in `provides` (a service that depends on the environment, for example). What is registered here has no typed name in the applications
 

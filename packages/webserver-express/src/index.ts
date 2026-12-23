@@ -1,4 +1,3 @@
-import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
 import { defineService, instanceOf, parameter } from '@alliage/di';
 import { EventManager, AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 
@@ -7,17 +6,12 @@ import { config } from './config.js';
 
 export default class WebserverExpressModule extends AbstractLifeCycleAwareModule {
   provides = [
+    config,
     defineService('webserver-express-adapter', ExpressAdapter, [
       parameter(config),
       instanceOf(EventManager),
     ]),
   ];
-
-  getEventHandlers() {
-    return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(config),
-    };
-  }
 }
 
 export * from './config.js';

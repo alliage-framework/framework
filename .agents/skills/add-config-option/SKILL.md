@@ -34,7 +34,8 @@ An option is public API: once published, applications have it in their
    `export const config = defineConfig(CONFIG_NAME, schema)` in
    `src/config.ts`
    ([why a definition](/.agents/context/modules/configuration.md#declaring-a-configuration));
-   `[CONFIG_EVENTS.LOAD]: loadConfig(config)` in `getEventHandlers()`;
+   `config` in the module's `provides` (it loads the file and types the
+   parameter name in applications);
    `base-files` in the `files` of `package.json`; a `copyFiles` entry and
    `@alliage/config-loader` in the `alliageManifest`;
    `@alliage/config-loader` as peer and dev dependency; `zod` as a dependency.
