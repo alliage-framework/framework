@@ -298,7 +298,7 @@ export default class MyProcess extends AbstractProcess {
 }
 ```
 
-The `terminate` method is called whether the process stopped naturally or not and receives:
+The `terminate` method is called once, whether the process stopped naturally or not: signals and errors received while it is running are ignored. If it throws, the error is printed and the process exits with code `1`. It receives:
 - `args`: Arguments passed to the Alliage run script
 - `env`: The execution environment
 - `signal`: The reason for shutdown

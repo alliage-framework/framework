@@ -74,27 +74,40 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
     await eventManager.emit(preExecuteEvent.getType(), preExecuteEvent);
     const computedProcess = preExecuteEvent.getProcess();
 
+    let isStopping = false;
     const handleStop = async (signal: SIGNAL, payload: SignalPayload) => {
-      await eventManager.emit(
-        ...PreTerminateEvent.getParams(
-          computedProcess,
-          processArgs,
-          signal,
-          payload,
-          event.getEnv(),
-        ),
-      );
-      await computedProcess.terminate(processArgs, event.getEnv(), signal, payload);
-      await eventManager.emit(
-        ...PostTerminateEvent.getParams(
-          computedProcess,
-          processArgs,
-          signal,
-          payload,
-          event.getEnv(),
-        ),
-      );
-      process.exit(SUCCESSFUL_SIGNALS.includes(signal) ? 0 : 1);
+      // The process is terminated once: a second signal must not start it over
+      if (isStopping) {
+        return;
+      }
+      isStopping = true;
+      let exitCode = SUCCESSFUL_SIGNALS.includes(signal) ? 0 : 1;
+      try {
+        await eventManager.emit(
+          ...PreTerminateEvent.getParams(
+            computedProcess,
+            processArgs,
+            signal,
+            payload,
+            event.getEnv(),
+          ),
+        );
+        await computedProcess.terminate(processArgs, event.getEnv(), signal, payload);
+        await eventManager.emit(
+          ...PostTerminateEvent.getParams(
+            computedProcess,
+            processArgs,
+            signal,
+            payload,
+            event.getEnv(),
+          ),
+        );
+      } catch (error) {
+        // Nothing else would end the process: the error would come back here and be ignored
+        console.error(error);
+        exitCode = 1;
+      }
+      process.exit(exitCode);
     };
     process.on('SIGINT', () => handleStop(SIGNAL.SIGINT, {}));
     process.on('SIGTERM', () => handleStop(SIGNAL.SIGTERM, {}));

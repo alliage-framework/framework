@@ -46,6 +46,11 @@ export default class MainProcess extends AbstractProcess {
   exactly that; `terminate()` is where it closes the server.
 - `terminate()` runs on every exit path, signals included: release resources
   there, not after `execute()`.
+- **It runs once.** While a process is being terminated, another signal or
+  error is ignored: starting the termination over made `terminate()` fail
+  (a server cannot be closed twice), which came back as an unhandled rejection.
+  An error thrown by the termination itself is printed and the process exits
+  with code 1.
 - An uncaught error anywhere in the process goes through `terminate()` and
   exit code 1; printing it is the
   [error handler](/.agents/context/modules/error-handler.md)'s job, a separate
