@@ -67,6 +67,20 @@ describe('create-app-cli/create-app', () => {
   const getInstallCalls = () =>
     vi.mocked(execSync).mock.calls.filter(([command]) => / install$/.test(command));
 
+  it('should clone the repository in a new private directory by default', async () => {
+    const directory = path.join(workDir, 'app-default-temp-dir');
+    const mkdtempSpy = vi.spyOn(fs, 'mkdtemp');
+
+    await createApp({ ...options, tempDir: undefined, dist: 'standard', directory });
+
+    expect(mkdtempSpy).toHaveBeenCalledWith(path.join(os.tmpdir(), 'create-alliage-app-'));
+    const tempDir = await mkdtempSpy.mock.results[0].value;
+    expect(path.dirname(tempDir)).toEqual(os.tmpdir());
+    expect(await fs.pathExists(tempDir)).toBe(false);
+    expect(await fs.readFile(path.join(directory, 'src/index.ts'), 'utf8')).toEqual('standard');
+    mkdtempSpy.mockRestore();
+  });
+
   it('should create the project from the distribution and the common files', async () => {
     const directory = path.join(workDir, 'app');
 
