@@ -1,5 +1,4 @@
 import path from 'path';
-import os from 'os';
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -45,10 +44,11 @@ describe('create-app-cli', () => {
         repoUrl: 'https://github.com/alliage-framework/framework.git',
         branch: 'beta',
         distsPath: 'dists',
-        tempDir: path.join(os.tmpdir(), 'create-alliage-app'),
         install: true,
       }),
     );
+    // Left to createApp(), which makes a directory of its own
+    expect(vi.mocked(createApp).mock.calls[0][0].tempDir).toBeUndefined();
     expect(logSpy).toHaveBeenNthCalledWith(1, '⚙️  Installing "rest" distribution...');
     expect(logSpy).toHaveBeenNthCalledWith(
       2,

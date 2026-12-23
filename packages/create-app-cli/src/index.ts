@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import path from 'path';
-import os from 'os';
 
 import yargs from 'yargs';
 
@@ -40,7 +39,8 @@ async function main() {
           })
           .option('tempDir', {
             type: 'string',
-            default: path.join(os.tmpdir(), 'create-alliage-app'),
+            describe:
+              "Directory in which the repository is temporarily cloned (a new one in the system's temporary directory by default)",
           })
           .option('install', {
             type: 'boolean',

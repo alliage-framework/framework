@@ -29,7 +29,7 @@ dependencies are installed with the first package manager available among `yarn`
 | `--repoUrl`    | `https://github.com/alliage-framework/framework.git` | Git repository containing the distributions              |
 | `--branch`     | `beta`                                               | Branch of the repository to use                          |
 | `--distsPath`  | `dists`                                              | Directory of the repository containing the distributions |
-| `--tempDir`    | `<os temp dir>/create-alliage-app`                   | Directory in which the repository is temporarily cloned  |
+| `--tempDir`    | a new directory in `<os temp dir>`                   | Directory in which the repository is temporarily cloned  |
 | `--no-install` |                                                      | Do not install the dependencies                          |
 
 To use your own distributions, point `--repoUrl` to your repository and set `--distsPath` to the

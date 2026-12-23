@@ -18,7 +18,11 @@ It is not an Alliage module: no manifest, no dependency on the framework.
 `src/index.ts` parses the arguments; `src/create-app.ts` does the work, so
 that it can be tested without a CLI:
 
-1. clones `--repoUrl` at `--branch` into `--tempDir` with `--depth 1`, and —
+1. clones `--repoUrl` at `--branch` into a temporary directory with
+   `--depth 1`: a new one made with `mkdtemp` unless `--tempDir` is given
+   (what is cloned is then run by the package manager, so on a shared machine
+   it must not be a directory with a known name that someone else could
+   prepare), and —
    unless `--distsPath` is `.` — `--filter=blob:none --sparse` followed by
    `git sparse-checkout set <distsPath>`, so only the templates are downloaded
    from this repository;
