@@ -18,6 +18,14 @@ the root `vitest.config.ts`, which also holds the coverage settings. Globals
 are enabled. A module is tested by calling its event handlers with a mocked
 service container and event manager — no kernel is started.
 
+- **Coverage must stay at 100%** (statements, branches, functions, lines):
+  the thresholds in the root `vitest.config.ts` fail `pnpm test:unit`, and so
+  the CI, below that. They are global, measured over `packages/*/src`, so
+  coverage only makes sense on the whole run — `--coverage` with a single
+  `--project` or file fails the thresholds by construction; the per-package
+  `test:unit` scripts run without coverage for that reason. New code comes
+  with its tests; a line that genuinely cannot be exercised gets a
+  `/* v8 ignore … */` comment saying why, as the existing ones do.
 - A package's imports of **other** packages resolve to their `dist`
   ([the stale-dist trap](/.agents/context/project/commands.md#the-stale-dist-trap)).
 - `packages/webserver` aliases its own name to `src/index.ts` in its Vitest

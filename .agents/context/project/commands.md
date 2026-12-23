@@ -25,7 +25,7 @@ download needs network access to `spec.openapis.org`.
 ```bash
 pnpm build             # nx run-many -t build on packages/*, dependency order, cached
 pnpm lint              # ESLint, whole repo (lint:fix applies fixes)
-pnpm test:unit         # Vitest, every package, with coverage
+pnpm test:unit         # Vitest, every package, with coverage (fails under 100%)
 pnpm test:integration  # builds what is needed, then each integration suite, one at a time
 pnpm test:dists        # scaffolds each template of dists/ with the built packages
 pnpm test              # lint + build + unit + integration

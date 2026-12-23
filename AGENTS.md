@@ -114,6 +114,7 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
   at the latest on `INIT`); fetch them from `POST_INIT` on.
 - **`dists/` ships to users from `beta` as is**, outside the workspace, on
   published versions. `packages/rest-api/src/generated/` is never committed.
+- **Unit coverage stays at 100%**; `pnpm test:unit` fails below it.
 - **Releases only through the Release workflow.** No manual `version`,
   `CHANGELOG.md`, tag or `npm publish`.
 

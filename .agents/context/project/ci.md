@@ -21,8 +21,10 @@ All in `.github/workflows/`.
 2. `pnpm --filter @alliage/rest-api download-openapi-schema` — the schema is
    not committed ([why](/.agents/context/web/rest-api.md#the-generated-openapi-schema)).
 3. `pnpm docs:check`, `pnpm lint`, `pnpm build`.
-4. `pnpm test:unit`, then the coverage upload to Codecov (`fail_ci_if_error`
-   is off, so a missing token does not fail the job).
+4. `pnpm test:unit` — which fails under 100% coverage
+   ([testing](/.agents/context/project/testing.md#unit-tests)) — then the
+   coverage upload to Codecov (`fail_ci_if_error` is off, so a missing token
+   does not fail the job).
 5. `pnpm test:integration`, then `pnpm test:dists`.
 
 It runs everything on every push rather than only what a change affects: the
