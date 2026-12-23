@@ -73,9 +73,22 @@ the validation actually runs.
 - A valid response body is replaced by the validated one, which only holds
   what the schema declares.
 - An invalid **response** is the server's fault: an `INVALID_RESPONSE` event is
-  emitted and the response is **sent as it is**, unless
-  `validation.responses.errors.returnErrors` is on, in which case an error with
-  the configured status (`500`) and the validation errors replaces it.
+  emitted and an error with the configured status (`500`) replaces it. It is
+  **never sent as it is**: validation is also what removes the properties the
+  contract does not declare, so letting an invalid response through would
+  expose them. `validation.responses.errors.returnErrors` only decides whether
+  the error holds the validation errors or `{ message: "Internal error" }`.
+- **The JSON body parser has a size limit**, `maxBodySize` (1 MiB when the
+  configuration does not set it; the default is applied in the service
+  definition because a parameter getter must not return `undefined`). It runs
+  before routing, for every request: a body is refused with `413` from its
+  `Content-Length` when there is one, and while being read otherwise.
+- The schema middleware only answers `schema.path` and what is under
+  `schema.path + '/'`, not every path starting with the same characters. It
+  streams the Swagger UI files with `pipeline`, which also settles when the
+  client goes away — with `pipe`, the middleware never returned and the file
+  stayed open.
+- With `allowedOrigins`, every response carries `Vary: Origin`.
 
 Two config files: `config/rest-api.yaml` and `config/rest-api-openapi-specs.yaml`
 (the static part of the OpenAPI document: `info`, `servers`…; paths are

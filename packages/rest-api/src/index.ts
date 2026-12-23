@@ -22,7 +22,10 @@ import { RestEngine } from "./engine/interface.js";
 import { ORPCEngine } from "./engine/orpc/index.js";
 import { createHttpError } from "./error.js";
 import { ErrorMiddleware } from "./middleware/error-middleware.js";
-import { JSONParserMiddleware } from "./middleware/json-parser-middleware.js";
+import {
+  DEFAULT_MAX_BODY_SIZE,
+  JSONParserMiddleware,
+} from "./middleware/json-parser-middleware.js";
 import { SchemaGenerator } from "./service/schema-generator.js";
 import {
   RestAPIInvalidRequestEvent,
@@ -48,13 +51,19 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       allInstancesOf(AbstractController),
       parameter(openapiSpecsConfig),
     ]),
-    defineService("rest-json-parser-middleware", JSONParserMiddleware),
+    defineService("rest-json-parser-middleware", JSONParserMiddleware, [
+      parameter(
+        mainConfig,
+        (config) => config.maxBodySize ?? DEFAULT_MAX_BODY_SIZE
+      ),
+    ]),
     defineService("rest-error-middleware", ErrorMiddleware, [
       instanceOf(EventManager),
       parameter("environment"),
     ]),
     defineService("rest-cors-middleware", CORSMiddleware, [
-      parameter(mainConfig, (config) => config.allowedOrigins),
+      // Not `undefined`, which the container reads as a missing parameter
+      parameter(mainConfig, (config) => config.allowedOrigins ?? []),
     ]),
     defineService("rest-schema-middleware", SchemaMiddleware, [
       instanceOf(SchemaGenerator),
@@ -206,7 +215,8 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       // The validated body only holds what the contract declares
       response.setBody(result.value as object);
     } else {
-      const { returnErrors } = this.config.validation.responses.errors;
+      const { returnErrors, statusCode } =
+        this.config.validation.responses.errors;
       const invalidResponseEvent = new RestAPIInvalidResponseEvent(
         contract,
         response,
@@ -216,13 +226,13 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
         invalidResponseEvent.getType(),
         invalidResponseEvent
       );
-      // @TODO log error
-      if (returnErrors) {
-        throw createHttpError(
-          this.config.validation.responses.errors.statusCode,
-          invalidResponseEvent.getErrors()
-        );
-      }
+      // Never sent as it is: it may hold what the contract does not declare
+      throw createHttpError(
+        statusCode,
+        returnErrors
+          ? invalidResponseEvent.getErrors()
+          : { message: "Internal error" }
+      );
     }
 
     const postValidateResponseEvent = new RestAPIPostValidateResponseEvent(

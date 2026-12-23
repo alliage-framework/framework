@@ -97,6 +97,19 @@ describe("Main scenario", () => {
       expect(res.data).toEqual({ message: "Hello John, you are 26" });
     });
 
+    it("should refuse a body larger than the limit", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .post(
+          "/api/hello/John",
+          { age: 26, padding: "a".repeat(1024 * 1024) },
+          { validateStatus: () => true }
+        );
+
+      expect(res.status).toEqual(413);
+      expect(res.data).toEqual({ message: "Payload too large" });
+    });
+
     it("should return an error when the body is invalid", async () => {
       const res = await webserverSandbox
         .getClient()
@@ -193,6 +206,7 @@ describe("Main scenario", () => {
             "X-Custom-Header-1, X-Custom-Header-2",
           "access-control-allow-methods": "GET, POST, PUT, DELETE",
           "access-control-max-age": "4800",
+          vary: "Origin",
         })
       );
     });

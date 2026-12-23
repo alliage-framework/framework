@@ -11,9 +11,16 @@ export function addAccessControlHeaders(
   response: AbstractResponse,
   corsConfigs: Config["allowedOrigins"]
 ) {
+  if (!corsConfigs?.length) {
+    return;
+  }
+  // The headers depend on the origin of the request: a shared cache must not
+  // serve the response made for one origin to another
+  response.append("Vary", "Origin");
+
   const reqOrigin = request.getHeader("Origin");
 
-  const originCorsConfig = corsConfigs?.find(
+  const originCorsConfig = corsConfigs.find(
     ({ origin }) => origin === reqOrigin
   );
 

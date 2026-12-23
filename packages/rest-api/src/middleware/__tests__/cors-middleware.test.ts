@@ -11,6 +11,7 @@ import { CORSMiddleware } from "../cors-middleware.js";
 function createDummyResponse() {
   const response = {
     setHeader: vi.fn(),
+    append: vi.fn(),
   } as unknown as AbstractResponse;
   return response;
 }

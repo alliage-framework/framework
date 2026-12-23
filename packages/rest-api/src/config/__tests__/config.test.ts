@@ -19,6 +19,7 @@ describe("config", () => {
       const withOrigins = {
         ...config,
         allowedOrigins: [{ origin: "*" }, { origin: "a.com", methods: ["GET"], maxAge: 60, headers: [] }],
+        maxBodySize: 2048,
       };
       expect(mainSchema.parse(withOrigins)).toEqual(withOrigins);
     });
@@ -27,6 +28,8 @@ describe("config", () => {
       expect(mainSchema.safeParse({ ...config, schema: undefined }).success).toBe(false);
       expect(mainSchema.safeParse({ ...config, schema: { enable: "yes", path: "/" } }).success).toBe(false);
       expect(mainSchema.safeParse({ ...config, allowedOrigins: [{}] }).success).toBe(false);
+      expect(mainSchema.safeParse({ ...config, maxBodySize: "1mb" }).success).toBe(false);
+      expect(mainSchema.safeParse({ ...config, maxBodysize: 2048 }).success).toBe(false);
       expect(mainSchema.safeParse({ ...config, unknown: true }).success).toBe(false);
       expect(
         mainSchema.safeParse({ ...config, validation: { ...config.validation, request: {} } }).success
