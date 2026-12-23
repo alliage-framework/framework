@@ -94,6 +94,6 @@ export default class ConfigurationLoaderModule extends AbstractLifeCycleAwareMod
   };
 }
 
-export { loadConfig } from './helpers.js';
+export { loadConfig, defineConfig, ConfigDefinition } from './helpers.js';
 export * from './events.js';
 export * from './validators/index.js';

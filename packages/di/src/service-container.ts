@@ -2,6 +2,7 @@ import {
   Class,
   Constructor,
   Dependency,
+  ParameterDefinition,
   DepsFor,
   service,
   DEPENDENCY,
@@ -9,6 +10,9 @@ import {
   allInstancesOf,
   parameter,
   ParameterGetter,
+  ParameterPath,
+  ParameterRegistry,
+  ParameterValue,
   ServiceDefinition,
   ServiceRegistry,
 } from './dependencies.js';
@@ -109,12 +113,15 @@ export class ServiceContainer {
     return this;
   }
 
-  public setParameter(name: string, value: Parameter) {
+  public setParameter<N extends string>(
+    name: N,
+    value: N extends keyof ParameterRegistry ? ParameterRegistry[N] : Parameter,
+  ) {
     this.throwIfFrozen();
     if (this.parameterBag.has(name)) {
       throw new AlreadyExistingParameterError(`The parameter "${name}" already exists`);
     }
-    this.parameterBag.set(name, value);
+    this.parameterBag.set(name, value as Parameter);
 
     return this;
   }
@@ -131,8 +138,14 @@ export class ServiceContainer {
     return this.getDependency(allInstancesOf(ctor));
   }
 
-  public getParameter<T = Parameter>(path: string) {
-    return this.getDependency<T>(parameter(path));
+  // The type is read from the ParameterRegistry; `getParameter<T>(path)`
+  // still overrides it, for a parameter that is not declared there.
+  public getParameter<T>(definition: ParameterDefinition<T>): Exclude<T, undefined>;
+  public getParameter<T = never, P extends string = string>(
+    path: ParameterPath<P>,
+  ): [T] extends [never] ? ParameterValue<P> : T;
+  public getParameter(path: string | ParameterDefinition<unknown>) {
+    return this.getDependency(parameter(path as string));
   }
 
   public getDependency<T = unknown>(dependency: Dependency<T>): T {
@@ -183,7 +196,7 @@ export class ServiceContainer {
           return acc;
         },
         {} as { [key: string]: Parameter },
-      ),
+      ) as unknown as ParameterRegistry,
     );
 
     if (res === undefined) {

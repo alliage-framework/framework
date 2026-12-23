@@ -1,4 +1,8 @@
-import { ConfigLoadEvent } from './events.js';
+import { ParameterDefinition } from '@alliage/di';
+import { z } from 'zod';
+
+import { CONFIG_EVENTS, ConfigLoadEvent } from './events.js';
+import { validate } from './validators/zod.js';
 
 const ENV_VARIABLE_REGEXP = /^\$\((.*)\)$/;
 const ENV_VARIABLE_PARAMS_REGEXP = /^([A-Z0-9_]+)(:([a-z]+))?(\?(.*))?$/;
@@ -68,8 +72,46 @@ export function injectEnvVariables(configFilePath: string, config: unknown, path
   return config;
 }
 
-export function loadConfig(fileName: string, validator: (configPath: string, config: unknown) => unknown) {
+/**
+ * A configuration, declared once: the name of its file (and of the parameter
+ * it becomes) and the validator its type comes from.
+ */
+export interface ConfigDefinition<N extends string = string, T = unknown>
+  extends ParameterDefinition<T> {
+  readonly kind: 'config';
+  readonly name: N;
+  validator(configPath: string, config: unknown): T;
+  /** What loads the configuration, for whoever subscribes the definition as a whole. */
+  readonly eventHandlers: { [CONFIG_EVENTS.LOAD]: (loadEvent: ConfigLoadEvent) => void };
+}
+
+/**
+ * Declares the configuration `config/<name>.yaml`, validated by a Zod schema.
+ * The result is given to `loadConfig()` to load the file, and to `parameter()`
+ * or `getParameter()` of `@alliage/di` to read it, typed as the schema's output.
+ */
+export function defineConfig<const N extends string, S extends z.ZodType>(
+  name: N,
+  schema: S,
+): ConfigDefinition<N, z.output<S>> {
+  const validator = validate(schema);
+  return {
+    kind: 'config',
+    name,
+    validator,
+    eventHandlers: { [CONFIG_EVENTS.LOAD]: loadConfig(name, validator) },
+  };
+}
+
+type Validator = (configPath: string, config: unknown) => unknown;
+
+export function loadConfig(definition: ConfigDefinition): (loadEvent: ConfigLoadEvent) => void;
+export function loadConfig(fileName: string, validator: Validator): (loadEvent: ConfigLoadEvent) => void;
+export function loadConfig(config: string | ConfigDefinition, validator?: Validator) {
+  if (typeof config !== 'string') {
+    return config.eventHandlers[CONFIG_EVENTS.LOAD];
+  }
   return (loadEvent: ConfigLoadEvent) => {
-    loadEvent.addConfig({ fileName, validator });
+    loadEvent.addConfig({ fileName: config, validator: validator as Validator });
   };
 }

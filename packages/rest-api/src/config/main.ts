@@ -1,3 +1,4 @@
+import { defineConfig } from "@alliage/config-loader";
 import { z } from "zod";
 
 export const CONFIG_NAME = "rest-api";
@@ -37,5 +38,7 @@ export const schema = z.strictObject({
     }),
   }),
 });
+
+export const config = defineConfig(CONFIG_NAME, schema);
 
 export type Config = z.infer<typeof schema>;

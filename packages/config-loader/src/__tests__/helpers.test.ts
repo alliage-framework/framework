@@ -4,8 +4,10 @@ import {
   EnvVariableSyntaxError,
   UnprocessableEnvVariableError,
 } from '../helpers';
-import { loadConfig } from '..';
-import { ConfigLoadEvent } from '../events';
+import { z } from 'zod';
+
+import { loadConfig, defineConfig, ConfigurationSchemaValidationError } from '..';
+import { CONFIG_EVENTS, ConfigLoadEvent } from '../events';
 import { describe, it, expect, beforeAll } from 'vitest';
 
 describe('configuration-loader/helpers', () => {
@@ -160,7 +162,40 @@ describe('configuration-loader/helpers', () => {
     });
   });
 
+  describe('#defineConfig', () => {
+    const definition = defineConfig('dummyFileName', z.strictObject({ port: z.number() }));
+
+    it('should describe the configuration and validate it with the schema', () => {
+      expect(definition).toEqual({
+        kind: 'config',
+        name: 'dummyFileName',
+        validator: expect.any(Function),
+        eventHandlers: { [CONFIG_EVENTS.LOAD]: expect.any(Function) },
+      });
+      expect(definition.validator('/conf/file/path', { port: 80 })).toEqual({ port: 80 });
+      expect(() => definition.validator('/conf/file/path', { port: '80' })).toThrow(
+        ConfigurationSchemaValidationError,
+      );
+    });
+
+    it('should carry the CONFIG_EVENTS.LOAD event handler that loads it', () => {
+      const event = new ConfigLoadEvent();
+
+      definition.eventHandlers[CONFIG_EVENTS.LOAD](event);
+
+      expect(event.getConfigs()).toEqual([
+        { fileName: 'dummyFileName', validator: definition.validator },
+      ]);
+    });
+  });
+
   describe('#loadConfig', () => {
+    it('should return the CONFIG_EVENTS.LOAD event handler of a definition', () => {
+      const definition = defineConfig('dummyFileName', z.strictObject({}));
+
+      expect(loadConfig(definition)).toBe(definition.eventHandlers[CONFIG_EVENTS.LOAD]);
+    });
+
     it('should create a CONFIG_EVENTS.LOAD event handler adding a new configuration', () => {
       const dummyValidator = () => {};
       const eventHandler = loadConfig('dummyFileName', dummyValidator);

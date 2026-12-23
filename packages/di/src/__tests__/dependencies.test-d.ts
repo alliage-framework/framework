@@ -67,7 +67,7 @@ describe('dependency-injection/types', () => {
             ParameterDependency<string>,
             InstanceOfDependency<Mailer>,
             AllInstancesOfDependency<Mailer[]>,
-            ReturnType<typeof parameter>,
+            ParameterDependency<any>,
           ]
         >
       >().toEqualTypeOf<[string, Mailer, Mailer[], any]>();

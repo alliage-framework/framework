@@ -34,6 +34,7 @@ Update your `package.json` to include `@alliage/config-loader` as a peer depende
 Create `src/config.ts` to define the configuration schema:
 
 ```typescript
+import { defineConfig } from "@alliage/config-loader";
 import { z } from "zod";
 
 // Name of the configuration file
@@ -49,9 +50,14 @@ export const schema = z.strictObject({
   database: z.string(),
 });
 
+// The configuration itself: its file name, its schema and its type
+export const config = defineConfig(CONFIG_NAME, schema);
+
 // TypeScript type inferred from the schema
 export type Config = z.infer<typeof schema>;
 ```
+
+`defineConfig` returns a value that stands for the configuration. The module uses it to load the file, and later to read the configuration with the type the schema produces, so the schema is the only place where the configuration is described.
 
 ## Updating the module
 
@@ -60,16 +66,13 @@ Update `src/index.ts` to load and validate the configuration:
 ```typescript
 import { AbstractLifeCycleAwareModule } from "@alliage/lifecycle";
 import { ServiceContainer } from "@alliage/di";
-import { CONFIG_EVENTS, loadConfig, validators } from "@alliage/config-loader";
-import { CONFIG_NAME, schema } from "./config.js";
+import { CONFIG_EVENTS, loadConfig } from "@alliage/config-loader";
+import { config } from "./config.js";
 
 export default class MongoDBModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(
-        CONFIG_NAME,
-        validators.zod(schema)
-      ),
+      [CONFIG_EVENTS.LOAD]: loadConfig(config),
     };
   }
   

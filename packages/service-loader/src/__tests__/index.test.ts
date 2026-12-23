@@ -6,10 +6,10 @@ import { INITIALIZATION_CONTEXT, Arguments } from '@alliage/framework';
 
 import { EventManager, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
 import { ServiceContainer, service } from '@alliage/di';
-import { validators, loadConfig, CONFIG_EVENTS } from '@alliage/config-loader';
+import { CONFIG_EVENTS } from '@alliage/config-loader';
 
 import ServiceLoaderModule from '..';
-import { schema, CONFIG_NAME, Config } from '../config';
+import { config, CONFIG_NAME, Config } from '../config';
 import { Service } from '../decorators';
 import {
   SERVICE_LOADER_EVENTS,
@@ -19,7 +19,6 @@ import {
   ServiceLoaderAfterAllEvent,
 } from '../events';
 
-vi.mock('@alliage/config-loader');
 vi.mock('glob', () => ({ glob: vi.fn() }));
 
 describe('service-loader', () => {
@@ -28,18 +27,10 @@ describe('service-loader', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to CONFIG_EVENTS.LOAD and INIT_EVENTS.POST_INIT events', () => {
-        const validateMockReturnValue = () => {};
-        const loadConfigMockReturnValue = () => {};
-        (validators.zod as unknown as MockInstance).mockReturnValueOnce(validateMockReturnValue);
-        (loadConfig as unknown as MockInstance).mockReturnValueOnce(loadConfigMockReturnValue);
-
         expect(module.getEventHandlers()).toEqual({
-          [CONFIG_EVENTS.LOAD]: loadConfigMockReturnValue,
+          [CONFIG_EVENTS.LOAD]: config.eventHandlers[CONFIG_EVENTS.LOAD],
           [INIT_EVENTS.INIT]: module.handleInit,
         });
-
-        expect(validators.zod).toHaveBeenCalledWith(schema);
-        expect(loadConfig).toHaveBeenCalledWith(CONFIG_NAME, validateMockReturnValue);
       });
     });
 

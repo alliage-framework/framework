@@ -8,9 +8,9 @@ import {
   AbstractLifeCycleAwareModule,
   EventManager,
 } from '@alliage/lifecycle';
-import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { CONFIG_EVENTS, loadConfig } from '@alliage/config-loader';
 
-import { CONFIG_NAME, schema, Config } from './config.js';
+import { config as moduleConfig } from './config.js';
 import { extractServiceDefinition } from './decorators/extractors/index.js';
 import {
   ServiceLoaderBeforeAllEvent,
@@ -23,7 +23,7 @@ import { pathToFileURL } from 'url';
 export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
     return {
-      [CONFIG_EVENTS.LOAD]: loadConfig(CONFIG_NAME, validators.zod(schema)),
+      [CONFIG_EVENTS.LOAD]: loadConfig(moduleConfig),
       [INIT_EVENTS.INIT]: this.handleInit,
     };
   }
@@ -32,7 +32,7 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
 
-    const config = serviceContainer.getParameter<Config>(CONFIG_NAME);
+    const config = serviceContainer.getParameter(moduleConfig);
     const servicesConfig = config;
 
     const beforeAllEvent = new ServiceLoaderBeforeAllEvent(
