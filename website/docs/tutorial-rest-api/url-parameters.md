@@ -23,26 +23,50 @@ GET /api/meal-pairing/pepperoni
 
 This change makes the API more intuitive and follows REST conventions where resources are identified by their path.
 
+## Update the contract
+
+The route and the place of the ingredient are part of the contract, so this is where the change starts:
+
+```typescript title="src/contracts/meal-pairing.ts"
+import { defineContract } from "@alliage/rest-api";
+import { z } from "zod";
+
+export const getMealPairing = defineContract({
+  method: "GET",
+  path: "/api/meal-pairing/:ingredient",
+  summary: "Suggests a cocktail to pair with a meal",
+  params: z.object({
+    // The ingredient now comes from the URL
+    ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+  }),
+  response: z.object({
+    meal: z.string(),
+    cocktail: z.string(),
+  }),
+  errors: {
+    404: {
+      description: "No meal contains the given ingredient",
+      schema: z.object({
+        message: z.string(),
+        ingredient: z.string(),
+      }),
+    },
+  },
+});
+```
+
 ## Update the controller
 
-Modify your controller to use URL parameters instead of query parameters:
+The controller reads the ingredient from the `params` of its input instead of the `query`:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
+import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
-import { createHttpError } from "@alliage/rest-api";
+import { AbstractController } from "@alliage/webserver";
+
+import { getMealPairing } from "../contracts/meal-pairing.js";
 import MealPairingService from "../services/meal-pairing.service.js";
-
-export interface MealPairing {
-  meal: string;
-  cocktail: string;
-}
-
-// Define URL parameters interface
-interface MealPairingParams {
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-}
 
 @Service("meal_pairing_controller", [instanceOf(MealPairingService)])
 export default class MealPairingController extends AbstractController {
@@ -50,24 +74,20 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  // Updated route with URL parameter
-  @Get("/api/meal-pairing/:ingredient")
-  async getMealPairing(
-    // Changed from query parameters to URL parameters
-    request: AbstractRequest<MealPairingParams, unknown>
-  ): Promise<MealPairing> {
+  @Implement(getMealPairing)
+  async getMealPairing({ params }: ActionInput<typeof getMealPairing>) {
     // Extract from URL parameters instead of query parameters
-    const { ingredient } = request.getParams();
-    
+    const { ingredient } = params;
+
     const mealPairing = await this.mealPairingService.getMealPairing(ingredient);
-    
+
     if (mealPairing === null) {
       throw createHttpError(404, {
         message: `No meal found with provided ingredient`,
         ingredient,
       });
     }
-    
+
     return {
       meal: mealPairing.meal,
       cocktail: mealPairing.cocktail,
@@ -80,38 +100,39 @@ export default class MealPairingController extends AbstractController {
 
 ### Route definition
 ```typescript
-@Get("/api/meal-pairing/:ingredient")
+path: "/api/meal-pairing/:ingredient",
 ```
 - **`:ingredient`** defines a URL parameter placeholder
-- The parameter name must match the interface property name
-- Supports validation through TypeScript types
+- The parameter name must match a property of the `params` schema
+- Every parameter of the path must be declared in `params`
 
-### Type definition changes
+### Contract changes
 ```typescript
-// Before: Query parameter interface
-interface MealPairingQuery {
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-}
+// Before: query parameter
+path: "/api/meal-pairing",
+query: z.object({
+  ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+}),
 
-// After: URL parameter interface
-interface MealPairingParams {
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-}
-
-// Request type change
-AbstractRequest<MealPairingParams, unknown>
-//                    ↑ First generic = URL params
-//                              ↑ Second generic = Query params
+// After: URL parameter
+path: "/api/meal-pairing/:ingredient",
+params: z.object({
+  ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+}),
 ```
 
 ### Parameter extraction
 ```typescript
 // Before: Query parameters
-const { ingredient } = request.getQuery();
+async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+  const { ingredient } = query;
 
-// After: URL parameters  
-const { ingredient } = request.getParams();
+// After: URL parameters
+async getMealPairing({ params }: ActionInput<typeof getMealPairing>) {
+  const { ingredient } = params;
 ```
+
+TypeScript guides you: as soon as the contract changes, `query.ingredient` no longer compiles.
 
 ## Test the RESTful endpoints
 
@@ -203,13 +224,11 @@ describe("Main scenario", () => {
             source: "params",  // Changed from "query" to "params"
             errors: [
               {
-                instancePath: "/ingredient",
-                schemaPath: "#/properties/ingredient/enum",
-                keyword: "enum",
-                params: {
-                  allowedValues: ["pepperoni", "lettuce", "rice"],
-                },
-                message: "must be equal to one of the allowed values",
+                code: "invalid_value",
+                values: ["pepperoni", "lettuce", "rice"],
+                path: ["ingredient"],
+                message:
+                  'Invalid option: expected one of "pepperoni"|"lettuce"|"rice"',
               },
             ],
           },
@@ -239,14 +258,21 @@ You can define multiple URL parameters for more complex resource hierarchies:
 
 ```typescript
 // Example: Nested resource structure
-@Get("/api/restaurants/:restaurantId/meals/:ingredient")
-async getMealFromRestaurant(
-  request: AbstractRequest<{
-    restaurantId: string;
-    ingredient: 'pepperoni' | 'lettuce' | 'rice';
-  }, unknown>
-): Promise<MealPairing> {
-  const { restaurantId, ingredient } = request.getParams();
+export const getMealFromRestaurant = defineContract({
+  method: "GET",
+  path: "/api/restaurants/:restaurantId/meals/:ingredient",
+  params: z.object({
+    restaurantId: z.string(),
+    ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+  }),
+  // ... response
+});
+```
+
+```typescript
+@Implement(getMealFromRestaurant)
+async getMealFromRestaurant({ params }: ActionInput<typeof getMealFromRestaurant>) {
+  const { restaurantId, ingredient } = params;
   // ... implementation
 }
 ```
@@ -256,22 +282,26 @@ async getMealFromRestaurant(
 You can use both URL parameters and query parameters together:
 
 ```typescript
-interface MealPairingParams {
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-}
+export const getMealPairing = defineContract({
+  method: "GET",
+  path: "/api/meal-pairing/:ingredient",
+  params: z.object({
+    ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+  }),
+  query: z.object({
+    limit: z.number().optional(),
+    format: z.enum(["json", "xml"]).optional(),
+  }),
+  // ... response
+});
+```
 
-interface MealPairingQuery {
-  limit?: number;
-  format?: 'json' | 'xml';
-}
+```typescript
+@Implement(getMealPairing)
+async getMealPairing({ params, query }: ActionInput<typeof getMealPairing>) {
+  const { ingredient } = params;     // From URL
+  const { limit, format } = query;   // From query string
 
-@Get("/api/meal-pairing/:ingredient")
-async getMealPairing(
-  request: AbstractRequest<MealPairingParams, MealPairingQuery>
-): Promise<MealPairing> {
-  const { ingredient } = request.getParams();     // From URL
-  const { limit, format } = request.getQuery();   // From query string
-  
   // ... implementation
 }
 ```
@@ -311,7 +341,7 @@ Visit http://localhost:8080/api/specs to see:
 ## What we've accomplished
 
 ✅ **Converted to RESTful URL parameters** from query parameters  
-✅ **Maintained full validation** with TypeScript types  
+✅ **Maintained full validation** through the contract  
 ✅ **Updated integration tests** to use new URL structure  
 ✅ **Preserved error handling** with clear validation messages  
 ✅ **Improved API design** following REST conventions  

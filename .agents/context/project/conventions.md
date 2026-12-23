@@ -40,9 +40,9 @@ A module's public surface is more than its exported classes:
 - **event names** (`@process-manager/PROCESS_EVENT/PRE_EXECUTE`) — applications
   and other modules subscribe by string;
 - **service names** registered in the container (`event_manager`,
-  `web-process`, `rest-validator`…);
+  `web-process`, `rest-engine`…);
 - **configuration file names and keys** (`config/webserver.yaml`, `port`);
-- **process and build task names** (`web`, `typescript`, `rest-generate-schema`);
+- **process and build task names** (`web`, `rest:dump-schema`, `typescript`);
 - the **`alliageManifest`** of `package.json`.
 
 Renaming any of them is a breaking change even though TypeScript stays green.
@@ -74,9 +74,10 @@ One `eslint.config.js` at the root. Test files (`**/__tests__/**`,
 `**/integration-tests/**`) have `no-explicit-any`, `no-unsafe-function-type`,
 `no-require-imports` and `prefer-const` turned off, because the former `core`
 and `web` repositories never linted their tests. Not linted at all: `dists/`,
-`website/`, `packages/rest-api/src/generated/` and
-`packages/rest-api/src/__tests__/fixtures/` (controllers that are invalid on
-purpose). Unused variables are allowed when prefixed with `_`.
+`website/` and `packages/rest-api/src/generated/`. Unused variables are allowed
+when prefixed with `_`. In `packages/rest-api`, importing `@orpc/*` is an error
+outside `src/engine/orpc/`
+([why](/.agents/context/web/rest-api.md#orpc-stays-behind-an-interface)).
 
 ## Tests sit next to the code
 

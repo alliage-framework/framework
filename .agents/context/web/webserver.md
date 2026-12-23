@@ -75,9 +75,9 @@ listening to it.
 ## What a change ripples into
 
 `webserver-express` implements these abstractions, `webserver-sandbox` drives
-the process, `rest-api` listens to the events and reads the controllers'
-types, the `web` and `rest` templates and two website tutorials use the public
-API. The three `webserver*` packages are released together
+the process, `rest-api` registers its routes with `addRoute` and listens to
+the events, the `web` and `rest` templates and two website tutorials use the
+public API. The three `webserver*` packages are released together
 ([release groups](/.agents/context/project/releasing.md#release-groups)); their
 cross-package tests are in `integration-tests/web`.
 

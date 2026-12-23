@@ -44,11 +44,10 @@ describe("Main scenario", () => {
           {
             errors: [
               {
-                instancePath: "/lang",
-                keyword: "enum",
-                message: "must be equal to one of the allowed values",
-                params: { allowedValues: ["en", "fr"] },
-                schemaPath: "#/properties/lang/enum",
+                code: "invalid_value",
+                message: 'Invalid option: expected one of "en"|"fr"',
+                path: ["lang"],
+                values: ["en", "fr"],
               },
             ],
             source: "query",

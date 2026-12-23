@@ -10,7 +10,6 @@ export class DumpSchemaProcess extends AbstractProcess {
   getName = () => "rest:dump-schema";
 
   async execute() {
-    await this.schemaGenerator.loadMetadata();
     const schema = await this.schemaGenerator.getSchema();
     process.stdout.write(JSON.stringify(schema, null, 2));
 

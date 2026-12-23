@@ -5,45 +5,58 @@ title: 'Creating a controller'
 
 # Create your first controller
 
-Replace the default controller with our meal pairing functionality and understand Alliage's controller architecture.
+Replace the default endpoint with our meal pairing functionality and understand how contracts and controllers work together.
 
-## Remove the default controller
+## Remove the default endpoint
 
 Start by removing the generated example files:
 
 ```bash
 rm src/controllers/__tests__/main.test.ts
 rm src/controllers/main.ts
+rm src/contracts/hello.ts
+```
+
+## Declare the contract of the endpoint
+
+Before writing any logic, describe the endpoint: its route, what it expects and what it returns.
+
+```typescript title="src/contracts/meal-pairing.ts"
+import { defineContract } from "@alliage/rest-api";
+import { z } from "zod";
+
+export const getMealPairing = defineContract({
+  method: "GET",
+  path: "/api/meal-pairing",
+  summary: "Suggests a cocktail to pair with a meal",
+  // The query parameters our endpoint expects
+  query: z.object({
+    ingredient: z.string(),
+  }),
+  // The structure of our API response
+  response: z.object({
+    meal: z.string(),
+    cocktail: z.string(),
+  }),
+});
 ```
 
 ## Create the meal pairing controller
 
-Create a new controller that will handle meal pairing requests:
+Create a new controller that implements this contract:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
+import { ActionInput, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
+import { AbstractController } from "@alliage/webserver";
 
-// Define the structure of our API response
-export interface MealPairing {
-  meal: string;
-  cocktail: string;
-}
-
-// Define the query parameters our endpoint expects
-export interface MealPairingQuery {
-  ingredient: string;
-}
+import { getMealPairing } from "../contracts/meal-pairing.js";
 
 @Service("meal_pairing_controller")
 export default class MealPairingController extends AbstractController {
-  @Get("/api/meal-pairing")
-  async getMealPairing(
-    // We expect a query parameter called 'ingredient'
-    request: AbstractRequest<unknown, MealPairingQuery>
-    // We return a MealPairing object
-  ): Promise<MealPairing> {
-    // For now, we'll return static data
+  @Implement(getMealPairing)
+  async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+    // `query.ingredient` is available and validated, but for now we'll return static data
     // Real meal data integration comes in the next section
     return {
       meal: "Pizza",
@@ -53,9 +66,46 @@ export default class MealPairingController extends AbstractController {
 }
 ```
 
-## Understanding the controller structure
+## Understanding the contract
 
 Let's break down the key components:
+
+### Route
+
+```typescript
+method: "GET",
+path: "/api/meal-pairing",
+```
+
+The endpoint answers HTTP GET requests to `/api/meal-pairing`. A contract supports all HTTP verbs: `"GET"`, `"POST"`, `"PUT"`, `"PATCH"`, `"DELETE"`…
+
+### Input
+
+```typescript
+query: z.object({
+  ingredient: z.string(),
+}),
+```
+
+A contract can describe three parts of a request, each with a [Zod](https://zod.dev) schema:
+- **`params`**: Route parameters (e.g., `/users/:id` → `{ id: string }`)
+- **`query`**: Query parameters (e.g., `?ingredient=chicken` → `{ ingredient: string }`)
+- **`body`**: Request body (for POST/PUT requests)
+
+We only declare `query`, since we don't have route parameters nor a body (yet).
+
+### Output
+
+```typescript
+response: z.object({
+  meal: z.string(),
+  cocktail: z.string(),
+}),
+```
+
+`response` describes the body of the response. It is used three times: TypeScript checks that your controller returns it, Alliage validates what is actually sent, and the OpenAPI documentation is generated from it.
+
+## Understanding the controller structure
 
 ### Service registration
 
@@ -65,43 +115,25 @@ Let's break down the key components:
 
 This decorator registers the controller in Alliage's dependency injection container. The string identifier `"meal_pairing_controller"` is unique and will be used if you need to inject this controller elsewhere.
 
-### Route mapping
+### Contract implementation
 
 ```typescript
-@Get("/api/meal-pairing")
+@Implement(getMealPairing)
 ```
 
-Maps HTTP GET requests to `/api/meal-pairing` to this method. Alliage supports all HTTP verbs:
-- `@Get()` - GET requests
-- `@Post()` - POST requests  
-- `@Put()` - PUT requests
-- `@Delete()` - DELETE requests
-- `@Patch()` - PATCH requests
+This decorator makes the method the **implementation** of the contract: requests matching the route of the contract are handled by it. There is no route to repeat here — it lives in the contract.
 
 ### Type-safe request handling
 
 ```typescript
-request: AbstractRequest<unknown, MealPairingQuery>
+async getMealPairing({ query }: ActionInput<typeof getMealPairing>)
 ```
 
-The `AbstractRequest` type provides type safety with three generic parameters:
-- **First**: Route parameters (e.g., `/users/:id` → `{ id: string }`)
-- **Second**: Query parameters (e.g., `?ingredient=chicken` → `{ ingredient: string }`)
-- **Third**: Request body (for POST/PUT requests)
+The method receives the **input** declared by the contract: an object with the `params`, the `query` and the `body` of the request, already validated. `ActionInput<typeof getMealPairing>` gives it its type, so `query.ingredient` is known to be a `string`.
 
-We use `unknown` for route parameters since we don't have any (yet), and `MealPairingQuery` for query parameters.
+### Checked return value
 
-### Response types
-
-```typescript
-): Promise<MealPairing>
-```
-
-The return type helps TypeScript understand your API structure and automatically generates OpenAPI documentation. You can return:
-- **Scalars**: `string`, `number`, `boolean`
-- **Objects**: Automatically serialized to JSON
-- **Arrays**: Automatically serialized to JSON
-- **Promises**: For async operations
+The returned value becomes the body of the response, serialized to JSON. If it doesn't match the `response` of the contract — a missing `cocktail`, a number instead of a string — TypeScript refuses to compile.
 
 ## Test your controller
 
@@ -132,15 +164,15 @@ Visit http://localhost:8080/api/specs to see the automatically generated API doc
 
 - The `/api/meal-pairing` endpoint is documented
 - The `ingredient` query parameter is specified as required
-- The response schema matches your `MealPairing` interface
-- The documentation updates automatically as you modify your TypeScript types
+- The response schema matches the `response` of your contract
+- The documentation updates automatically as you modify your contracts
 
 ## Understanding query parameters
 
-The current implementation extracts the ingredient from query parameters:
+The ingredient is read from the query parameters of the input:
 
 ```typescript
-const { ingredient } = request.getQuery();
+const { ingredient } = query;
 ```
 
 Try different ingredients in your requests:
@@ -154,14 +186,13 @@ All requests currently return the same static response. In the next section, we'
 
 ## What we've accomplished
 
-✅ **Created a dedicated controller** for meal pairing functionality  
-✅ **Defined TypeScript interfaces** for request/response types  
-✅ **Mapped HTTP endpoints** to controller methods  
+✅ **Declared the contract** of the meal pairing endpoint  
+✅ **Created a dedicated controller** implementing it  
 ✅ **Implemented type-safe request handling** with query parameters  
-✅ **Generated automatic API documentation** from TypeScript types  
+✅ **Generated automatic API documentation** from the contract  
 
 ## Next steps
 
 Our controller currently returns static data. Let's integrate with TheMealDB API to fetch real meal information based on the ingredient parameter.
 
-**[Integrate external APIs →](/docs/tutorial-rest-api/meal-service)** 
+**[Integrate external APIs →](/docs/tutorial-rest-api/meal-service)**

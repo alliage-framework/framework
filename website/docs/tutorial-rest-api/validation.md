@@ -9,67 +9,53 @@ Add input validation to ensure your API only accepts valid data with clear, stru
 
 ## Understanding Alliage validation
 
-Alliage REST API provides **automatic validation** based on your TypeScript types. This means:
+Alliage REST API **validates every request against the contract** of its endpoint. This means:
 
-- **Type-safe by design** - Validation rules come from your interfaces
+- **One declaration** - The schemas of the contract are the validation rules
 - **Automatic error responses** - Invalid requests return structured error messages
 - **OpenAPI integration** - Validation rules appear in your API documentation
-- **Zero additional code** - No separate validation libraries needed
+- **Type-safe by design** - The types your controller receives come from the same schemas
+
+You have been using it since the first controller: a request without `ingredient` is already rejected. Let's make the rule stricter.
 
 ## Add validation to query parameters
 
-Update your controller to restrict ingredient values:
+Update your contract to restrict ingredient values:
 
-```typescript title="src/controllers/meal-pairing.controller.ts"
-import { instanceOf } from "@alliage/di";
-import { Service } from "@alliage/service-loader";
-import { AbstractController, AbstractRequest, Get } from "@alliage/webserver";
-import { createHttpError } from "@alliage/rest-api";
-import MealPairingService from "../services/meal-pairing.service.js";
+```typescript title="src/contracts/meal-pairing.ts"
+import { defineContract } from "@alliage/rest-api";
+import { z } from "zod";
 
-export interface MealPairing {
-  meal: string;
-  cocktail: string;
-}
-
-export interface MealPairingQuery {
-  // Restrict ingredient to specific values
-  // This creates automatic validation with clear error messages
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-}
-
-@Service("meal_pairing_controller", [instanceOf(MealPairingService)])
-export default class MealPairingController extends AbstractController {
-  constructor(private readonly mealPairingService: MealPairingService) {
-    super();
-  }
-
-  @Get("/api/meal-pairing")
-  async getMealPairing(
-    request: AbstractRequest<unknown, MealPairingQuery>
-  ): Promise<MealPairing> {
-    const { ingredient } = request.getQuery();
-    
-    const mealPairing = await this.mealPairingService.getMealPairing(ingredient);
-    
-    if (mealPairing === null) {
-      throw createHttpError(404, {
-        message: `No meal found with provided ingredient`,
-        ingredient,
-      });
-    }
-    
-    return {
-      meal: mealPairing.meal,
-      cocktail: mealPairing.cocktail,
-    };
-  }
-}
+export const getMealPairing = defineContract({
+  method: "GET",
+  path: "/api/meal-pairing",
+  summary: "Suggests a cocktail to pair with a meal",
+  query: z.object({
+    // Restrict ingredient to specific values
+    // This creates automatic validation with clear error messages
+    ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+  }),
+  response: z.object({
+    meal: z.string(),
+    cocktail: z.string(),
+  }),
+  errors: {
+    404: {
+      description: "No meal contains the given ingredient",
+      schema: z.object({
+        message: z.string(),
+        ingredient: z.string(),
+      }),
+    },
+  },
+});
 ```
 
-## How TypeScript types create validation
+The controller does not change — but `query.ingredient` is now typed `"pepperoni" | "lettuce" | "rice"` instead of `string`.
 
-The TypeScript union type `'pepperoni' | 'lettuce' | 'rice'` automatically creates validation:
+## How the contract creates validation
+
+The `z.enum(["pepperoni", "lettuce", "rice"])` schema is everything Alliage needs:
 
 ### Valid requests
 ```bash
@@ -83,20 +69,17 @@ curl "http://localhost:8080/api/meal-pairing?ingredient=rice"       # ✅ Valid
 curl "http://localhost:8080/api/meal-pairing?ingredient=invalidvalue"  # ❌ Invalid
 ```
 
-Invalid requests return structured error responses:
+Invalid requests return structured error responses, with a `400` status code:
 ```json
 [
   {
     "source": "query",
     "errors": [
       {
-        "instancePath": "/ingredient",
-        "schemaPath": "#/properties/ingredient/enum",
-        "keyword": "enum",
-        "params": {
-          "allowedValues": ["pepperoni", "lettuce", "rice"]
-        },
-        "message": "must be equal to one of the allowed values"
+        "code": "invalid_value",
+        "values": ["pepperoni", "lettuce", "rice"],
+        "path": ["ingredient"],
+        "message": "Invalid option: expected one of \"pepperoni\"|\"lettuce\"|\"rice\""
       }
     ]
   }
@@ -112,13 +95,10 @@ Invalid requests return structured error responses:
     "source": "query",           // Where the error occurred (query, body, params)
     "errors": [                  // Array of validation errors
       {
-        "instancePath": "/ingredient",              // Path to the invalid field
-        "schemaPath": "#/properties/ingredient/enum", // JSON Schema path
-        "keyword": "enum",                          // Validation rule that failed
-        "params": {                                 // Additional validation info
-          "allowedValues": ["pepperoni", "lettuce", "rice"]
-        },
-        "message": "must be equal to one of the allowed values"
+        "code": "invalid_value",                    // Validation rule that failed
+        "values": ["pepperoni", "lettuce", "rice"], // Additional validation info
+        "path": ["ingredient"],                     // Path to the invalid field
+        "message": "Invalid option: expected one of \"pepperoni\"|\"lettuce\"|\"rice\""
       }
     ]
   }
@@ -127,11 +107,10 @@ Invalid requests return structured error responses:
 
 ### Error response fields
 - **`source`**: Indicates where validation failed (`query`, `body`, `params`)
-- **`instancePath`**: JSON path to the field that failed validation
-- **`schemaPath`**: JSON Schema path for debugging
-- **`keyword`**: Type of validation rule (enum, required, pattern, etc.)
-- **`params`**: Additional context about the validation rule
+- **`path`**: Path to the field that failed validation, inside its source
+- **`code`**: Type of validation rule (`invalid_value`, `invalid_type`, `too_small`, etc.)
 - **`message`**: Human-readable error description
+- Other fields give additional context about the rule (`values`, `expected`, `minimum`…)
 
 ## Update integration tests
 
@@ -160,13 +139,11 @@ describe("Main scenario", () => {
             source: "query",
             errors: [
               {
-                instancePath: "/ingredient",
-                schemaPath: "#/properties/ingredient/enum",
-                keyword: "enum",
-                params: {
-                  allowedValues: ["pepperoni", "lettuce", "rice"],
-                },
-                message: "must be equal to one of the allowed values",
+                code: "invalid_value",
+                values: ["pepperoni", "lettuce", "rice"],
+                path: ["ingredient"],
+                message:
+                  'Invalid option: expected one of "pepperoni"|"lettuce"|"rice"',
               },
             ],
           },
@@ -179,39 +156,35 @@ describe("Main scenario", () => {
 
 ## Advanced validation patterns
 
+Anything a [Zod](https://zod.dev) schema can express is validated and documented.
+
 ### Pattern validation
 ```typescript
-export interface MealPairingQuery {
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-  
+query: z.object({
+  ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+
   // Optional field with pattern validation
-  /**
-   * @pattern "^[a-zA-Z0-9]{3,20}$"
-   */
-  userId?: string;
-}
+  userId: z.string().regex(/^[a-zA-Z0-9]{3,20}$/).optional(),
+}),
 ```
 
 ### Number validation
 ```typescript
-export interface MealPairingQuery {
-  ingredient: 'pepperoni' | 'lettuce' | 'rice';
-  
+query: z.object({
+  ingredient: z.enum(["pepperoni", "lettuce", "rice"]),
+
   // Optional numeric constraints
-  /**
-   * @min 1
-   * @max 10
-   */
-  limit?: number;
-}
+  // Query parameters are text: "?limit=5" is converted to a number before being validated
+  limit: z.number().min(1).max(10).optional(),
+}),
 ```
 
 ### Array validation
 ```typescript
-export interface MealPairingQuery {
-  // Multiple ingredients
-  ingredients: ('pepperoni' | 'lettuce' | 'rice')[];
-}
+query: z.object({
+  // Multiple ingredients: ?ingredients[]=rice&ingredients[]=lettuce
+  ingredients: z.array(z.enum(["pepperoni", "lettuce", "rice"])),
+}),
 ```
 
 ## OpenAPI documentation impact
@@ -249,14 +222,14 @@ curl "http://localhost:8080/api/meal-pairing"  # Missing ingredient
 ## Validation benefits
 
 ### Type safety
-- **Compile-time checking** - TypeScript catches type mismatches during development
-- **Runtime validation** - Alliage validates incoming requests against your types
+- **Compile-time checking** - The types of your controller are inferred from the contract
+- **Runtime validation** - Alliage validates incoming requests against the same contract
 - **IDE support** - Autocomplete and error highlighting in your editor
 
 ### Automatic documentation
 - **OpenAPI generation** - Validation rules appear in API documentation
-- **Self-documenting** - Types serve as both validation and documentation
-- **Always up-to-date** - Documentation updates automatically with code changes
+- **Self-documenting** - Contracts serve as both validation and documentation
+- **Always up-to-date** - Documentation updates automatically with contract changes
 
 ### Clear error messages
 - **Structured responses** - Consistent error format across all endpoints
@@ -264,13 +237,13 @@ curl "http://localhost:8080/api/meal-pairing"  # Missing ingredient
 - **Client-friendly** - Easy for frontend applications to parse and display
 
 ### Zero maintenance
-- **No separate validation layer** - Validation rules come from your types
-- **No schema drift** - Validation always matches your actual interfaces
-- **Automatic updates** - Change your types, validation updates automatically
+- **No separate validation layer** - Validation rules come from your contracts
+- **No schema drift** - Types, validation and documentation share one declaration
+- **Automatic updates** - Change the contract, everything else follows
 
 ## What we've accomplished
 
-✅ **Added automatic validation** using TypeScript union types  
+✅ **Added automatic validation** by restricting the contract  
 ✅ **Implemented structured error responses** with detailed validation information  
 ✅ **Updated integration tests** to verify validation behavior  
 ✅ **Generated automatic documentation** with validation rules  

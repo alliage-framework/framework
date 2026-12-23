@@ -1,8 +1,8 @@
 import { AbstractEvent, AbstractWritableEvent } from "@alliage/lifecycle";
 import { AbstractRequest, AbstractResponse } from "@alliage/webserver";
 
-import { ActionMetadata, Metadata } from "./service/metadata-manager.js";
-import { ValidationErrors } from "./service/validator.js";
+import { Contract } from "./contract.js";
+import { ValidationErrors } from "./engine/interface.js";
 import { Config as OpenApiSpecs } from "./config/openapi-specs.js";
 
 export enum REST_API_EVENTS {
@@ -22,15 +22,15 @@ export enum REST_API_EVENTS {
 }
 
 interface RestAPIValidateRequestEventPayload {
-  metadata: ActionMetadata;
+  contract: Contract;
   request: AbstractRequest;
 }
 
 class AbstractValidateRequestEvent<
   P extends RestAPIValidateRequestEventPayload
 > extends AbstractEvent<REST_API_EVENTS, P> {
-  getMetadata() {
-    return Object.freeze(this.getPayload().metadata);
+  getContract() {
+    return Object.freeze(this.getPayload().contract);
   }
 
   getRequest() {
@@ -42,12 +42,12 @@ export type RestAPIPreValidateRequestEventPayload =
   RestAPIValidateRequestEventPayload;
 
 export class RestAPIPreValidateRequestEvent extends AbstractValidateRequestEvent<RestAPIPreValidateRequestEventPayload> {
-  constructor(metadata: ActionMetadata, request: AbstractRequest) {
-    super(REST_API_EVENTS.PRE_VALIDATE_REQUEST, { metadata, request });
+  constructor(contract: Contract, request: AbstractRequest) {
+    super(REST_API_EVENTS.PRE_VALIDATE_REQUEST, { contract, request });
   }
 
-  static getParams(metadata: ActionMetadata, request: AbstractRequest) {
-    return super.getParams(metadata, request);
+  static getParams(contract: Contract, request: AbstractRequest) {
+    return super.getParams(contract, request);
   }
 }
 
@@ -58,11 +58,11 @@ export interface RestAPIInvalidRequestEventPayload
 
 export class RestAPIInvalidRequestEvent extends AbstractValidateRequestEvent<RestAPIInvalidRequestEventPayload> {
   constructor(
-    metadata: ActionMetadata,
+    contract: Contract,
     request: AbstractRequest,
     errors: ValidationErrors[]
   ) {
-    super(REST_API_EVENTS.INVALID_REQUEST, { metadata, request, errors });
+    super(REST_API_EVENTS.INVALID_REQUEST, { contract, request, errors });
   }
 
   getErrors() {
@@ -70,11 +70,11 @@ export class RestAPIInvalidRequestEvent extends AbstractValidateRequestEvent<Res
   }
 
   static getParams(
-    metadata: ActionMetadata,
+    contract: Contract,
     request: AbstractRequest,
     errors: ValidationErrors[]
   ) {
-    return super.getParams(metadata, request, errors);
+    return super.getParams(contract, request, errors);
   }
 }
 
@@ -82,25 +82,25 @@ export type RestAPIPostValidateRequestEventPayload =
   RestAPIValidateRequestEventPayload;
 
 export class RestAPIPostValidateRequestEvent extends AbstractValidateRequestEvent<RestAPIPostValidateRequestEventPayload> {
-  constructor(metadata: ActionMetadata, request: AbstractRequest) {
-    super(REST_API_EVENTS.POST_VALIDATE_REQUEST, { metadata, request });
+  constructor(contract: Contract, request: AbstractRequest) {
+    super(REST_API_EVENTS.POST_VALIDATE_REQUEST, { contract, request });
   }
 
-  static getParams(metadata: ActionMetadata, request: AbstractRequest) {
-    return super.getParams(metadata, request);
+  static getParams(contract: Contract, request: AbstractRequest) {
+    return super.getParams(contract, request);
   }
 }
 
 interface RestAPIValidateResponseEventPayload {
-  metadata: ActionMetadata;
+  contract: Contract;
   response: AbstractResponse;
 }
 
 class AbstractValidateResponseEvent<
   P extends RestAPIValidateResponseEventPayload
 > extends AbstractEvent<REST_API_EVENTS, P> {
-  getMetadata() {
-    return Object.freeze(this.getPayload().metadata);
+  getContract() {
+    return Object.freeze(this.getPayload().contract);
   }
 
   getResponse() {
@@ -112,12 +112,12 @@ export type RestAPIPreValidateResponseEventPayload =
   RestAPIValidateResponseEventPayload;
 
 export class RestAPIPreValidateResponseEvent extends AbstractValidateResponseEvent<RestAPIPreValidateResponseEventPayload> {
-  constructor(metadata: ActionMetadata, response: AbstractResponse) {
-    super(REST_API_EVENTS.PRE_VALIDATE_RESPONSE, { metadata, response });
+  constructor(contract: Contract, response: AbstractResponse) {
+    super(REST_API_EVENTS.PRE_VALIDATE_RESPONSE, { contract, response });
   }
 
-  static getParams(metadata: ActionMetadata, response: AbstractResponse) {
-    return super.getParams(metadata, response);
+  static getParams(contract: Contract, response: AbstractResponse) {
+    return super.getParams(contract, response);
   }
 }
 
@@ -128,11 +128,11 @@ export interface RestAPIInvalidResponseEventPayload
 
 export class RestAPIInvalidResponseEvent extends AbstractValidateResponseEvent<RestAPIInvalidResponseEventPayload> {
   constructor(
-    metadata: ActionMetadata,
+    contract: Contract,
     response: AbstractResponse,
     errors: ValidationErrors[]
   ) {
-    super(REST_API_EVENTS.INVALID_RESPONSE, { metadata, response, errors });
+    super(REST_API_EVENTS.INVALID_RESPONSE, { contract, response, errors });
   }
 
   getErrors() {
@@ -140,11 +140,11 @@ export class RestAPIInvalidResponseEvent extends AbstractValidateResponseEvent<R
   }
 
   static getParams(
-    metadata: ActionMetadata,
+    contract: Contract,
     response: AbstractResponse,
     errors: ValidationErrors[]
   ) {
-    return super.getParams(metadata, response, errors);
+    return super.getParams(contract, response, errors);
   }
 }
 
@@ -152,12 +152,12 @@ export type RestAPIPostValidateResponseEventPayload =
   RestAPIValidateResponseEventPayload;
 
 export class RestAPIPostValidateResponseEvent extends AbstractValidateResponseEvent<RestAPIPostValidateResponseEventPayload> {
-  constructor(metadata: ActionMetadata, response: AbstractResponse) {
-    super(REST_API_EVENTS.POST_VALIDATE_RESPONSE, { metadata, response });
+  constructor(contract: Contract, response: AbstractResponse) {
+    super(REST_API_EVENTS.POST_VALIDATE_RESPONSE, { contract, response });
   }
 
-  static getParams(metadata: ActionMetadata, response: AbstractResponse) {
-    return super.getParams(metadata, response);
+  static getParams(contract: Contract, response: AbstractResponse) {
+    return super.getParams(contract, response);
   }
 }
 
@@ -253,29 +253,29 @@ export class RestAPIPostErrorEvent extends AbstractEvent<
 }
 
 export interface RestAPIPreGenerateSchemaEventPayload {
-  metadata: Metadata;
+  contracts: Contract[];
 }
 
 export class RestAPIPreGenerateSchemaEvent extends AbstractWritableEvent<
   REST_API_EVENTS,
   RestAPIPreGenerateSchemaEventPayload
 > {
-  constructor(metadata: Metadata) {
-    super(REST_API_EVENTS.PRE_GENERATE_SCHEMA, { metadata });
+  constructor(contracts: Contract[]) {
+    super(REST_API_EVENTS.PRE_GENERATE_SCHEMA, { contracts });
   }
 
-  getMetadata() {
-    return Object.freeze(this.getWritablePayload().metadata);
+  getContracts() {
+    return Object.freeze(this.getWritablePayload().contracts);
   }
 
-  setMetadata(metadata: Metadata) {
-    this.getWritablePayload().metadata = metadata;
+  setContracts(contracts: Contract[]) {
+    this.getWritablePayload().contracts = contracts;
     return this;
   }
 }
 
 export interface RestAPIPostGenerateSchemaEventPayload {
-  metadata: Metadata;
+  contracts: Contract[];
   schema: OpenApiSpecs;
 }
 
@@ -283,12 +283,12 @@ export class RestAPIPostGenerateSchemaEvent extends AbstractWritableEvent<
   REST_API_EVENTS,
   RestAPIPostGenerateSchemaEventPayload
 > {
-  constructor(metadata: Metadata, schema: OpenApiSpecs) {
-    super(REST_API_EVENTS.POST_GENERATE_SCHEMA, { metadata, schema });
+  constructor(contracts: Contract[], schema: OpenApiSpecs) {
+    super(REST_API_EVENTS.POST_GENERATE_SCHEMA, { contracts, schema });
   }
 
-  getMetadata() {
-    return Object.freeze(this.getPayload().metadata);
+  getContracts() {
+    return Object.freeze(this.getPayload().contracts);
   }
 
   getSchema() {

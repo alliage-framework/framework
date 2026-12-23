@@ -1,26 +1,27 @@
 # Alliage REST API
 
-This module facilitates the creation of REST APIs within the Alliage framework. It leverages Alliage Webserver controllers and provides features like automatic OpenAPI schema generation, input/output validation, and CORS configuration.
+This module turns Alliage Webserver controllers into a REST API. Each endpoint is declared once as a **contract** — its route, what it accepts, what it returns — and implemented in a controller. The module validates the requests and the responses against the contracts and generates the OpenAPI specification from them.
 
 ## What you can achieve (key features)
 
-- Seamless integration with Alliage Webserver controllers.
-- Automatic OpenAPI schema generation from routing decorators and JSDOC.
-- Built-in validation for request parameters, query strings, request bodies, and response bodies.
+- Contract-first endpoints: one declaration, written with [Zod](https://zod.dev) schemas, drives the routing, the validation and the documentation.
+- Type-safe controllers: an action receives the validated input of its contract and must return what the contract declares.
+- Built-in validation for path parameters, query strings, request bodies and response bodies.
+- OpenAPI specification and Swagger UI generated from the contracts.
 - Customizable CORS policy.
-- Commands for schema generation and dumping.
-- Alliage Builder task for schema generation during the build process.
-- Fine-grained configuration options.
+- A command dumping the OpenAPI specification.
+- Fine-grained configuration options and events.
 
 ## Foundational dependencies
 
 This module builds upon several other Alliage packages:
 
 - `@alliage/webserver`: For handling HTTP requests and responses, and defining controllers.
-- `@alliage/configuration-loader`: For loading module configurations.
+- `@alliage/config-loader`: For loading module configurations.
 - `@alliage/service-loader`: For service registration and dependency injection.
-- `@alliage/events-listener-loader`: For event handling. (Potentially, if specific events are used beyond standard lifecycle ones)
-- `@alliage/builder`: If using the provided builder task for schema pre-generation.
+- `@alliage/process-manager`: For the `rest:dump-schema` command.
+
+It also needs [`zod`](https://zod.dev) (version 4), with which the contracts are written. It is a peer dependency: install it in your application.
 
 ## Getting started: Installation and registration
 
@@ -31,13 +32,13 @@ Let's get your project set up to use `@alliage/rest-api`.
 Add the module to your project using your preferred package manager:
 
 ```bash
-yarn add @alliage/rest-api
+yarn add @alliage/rest-api zod
 ```
 
 Or with npm:
 
 ```bash
-npm install @alliage/rest-api
+npm install @alliage/rest-api zod
 ```
 
 ### Registration
@@ -52,320 +53,159 @@ This command handles the necessary setup to make the module available within you
 
 ## Building your first API endpoint: A step-by-step guide
 
-Creating REST endpoints with `@alliage/rest-api` revolves around defining controllers. These controllers, extending `AbstractController` from `@alliage/webserver`, are classes that group related API routes and their logic.
+An endpoint is made of two things: a **contract** that describes it and an **action** — a method of a controller — that implements it.
 
-Let's walk through an example:
+### 1. Declare a contract
 
-### 1. Create a controller class
-
-First, define a class that extends `AbstractController`. It's also good practice to decorate it with `@Service` from `@alliage/service-loader`. This makes your controller discoverable by Alliage's dependency injection system, allowing it to be managed and used throughout your application.
+A contract is a plain declaration made with `defineContract`. Put it wherever you like; a `src/contracts` folder keeps them apart from the code that implements them.
 
 ```typescript
-import { AbstractController, AbstractRequest, Post } from "@alliage/webserver";
-import { Service } from "@alliage/service-loader";
+// src/contracts/greet.ts
+import { defineContract } from "@alliage/rest-api";
+import { z } from "zod";
 
-@Service("my_controller")
-export default class MyController extends AbstractController {
-  // Endpoint methods will be defined here
-}
+export const greet = defineContract({
+  method: "POST",
+  path: "/api/greet/:name",
+  summary: "Greets someone",
+  params: z.object({
+    name: z.string().regex(/^[a-zA-Z]+$/).describe("The name of the person to greet."),
+  }),
+  query: z.object({
+    language: z.enum(["fr", "en"]).default("en"),
+  }),
+  body: z.object({
+    age: z.number().min(0).describe("The age of the user."),
+  }),
+  response: z.object({
+    message: z.string(),
+  }),
+});
 ```
 
-### 2. Define endpoint methods with HTTP decorators
+The path uses the syntax of `@alliage/webserver`: dynamic segments are denoted with a colon (`:name`).
 
-Inside your controller, methods will handle incoming requests for specific API routes. You map these methods to HTTP verbs (GET, POST, PUT, DELETE, etc.) and URL paths using decorators from `@alliage/webserver`, such as `@Get()`, `@Post()`, etc.
+### 2. Implement it in a controller
 
-The path provided to the decorator (e.g., `/api/greet/:name`) defines the route. Path parameters, dynamic segments of the URL, are denoted with a colon (e.g., `:name`).
-
-### 3. Handling request data
-
-Each endpoint method receives an `AbstractRequest` object as its argument. This object is your gateway to accessing all parts of the incoming HTTP request:
-
-- **Path Parameters**: `request.getParams()` (e.g., `name` from `/api/greet/:name`)
-- **Query Parameters**: `request.getQuery()` (e.g., `language` from `/api/greet/Boris?language=fr`)
-- **Request Body**: `request.getBody()` (typically JSON data sent with POST or PUT requests)
-- **Headers**: `request.getHeaders()`
-
-### 4. Leveraging TypeScript for automatic validation & OpenAPI schema
-
-Here's where `@alliage/rest-api` shines. By defining TypeScript types for your path parameters, query parameters, and request body, and associating them with the `AbstractRequest` object in your endpoint method, you enable powerful features:
-
-- **Automatic Request Validation**: Incoming requests are automatically validated against these TypeScript types and any JSDOC annotations you provide (more on this later).
-- **Automatic OpenAPI Schema Generation**: An OpenAPI (formerly Swagger) specification for your API is generated based on these types and JSDOCs.
-
-The value returned by your controller method will be automatically serialized (usually to JSON) and sent as the HTTP response body.
-
-### Example: Bringing it all together
-
-Let's enhance our `MyController` with a `greet` endpoint and a `healthCheck` endpoint:
+A controller extends `AbstractController` from `@alliage/webserver` and is registered as a service, so that it can have dependencies. The `@Implement` decorator makes one of its methods the action of a contract: there is no `@Get()` or `@Post()` to add, the route comes from the contract.
 
 ```typescript
-// src/controllers/my-controller.ts
-import {
-  AbstractController,
-  AbstractRequest,
-  Post,
-  Get,
-} from "@alliage/webserver";
+// src/controllers/greet-controller.ts
+import { ActionInput, Implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
+import { AbstractController } from "@alliage/webserver";
 
-// Define types for request parts for validation and type safety
-type GreetParams = {
-  /**
-   * The name of the person to greet.
-   * @pattern "[a-zA-Z]+"
-   */
-  name: string;
-};
+import { greet } from "../contracts/greet.js";
 
-type GreetQuery = {
-  /**
-   * Optional language for the greeting.
-   * @default "en"
-   */
-  language?: "fr" | "en";
-};
-
-type UserDataBody = {
-  /**
-   * The age of the user.
-   * @minimum 0
-   */
-  age: number;
-};
-
-@Service("my_controller")
-export default class MyController extends AbstractController {
-  @Post("/api/greet/:name")
-  async greet(request: AbstractRequest<GreetParams, GreetQuery, UserDataBody>) {
-    const name = request.getParams().name; // Get path parameter
-    const lang = request.getQuery().language || "en"; // Get query parameter
-    const age = request.getBody().age; // Get request body
-
-    // JSDOC comments on types (GreetParams, GreetQuery, UserDataBody)
-    // will be used for OpenAPI schema generation and validation.
-    // For example, the @pattern on `name` and @minimum on `age`.
-
-    if (lang === "fr") {
-      return { message: `Bonjour ${name}, vous avez ${age} ans.` };
+@Service("greet_controller")
+export default class GreetController extends AbstractController {
+  @Implement(greet)
+  async greet({ params, query, body }: ActionInput<typeof greet>) {
+    if (query.language === "fr") {
+      return { message: `Bonjour ${params.name}, vous avez ${body.age} ans.` };
     }
-    return { message: `Hello ${name}, you are ${age} years old.` };
-  }
-
-  @Get("/api/health")
-  async healthCheck() {
-    return { status: "UP" };
+    return { message: `Hello ${params.name}, you are ${body.age} years old.` };
   }
 }
 ```
 
-This structure allows you to build well-defined, validated, and self-documenting REST APIs with minimal boilerplate.
+- The first argument of the action is its **input**: the `params`, the `query` and the `body` of the request, validated and typed by the contract. Annotate it with `ActionInput<typeof contract>`.
+- The request and the response of `@alliage/webserver` come next (`(input, request, response)`), for what a contract does not describe: headers, cookies…
+- The **returned value** becomes the body of the response. TypeScript refuses an action that does not return what its contract declares.
+
+That is all: the endpoint is routed, validated and documented.
+
+## Contracts
+
+`defineContract` accepts:
+
+| Property | Description |
+| --- | --- |
+| `method` | HTTP method: `"GET"`, `"POST"`, `"PUT"`, `"PATCH"`, `"DELETE"`… |
+| `path` | Path of the route, in the syntax of `@alliage/webserver` (`/api/users/:id`). |
+| `params` | Schema of the path parameters. |
+| `query` | Schema of the query string. |
+| `body` | Schema of the request body. |
+| `response` | Schema of the response body. |
+| `status` | Status code of the successful response. Default: `200`. |
+| `responseDescription` | Description of the successful response in the OpenAPI specification. |
+| `errors` | Errors the action can throw, by status code (see [Errors](#errors)). |
+| `summary`, `description`, `tags`, `operationId` | Fields of the OpenAPI operation. `operationId` defaults to the name of the action's method. |
+| `validateInput`, `validateOutput` | Set to `false` to skip the validation of the request or of the response for this action. |
+
+Only `method` and `path` are required.
+
+### Request validation
+
+A request that does not match the `params`, `query` and `body` schemas of its contract is answered with a `400` status code and the list of what is wrong, by part of the request:
+
+```json
+[
+  {
+    "source": "body",
+    "errors": [
+      {
+        "code": "invalid_type",
+        "expected": "number",
+        "message": "Invalid input: expected number, received string",
+        "path": ["age"]
+      }
+    ]
+  }
+]
+```
+
+`source` is `params`, `query` or `body`; each error has a `message`, the `path` of the invalid value inside its source, and the details the schema gives.
+
+Things to know:
+
+- **Path parameters and query strings are text.** The values of a request are converted to the type the contract expects, when they can be, before being validated: `z.number()` accepts `?page=2`, `z.boolean()` accepts `?active=true`. The same goes for the body, where `"2"` is accepted for a number. Arrays are written `?tags[]=a&tags[]=b` in a query string.
+- **Only what the contract declares reaches the action.** Unknown properties are removed, and a part without a schema is `undefined` in the input.
+- **Every parameter of the path must be declared** in `params`, as a required property: this is what OpenAPI expects, and the specification cannot be generated otherwise.
+- Use `.describe()`, `.default()`, `.min()`, `.regex()`… on the schemas: they are both validated and documented.
+
+### Response validation
+
+When the contract has a `response` schema, what the action returns is validated against it, and only what the schema declares is sent: a property you forgot to remove (a password hash…) does not leak.
+
+A response that does not match is the server's fault, not the client's. By default it is sent as it is and an `INVALID_RESPONSE` event is emitted; see [`validation`](#validation) to return an error instead.
+
+### Errors
+
+Throw an error made with `createHttpError(statusCode, payload)` to answer with something else than the successful response: the payload becomes the body. Declare these errors in the contract to document them:
+
+```typescript
+import { createHttpError, defineContract } from "@alliage/rest-api";
+
+export const login = defineContract({
+  method: "POST",
+  path: "/api/login",
+  body: z.object({ email: z.string(), password: z.string() }),
+  response: z.object({ token: z.string() }),
+  errors: {
+    401: {
+      description: "The credentials are incorrect.",
+      schema: z.object({ message: z.string() }),
+    },
+  },
+});
+```
+
+```typescript
+@Implement(login)
+async login({ body }: ActionInput<typeof login>) {
+  if (body.email !== "admin@acme.com" || body.password !== "qwerty") {
+    throw createHttpError(401, { message: "Wrong credentials" });
+  }
+  return { token: "ACCESS_TOKEN" };
+}
+```
+
+Any other error is answered with a `500` status code and an `Internal error` message (with the details of the error in the `development` environment).
 
 ## Understanding and customizing your OpenAPI schema
 
-An OpenAPI schema is a language-agnostic definition of your REST API. It describes your endpoints, request/response formats, authentication methods, and more. `@alliage/rest-api` automates its generation, but also offers deep customization.
-
-### How your code shapes the schema: TypeScript types and JSDOC
-
-As seen in the `MyController` example, the TypeScript types you define for `Params`, `Query`, and `Body` (like `GreetParams`, `GreetQuery`, `UserDataBody`) are fundamental. `@alliage/rest-api` uses these types, along with JSDOC annotations within them, to infer the structure and validation rules for your API.
-
-#### Deeper dive: JSDOC annotations on types for schema details
-
-While TypeScript types form the basis, JSDOC annotations provide fine-grained control over the generated JSON Schema for these types. These annotations are placed directly above type properties within your `type` or `interface` definitions.
-
-The following examples are inspired by `rest-api/src/__tests__/fixtures/types.ts`.
-
-##### 1. Descriptions
-
-Standard JSDOC comments on type properties become the `description` in the JSON Schema.
-
-```typescript
-type MyObject = {
-  /**
-   * This is a unique identifier for the item.
-   * It should be a positive integer.
-   */
-  id: number;
-  name: string; // A simple property without a detailed description
-};
-```
-
-JSON Schema (property `id`):
-
-```json
-{
-  "type": "number",
-  "description": "This is a unique identifier for the item.\nIt should be a positive integer."
-}
-```
-
-##### 2. Validation constraints
-
-Apply common JSON Schema validation keywords using JSDOC tags:
-
-- **For `number` types:**
-
-  - `/** @minimum <value> */`: Sets the `minimum` inclusive value.
-  - `/** @maximum <value> */`: Sets the `maximum` inclusive value.
-
-- **For `string` types:**
-  - `/** @pattern <regex> */`: The string must match the provided regular expression.
-
-```typescript
-type ValidationExample = {
-  /**
-   * Age of the user.
-   * @minimum 18
-   * @maximum 120
-   */
-  age: number;
-};
-```
-
-JSON Schema (property `age`):
-
-```json
-{
-  "type": "number",
-  "description": "Age of the user.",
-  "minimum": 18,
-  "maximum": 120
-}
-```
-
-##### 3. Ignoring properties
-
-Use the `@ignore` tag to exclude a property from the generated JSON Schema.
-
-```typescript
-type ObjectWithIgnoredProperty = {
-  /**
-   * This property will not appear in the JSON schema.
-   * @ignore
-   */
-  internalCounter: number;
-  isVisible: boolean;
-};
-```
-
-The `internalCounter` property will be omitted from the schema.
-
-##### 4. Overriding schema type and format
-
-The `@type` tag allows the JSON schema representation to differ from direct TypeScript-to-JSON-Schema inference.
-
-- `/** @type "<jsonSchemaType>" */`: Forces the property to be represented by a specific JSON Schema type (e.g., `"string"`, `"number"`, `"integer"`, `"boolean"`).
-
-```typescript
-type SchemaOverrideExample = {
-  /**
-   * Represents a date. While `Date` in TS, it's a string in "DD-MM-YYYY" format in the API.
-   * @type "string"
-   * @pattern "^[0-9]{2}-[0-9]{2}-[0-9]{4}$"
-   */
-  registrationDate: Date;
-
-  /**
-   * A numeric ID that should always be treated as a string in the API.
-   * @type "string"
-   */
-  legacyId: number;
-};
-```
-
-JSON Schema (property `registrationDate`):
-
-```json
-{
-  "type": "string",
-  "pattern": "^[0-9]{2}-[0-9]{2}-[0-9]{4}$",
-  "description": "Represents a date. While `Date` in TS, it's a string in "DD-MM-YYYY" format in the API.\nDate in DD-MM-YYYY format."
-}
-```
-
-##### 5. Default values
-
-- `/** @default <value> */`: Specifies a default value for a property.
-
-```typescript
-type WithDefault = {
-  /**
-   * The user's preferred language.
-   * @default "en"
-   */
-  language: "en" | "fr" | "es";
-};
-```
-
-JSON Schema (property `language`):
-
-```json
-{
-  "type": "string",
-  "description": "The user's preferred language.",
-  "enum": ["en", "fr", "es"],
-  "default": "en"
-}
-```
-
-### Fine-tuning OpenAPI operations with JSDOC on controller actions
-
-Beyond types, JSDOC annotations directly on your controller action methods (above the HTTP decorators like `@Get()`) enrich the OpenAPI Operation Object:
-
-- `/** @description Your detailed operation description here. */`
-  Sets the `description` field.
-- `/** @summary A concise summary of the operation. */`
-  Sets the `summary` field.
-- `/** @tags tag1, tag2, another-tag */`
-  Assigns comma-separated tags.
-- `/** @returns Describes the successful response. */`
-  Provides a description for the default successful response. (Schema from return type).
-- `/** @defaultStatusCode 201 */`
-  Specifies a non-standard successful HTTP status code (e.g., 201 for POST, 204 for DELETE).
-  _Examples: `user-controller.ts` (`@Post("/api/users/create")` uses 201, `@Delete("/api/users/:id")` uses 204), `test3-controller.ts` (`@Post("/api/hierarchy")` uses 204)._
-- `/** @operationId customOperationId */`
-  Assigns a specific `operationId`.
-
-#### Documenting error responses
-
-To document specific error responses (e.g., 400, 401), add a JSDOC comment immediately before a call to `createHttpError(statusCode, body)` within your action method. The `statusCode`, the structure of the `body`, and the JSDOC comment (as description) will define that error response in OpenAPI.
-
-**Example (`user-controller.ts`):**
-
-```typescript
-// ... imports and other code ...
-import { createHttpError } from "@alliage/error-handler"; // Ensure this is imported
-import { AbstractController, Post, AbstractRequest } from "@alliage/webserver";
-import { Service } from "@alliage/service-loader";
-
-// Define LoginPayload type if not already defined
-type LoginPayload = {
-  email?: string;
-  password?: string;
-};
-
-@Service("user_controller")
-export default class UserController extends AbstractController {
-  @Post("/api/login")
-  public async login(request: AbstractRequest<unknown, unknown, LoginPayload>) {
-    const { email, password } = request.getBody();
-
-    if (email !== "admin@acme.com" || password !== "qwerty") {
-      /**
-       * Error raised when the credentials are incorrect.
-       * This JSDOC comment will describe the 401 response in OpenAPI.
-       */
-      throw createHttpError(401, {
-        message: "Wrong credentials",
-      });
-    }
-
-    return {
-      token: `ACCESS_TOKEN`,
-    };
-  }
-  // ... other methods ...
-}
-```
+An OpenAPI schema is a language-agnostic definition of your REST API. `@alliage/rest-api` generates its `paths` from the contracts your controllers implement — a contract nobody implements is not documented — and takes everything else from a configuration file.
 
 ### Global OpenAPI specification settings (`rest-api-openapi-specs.yaml`)
 
@@ -376,7 +216,7 @@ For top-level OpenAPI fields like API info, servers, global components (schemas,
 1.  **Global API Information**: Define title, version, description, contact, license.
 2.  **Server Definitions**: Specify API server URLs.
 3.  **Reusable Components**: Define global schemas, responses, parameters, etc., in `components`.
-4.  **Path Merging**: Paths defined in `rest-api-openapi-specs.yaml` merge with controller-generated paths. Controller paths take precedence on overlap. Often, `paths: {}` is minimal if controllers define all routes.
+4.  **Path Merging**: Paths defined in `rest-api-openapi-specs.yaml` are merged with the ones generated from the contracts, and replace them on overlap. Often, `paths: {}` is enough.
 
 **Example (`rest-api-openapi-specs.yaml`):**
 
@@ -425,7 +265,7 @@ components:
           nullable: true
 paths: {}
 ```
-Populate this file according to the [OpenAPI Specification](https://swagger.io/specification/). The module merges its contents with code-derived information.
+Populate this file according to the [OpenAPI Specification](https://swagger.io/specification/). The generated document is always an OpenAPI **3.1** one, whatever the `openapi` field of this file says.
 
 ### Accessing your generated OpenAPI schema
 
@@ -433,15 +273,13 @@ Populate this file according to the [OpenAPI Specification](https://swagger.io/s
 
 #### 1. Via HTTP endpoint
 
-If enabled in `rest-api.yaml` (see Configuration section, under `schema.enable` and `schema.path`), the schema is available at a URL. Typically, this is `/api/specs`.
+If enabled in `rest-api.yaml` (see Configuration section, under `schema.enable` and `schema.path`), a Swagger UI is served at `schema.path` — `/api/specs` by default — and the schema itself at `schema.path` + `/schema.json`.
 
-If your app runs at `http://localhost:3000`, access the schema with:
+If your app runs at `http://localhost:8080`, access the schema with:
 
 ```bash
-curl http://localhost:3000/api/specs
+curl http://localhost:8080/api/specs/schema.json
 ```
-
-This returns the JSON formatted schema.
 
 **Configuration Snippet (`rest-api.yaml`):**
 
@@ -453,129 +291,64 @@ schema:
 
 #### 2. Using the `rest:dump-schema` command
 
-A CLI process generates and dumps the schema to a file or stdout, useful for CI/CD or static docs.
-
-Run via Alliage scripts runner:
+A process writes the schema to the standard output, useful for CI/CD or static docs.
 
 ```bash
-# To output to stdout
-npx alliage-scripts run rest:dump-schema
+npx alliage-scripts run rest:dump-schema > openapi.json
 ```
 
 ## Configuring the `@alliage/rest-api` module (`rest-api.yaml`)
 
-The module's behavior is controlled by a `rest-api.yaml` file in your configuration directory. It manages schema generation, validation, CORS, and more.
-
-Here's an overview based on `rest-api/integration-tests/main-scenario/config/rest-api.yaml`:
+The module's behavior is controlled by a `rest-api.yaml` file in your configuration directory. It manages the exposure of the schema, validation and CORS.
 
 ```yaml
 schema:
   enable: true
   path: /api/specs
-metadata:
-  sources: ["src/controllers/*"] # Adjusted to a more common glob
-  path: ".alliage-rest-api-metadata.json"
 validation:
   requests:
     enable: true
   responses:
     enable: true
     errors:
-      returnErrors: false # True in dev, false in prod is a common pattern
+      returnErrors: false
       statusCode: 500
 allowedOrigins:
   - origin: "http://acme.com"
     headers: ["X-Custom-Header-1", "X-Custom-Header-2"]
     methods: ["GET", "POST", "PUT", "DELETE"]
     maxAge: 4800
-development:
-  disableMetadataGeneration: false
 ```
 
 ### Key configuration areas
 
 #### `schema`
-Controls OpenAPI schema generation and HTTP exposure.
+Controls the HTTP exposure of the OpenAPI schema.
 
-- `enable` (boolean): If `true`, schema is generated and available via HTTP. Default: `true`.
-- `path` (string): URL path for the schema (e.g., `/api/specs`).
-
-#### `metadata`
-Defines controller locations for schema generation and metadata storage.
-
-- `sources` (array of strings): Glob patterns for controller files (e.g., `["src/controllers/**/*.ts"]`).
-- `path` (string): Path for storing intermediate metadata (e.g., `".alliage-rest-api-metadata.json"`).
+- `enable` (boolean): If `true`, the Swagger UI and the schema are available via HTTP. Default: `true`.
+- `path` (string): URL path of the Swagger UI (e.g., `/api/specs`); the schema is at `<path>/schema.json`.
 
 #### `validation`
 Configures request and response validation.
 
 - `requests`:
-  - `enable` (boolean): If `true`, validates incoming request parameters (path, query, body) against TypeScript types and JSDOC. Default: `true`.
+  - `enable` (boolean): If `true`, validates the incoming requests (path parameters, query, body) against their contract. Default: `true`.
 - `responses`:
-  - `enable` (boolean): If `true`, validates outgoing responses against action return types. Default: `true`.
+  - `enable` (boolean): If `true`, validates what the actions return against their contract. Default: `true`.
   - `errors`:
-    - `returnErrors` (boolean): If `true`, validation error details are in HTTP response. Default: `false` (prod), `true` (dev).
-    - `statusCode` (number): HTTP status for response validation failure. Default: `500`.
+    - `returnErrors` (boolean): If `true`, an invalid response is replaced by an error holding the validation errors. If `false`, the response is sent as it is. Default: `false`.
+    - `statusCode` (number): HTTP status of that error. Default: `500`.
 
-##### Per-action validation overrides
-You can override global validation settings (`validation.requests.enable`, `validation.responses.enable`) per action using JSDOC tags in the controller action's comment block:
-
-- `/** @validateInput false */` or `/** @validateInput true */`
-  Enables/disables request validation for that action.
-- `/** @validateOutput false */` or `/** @validateOutput true */`
-  Enables/disables response validation for that action.
-
-**Example (`validation-metadata-controller.ts` scenario):**
-
-```typescript
-import {
-  AbstractController,
-  Get,
-  Post,
-  AbstractRequest,
-} from "@alliage/webserver";
-
-export default class ValidationController extends AbstractController {
-  /**
-   * For this action, input validation is disabled, output validation is enabled.
-   * @validateInput false
-   * @validateOutput true
-   */
-  @Get("/api/get-action")
-  async getAction() {
-    // ... some logic ...
-    return { message: "Output will be validated" };
-  }
-
-  /**
-   * For this action, input validation is enabled, output validation is disabled.
-   * @validateInput true
-   * @validateOutput false
-   */
-  @Post("/api/post-action")
-  async postAction(
-    request: AbstractRequest<unknown, unknown, { data: string }>
-  ) {
-    // request.getBody().data will be validated if global validation is off but this is true
-    // ... some logic ...
-    return { message: "Output will not be validated" };
-  }
-}
-```
+Validation can also be skipped for one action with the `validateInput: false` and `validateOutput: false` options of its contract. Both switches must be on for a validation to happen: a contract cannot turn on what the configuration turns off.
 
 #### `allowedOrigins` (CORS configuration)
 Defines Cross-Origin Resource Sharing policy. Array of origin rule objects.
 
-- `origin` (string or RegExp): Allowed origin (e.g., `"http://acme.com"`, `"*"` - not for prod).
+- `origin` (string): Allowed origin, compared as it is with the `Origin` header of the request (e.g., `"http://acme.com"`).
 - `methods` (array of strings): Allowed HTTP methods (e.g., `["GET", "POST"]`).
 - `headers` (array of strings): Allowed request headers.
 - `maxAge` (number, optional): `Access-Control-Max-Age` header value (seconds).
   If empty/undefined, CORS is disabled.
-
-#### `development`
-Development environment settings.
-
-- `disableMetadataGeneration` (boolean): If `true`, skips generating `.alliage-rest-api-metadata.json`. Can speed up dev startup if API definitions aren't changing. Default: `false`.
 
 ## Listening to the API lifecycle: Events
 
@@ -595,7 +368,7 @@ Events are identified by the `REST_API_EVENTS` enum.
 | `REST_API_EVENTS.POST_VALIDATE_RESPONSE` | `RestAPIPostValidateResponseEvent` | Triggered after an outgoing response has been successfully validated.      |
 | `REST_API_EVENTS.PRE_ERROR`              | `RestAPIPreErrorEvent`             | Triggered before an error is processed and sent to the client. (Writable)  |
 | `REST_API_EVENTS.POST_ERROR`             | `RestAPIPostErrorEvent`            | Triggered after an error has been processed and sent to the client.        |
-| `REST_API_EVENTS.PRE_GENERATE_SCHEMA`    | `RestAPIPreGenerateSchemaEvent`    | Triggered before the OpenAPI schema is generated from metadata. (Writable) |
+| `REST_API_EVENTS.PRE_GENERATE_SCHEMA`    | `RestAPIPreGenerateSchemaEvent`    | Triggered before the OpenAPI schema is generated from the contracts. (Writable) |
 | `REST_API_EVENTS.POST_GENERATE_SCHEMA`   | `RestAPIPostGenerateSchemaEvent`   | Triggered after the OpenAPI schema has been generated. (Writable)          |
 
 #### `RestAPIPreValidateRequestEvent`
@@ -603,15 +376,15 @@ Events are identified by the `REST_API_EVENTS` enum.
 This event is triggered just before the validation logic for an incoming request's parameters, query, and body is executed. It is not writable.
 Available methods for this event:
 
-- `getMetadata(): ActionMetadata` - Returns the metadata for the controller action being processed.
+- `getContract(): Contract` - Returns the contract of the action being processed.
 - `getRequest(): AbstractRequest` - Returns the current request object.
 
 #### `RestAPIInvalidRequestEvent`
 
-This event is triggered when an incoming request fails validation based on the defined TypeScript types and JSDOC annotations. It is not writable.
+This event is triggered when an incoming request fails validation against its contract. It is not writable.
 Available methods for this event:
 
-- `getMetadata(): ActionMetadata` - Returns the metadata for the controller action.
+- `getContract(): Contract` - Returns the contract of the action.
 - `getRequest(): AbstractRequest` - Returns the current request object.
 - `getErrors(): ValidationErrors[]` - Returns an array of validation errors.
 
@@ -620,15 +393,15 @@ Available methods for this event:
 This event is triggered after an incoming request has successfully passed all validation checks. It is not writable.
 Available methods for this event:
 
-- `getMetadata(): ActionMetadata` - Returns the metadata for the controller action.
+- `getContract(): Contract` - Returns the contract of the action.
 - `getRequest(): AbstractRequest` - Returns the current request object.
 
 #### `RestAPIPreValidateResponseEvent`
 
-This event is triggered before the validation logic for an outgoing response body is executed against the action's return type. It is not writable.
+This event is triggered before the validation logic for an outgoing response body is executed against the `response` schema of the contract. It is not writable.
 Available methods for this event:
 
-- `getMetadata(): ActionMetadata` - Returns the metadata for the controller action.
+- `getContract(): Contract` - Returns the contract of the action.
 - `getResponse(): AbstractResponse` - Returns the current response object.
 
 #### `RestAPIInvalidResponseEvent`
@@ -636,7 +409,7 @@ Available methods for this event:
 This event is triggered if an outgoing response body fails validation. It is not writable.
 Available methods for this event:
 
-- `getMetadata(): ActionMetadata` - Returns the metadata for the controller action.
+- `getContract(): Contract` - Returns the contract of the action.
 - `getResponse(): AbstractResponse` - Returns the current response object.
 - `getErrors(): ValidationErrors[]` - Returns an array of validation errors.
 
@@ -645,7 +418,7 @@ Available methods for this event:
 This event is triggered after an outgoing response has successfully passed validation. It is not writable.
 Available methods for this event:
 
-- `getMetadata(): ActionMetadata` - Returns the metadata for the controller action.
+- `getContract(): Contract` - Returns the contract of the action.
 - `getResponse(): AbstractResponse` - Returns the current response object.
 
 #### `RestAPIPreErrorEvent`
@@ -672,58 +445,47 @@ Available methods for this event:
 
 #### `RestAPIPreGenerateSchemaEvent`
 
-This event is triggered before the OpenAPI schema is generated from the collected controller metadata. This event is **writable**, allowing modification of the metadata before schema generation.
+This event is triggered before the OpenAPI schema is generated. This event is **writable**, allowing to change which contracts are documented, and how.
 Available methods for this event:
 
-- `getMetadata(): Metadata` - Returns the complete metadata collected from all controllers.
-- `setMetadata(metadata: Metadata): this` - Allows replacing the metadata that will be used for schema generation.
+- `getContracts(): Contract[]` - Returns the contracts the controllers implement.
+- `setContracts(contracts: Contract[]): this` - Replaces the contracts the schema is generated from.
 
 #### `RestAPIPostGenerateSchemaEvent`
 
 This event is triggered after the OpenAPI schema has been generated. This event is **writable**, allowing modification of the final schema before it's used or served.
 Available methods for this event:
 
-- `getMetadata(): Metadata` - Returns the metadata used for schema generation.
+- `getContracts(): Contract[]` - Returns the contracts the schema was generated from.
 - `getSchema(): OpenApiSpecs` - Returns the generated OpenAPI schema.
 - `setSchema(schema: OpenApiSpecs): this` - Allows replacing the generated OpenAPI schema.
 
-## Optimizing for production: Pre-generating controller metadata
+The validation events (`PRE_VALIDATE_*`, `INVALID_*`, `POST_VALIDATE_*`) are only emitted when the validation happens: not when it is turned off, nor — for the response — when the contract has no `response` schema.
 
-For faster server startups, `@alliage/rest-api` allows pre-generating controller metadata during a build step using `@alliage/builder`.
+## Migrating from the versions that inferred the schema from TypeScript types
 
-### Benefits
-- **Faster Server Startup**: Avoids on-the-fly parsing at launch.
-- **Build-time Validation**: Catches some schema errors early.
+Up to `1.0.0-beta.14`, the module read the TypeScript types and the JSDoc of the controllers to build the schema. It now relies on contracts, which changes how an endpoint is written and removes the build step:
 
-### Configuration (`config/builder.yaml`)
-Define the `rest-generate-schema` task in `config/builder.yaml`:
+| Before | Now |
+| --- | --- |
+| `@Get("/path")`, `@Post("/path")`… on the action | `method` and `path` of the contract, and `@Implement(contract)` on the action |
+| `AbstractRequest<Params, Query, Body>` types | `params`, `query` and `body` schemas of the contract |
+| `request.getParams()`, `getQuery()`, `getBody()` | the first argument of the action: `{ params, query, body }` |
+| Return type of the action | `response` schema of the contract |
+| JSDoc tags on the types (`@pattern`, `@minimum`, `@default`…) | Zod (`.regex()`, `.min()`, `.default()`, `.describe()`…) |
+| `@summary`, `@description`, `@tags`, `@operationId` | properties of the same name in the contract |
+| `@defaultStatusCode` | `status` |
+| `@returns` | `responseDescription` |
+| `@validateInput false`, `@validateOutput false` | `validateInput: false`, `validateOutput: false` |
+| A JSDoc comment above `throw createHttpError(...)` | `errors` of the contract |
+| `metadata` and `development` sections of `rest-api.yaml` | removed: delete them, the configuration is rejected otherwise |
+| `rest-generate-schema` task in `builder.yaml`, `rest:generate-schema` process, `.alliage-rest-api-metadata.json` | removed: nothing has to be generated or shipped anymore |
+| `rest-metadata-manager`, `rest-validator` services | removed |
+| `getMetadata()` on the events | `getContract()`, and `getContracts()` / `setContracts()` on the schema generation events |
 
-```yaml
-# config/builder.yaml
-tasks:
-  - name: rest-generate-schema
-    description: Generates REST API controller metadata and OpenAPI schema components.
-    params: {}
-```
+What also changes at runtime:
 
-### How it works
-1.  **Add `@alliage/builder`**:
-    ```bash
-    yarn add --dev @alliage/builder
-    # or
-    npm install --save-dev @alliage/builder
-    ```
-2.  **Configure `builder.yaml`**: Add the task as above. It uses `metadata.sources` and `metadata.path` from `rest-api.yaml`.
-3.  **Run Build**: Execute Alliage builder (e.g., via npm script):
-    ```json
-    // package.json
-    {
-      "scripts": {
-        "build": "alliage-scripts build"
-      }
-    }
-    ```
-    Running `yarn build` or `npm run build` executes the task.
-4.  **Runtime Usage**: If the metadata file (e.g., `.alliage-rest-api-metadata.json`) exists at runtime, `@alliage/rest-api` loads it, bypassing parsing.
-
-**Crucial for Production**: Ensure this metadata file is generated and deployed. If missing in production (and `development.disableMetadataGeneration` isn't `true` allowing fallback for dev convenience), the module won't generate it on-the-fly, leading to incomplete/empty schema and potentially non-functional API endpoints. In development (if `development.disableMetadataGeneration` is `false`), it falls back to on-the-fly generation if the file is missing.
+- the errors of a `400` response are Zod issues (`message`, `path`, `code`…) instead of Ajv errors, in the same `[{ source, errors }]` envelope;
+- the generated document is an OpenAPI 3.1 one;
+- the properties a `response` schema does not declare are removed from the response;
+- the value returned by an action that does not implement a contract is no longer used as the body of the response.
