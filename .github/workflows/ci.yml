@@ -41,3 +41,5 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       - name: Run integration tests
         run: pnpm test:integration
+      - name: Test the application templates against the local packages
+        run: pnpm test:dists

@@ -15,7 +15,8 @@
     "lint:fix": "eslint . --fix",
     "test:unit": "vitest run --coverage",
     "test": "pnpm lint && pnpm build && pnpm test:unit && pnpm test:integration",
-    "test:integration": "nx run-many -t test:integration --parallel=1"
+    "test:integration": "nx run-many -t test:integration --parallel=1",
+    "test:dists": "node scripts/test-dists.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.27.0",

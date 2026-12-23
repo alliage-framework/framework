@@ -13,7 +13,7 @@ This distribution includes the essential building blocks for any application:
 | Component | Description |
 |-----------|-------------|
 | 🏗️ **[Alliage Framework](https://github.com/alliage-framework/framework)** | The core framework providing architectural foundations |
-| ⚡ **[Alliage Core](https://github.com/alliage-framework/core)** | Essential modules for dependency injection, configuration, lifecycle management, and more |
+| ⚡ **[Alliage Core](https://github.com/alliage-framework/framework/tree/beta/packages)** | Essential modules for dependency injection, configuration, lifecycle management, and more |
 
 🎯 **Perfect for:** CLI applications, background services, microservices, custom tools, and any TypeScript project needing solid architecture.
 

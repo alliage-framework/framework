@@ -1,0 +1,82 @@
+import path from 'path';
+import os from 'os';
+import { execSync } from 'child_process';
+
+import fs from 'fs-extra';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+
+import { createApp } from '../create-app';
+
+describe('create-app-cli/create-app', () => {
+  let workDir: string;
+  let repoDir: string;
+  let options: Omit<Parameters<typeof createApp>[0], 'dist' | 'directory'>;
+
+  const git = (command: string) =>
+    execSync(`git -c user.name=test -c user.email=test@example.com ${command}`, {
+      cwd: repoDir,
+      stdio: 'pipe',
+    });
+
+  beforeAll(async () => {
+    workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'create-alliage-app-test-'));
+    repoDir = path.join(workDir, 'repo');
+
+    // Creates a repository looking like the Alliage one
+    await fs.outputFile(path.join(repoDir, 'README.md'), 'readme');
+    await fs.outputFile(path.join(repoDir, 'packages/dummy/index.js'), 'dummy');
+    await fs.outputFile(path.join(repoDir, 'dists/.common/.scripts/install.js'), 'install');
+    await fs.outputFile(path.join(repoDir, 'dists/standard/package.json'), '{}');
+    await fs.outputFile(path.join(repoDir, 'dists/standard/src/index.ts'), 'standard');
+    await fs.outputFile(path.join(repoDir, 'dists/web/package.json'), '{}');
+    git('init --quiet --initial-branch=test-branch');
+    git('add .');
+    git('commit --quiet -m init');
+
+    options = {
+      repoUrl: `file://${repoDir}`,
+      branch: 'test-branch',
+      distsPath: 'dists',
+      tempDir: path.join(workDir, 'temp'),
+      install: false,
+    };
+  });
+
+  afterAll(async () => {
+    await fs.remove(workDir);
+  });
+
+  it('should create the project from the distribution and the common files', async () => {
+    const directory = path.join(workDir, 'app');
+
+    await createApp({ ...options, dist: 'standard', directory });
+
+    expect((await fs.readdir(directory)).sort()).toEqual(['.scripts', 'package.json', 'src']);
+    expect(await fs.readFile(path.join(directory, 'src/index.ts'), 'utf8')).toEqual('standard');
+    expect(await fs.readFile(path.join(directory, '.scripts/install.js'), 'utf8')).toEqual(
+      'install',
+    );
+    expect(await fs.pathExists(options.tempDir)).toBe(false);
+  });
+
+  it('should support repositories having their distributions at their root', async () => {
+    const directory = path.join(workDir, 'app-from-root');
+
+    await createApp({ ...options, distsPath: '.', dist: 'packages', directory });
+
+    expect(await fs.readdir(directory)).toEqual(['dummy']);
+  });
+
+  it('should fail if the distribution does not exist', async () => {
+    const directory = path.join(workDir, 'unknown-app');
+
+    await expect(createApp({ ...options, dist: 'unknown', directory })).rejects.toThrow(
+      'The "unknown" distribution does not exist.',
+    );
+    await expect(createApp({ ...options, dist: '../packages', directory })).rejects.toThrow(
+      'The "../packages" distribution does not exist.',
+    );
+    expect(await fs.pathExists(directory)).toBe(false);
+    expect(await fs.pathExists(options.tempDir)).toBe(false);
+  });
+});

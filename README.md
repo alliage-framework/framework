@@ -4,7 +4,7 @@ Monorepo of the [Alliage framework](packages/framework/README.md), gathering wha
 separate repositories of the `alliage-framework` organization.
 
 > **Migration in progress.** Packages install, build, lint, pass their tests and can be released
-> from the root. The application templates and the website are not wired yet.
+> from the root. The website is not wired yet.
 
 ## Getting started
 
@@ -17,6 +17,7 @@ pnpm lint
 pnpm test:unit         # all packages; packages must be built first
 pnpm test:integration  # builds what is needed, then runs each integration suite
 pnpm test              # lint + build + unit tests + integration tests
+pnpm test:dists        # scaffolds each template of dists/ with the built packages and tests it
 ```
 
 To work on a single package:
@@ -50,7 +51,7 @@ version when publishing. Shared settings live in `tsconfig.base.json`, `eslint.c
 | `packages/typescript` | `@alliage/typescript` | `typescript` |
 | `packages/sandbox` | `@alliage/sandbox` | `sandbox` |
 | `packages/create-app-cli` | `@alliage/create-app-cli` | `create-app-cli` |
-| `dists` | Application templates (`standard`, `web`, `rest`) | `dists` |
+| `dists` | Application templates (`standard`, `web`, `rest`) fetched by `create-alliage-app`. They are not part of the workspace: they depend on the published packages | `dists` |
 | `website` | Documentation site | `alliage-framework.github.io` |
 | `integration-tests/{core,web}` | Cross-package integration tests of the core and web modules | `core`, `web` |
 

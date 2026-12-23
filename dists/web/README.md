@@ -13,8 +13,8 @@ This distribution comes bundled with three powerful components:
 | Component | Description |
 |-----------|-------------|
 | 🏗️ **[Alliage Framework](https://github.com/alliage-framework/framework)** | The core framework providing architectural foundations |
-| ⚡ **[Alliage Core](https://github.com/alliage-framework/core)** | Essential modules for dependency injection, configuration, and more |
-| 🌐 **[Alliage Web](https://github.com/alliage-framework/web)** | Web-specific capabilities including routing, middleware, and server management |
+| ⚡ **[Alliage Core](https://github.com/alliage-framework/framework/tree/beta/packages)** | Essential modules for dependency injection, configuration, and more |
+| 🌐 **[Alliage Web](https://github.com/alliage-framework/framework/tree/beta/packages/webserver)** | Web-specific capabilities including routing, middleware, and server management |
 
 ---
 

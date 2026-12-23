@@ -148,9 +148,9 @@ yarn test:integration   # Run integration tests
 ## 📚 Learn More
 
 - 🏗️ **[Alliage Framework](https://github.com/alliage-framework/framework)** - Core framework documentation
-- ⚡ **[Alliage Core](https://github.com/alliage-framework/core)** - Essential modules and utilities
-- 🌐 **[Alliage Web](https://github.com/alliage-framework/web)** - Web-specific capabilities
-- 🚀 **[Alliage REST API](https://github.com/alliage-framework/rest-api)** - REST API features and OpenAPI
+- ⚡ **[Alliage Core](https://github.com/alliage-framework/framework/tree/beta/packages)** - Essential modules and utilities
+- 🌐 **[Alliage Web](https://github.com/alliage-framework/framework/tree/beta/packages/webserver)** - Web-specific capabilities
+- 🚀 **[Alliage REST API](https://github.com/alliage-framework/framework/tree/beta/packages/rest-api)** - REST API features and OpenAPI
 
 ---
 

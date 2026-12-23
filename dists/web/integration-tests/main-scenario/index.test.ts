@@ -29,8 +29,9 @@ describe("Main scenario", () => {
         const res = await webserverSandbox.getClient().get("/");
 
         expect(res.status).toBe(200);
-        expect(res.data).toEqual(
-          "<h1>Welcome on Alliage Web</h1>\n<p>Your ip is: ::1</p>"
+        // The loopback address depends on how "localhost" is resolved on the machine
+        expect(res.data).toMatch(
+          /^<h1>Welcome on Alliage Web<\/h1>\n<p>Your ip is: (::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)<\/p>$/
         );
       });
     });

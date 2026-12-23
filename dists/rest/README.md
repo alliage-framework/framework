@@ -13,9 +13,9 @@ This distribution comes loaded with four powerful components for REST API develo
 | Component | Description |
 |-----------|-------------|
 | 🏗️ **[Alliage Framework](https://github.com/alliage-framework/framework)** | The core framework providing architectural foundations |
-| ⚡ **[Alliage Core](https://github.com/alliage-framework/core)** | Essential modules for dependency injection, configuration, and more |
-| 🌐 **[Alliage Web](https://github.com/alliage-framework/web)** | Web capabilities including routing, middleware, and server management |
-| 🚀 **[Alliage REST API](https://github.com/alliage-framework/rest-api)** | Advanced REST API features with automatic OpenAPI documentation |
+| ⚡ **[Alliage Core](https://github.com/alliage-framework/framework/tree/beta/packages)** | Essential modules for dependency injection, configuration, and more |
+| 🌐 **[Alliage Web](https://github.com/alliage-framework/framework/tree/beta/packages/webserver)** | Web capabilities including routing, middleware, and server management |
+| 🚀 **[Alliage REST API](https://github.com/alliage-framework/framework/tree/beta/packages/rest-api)** | Advanced REST API features with automatic OpenAPI documentation |
 
 🎯 **Perfect for:** Microservices, backend APIs, data services, and any application requiring well-documented REST endpoints.
 
