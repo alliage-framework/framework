@@ -9,7 +9,6 @@ import { Implement } from "../../decorations.js";
 import {
   RestAPIPostGenerateSchemaEvent,
   RestAPIPreGenerateSchemaEvent,
-  REST_API_EVENTS,
 } from "../../events.js";
 import { SchemaGenerator } from "../schema-generator.js";
 
@@ -86,8 +85,8 @@ describe("service/schema-generator", () => {
           expect(event.getContracts()).toEqual(CONTRACTS);
           expect(event.getSchema()).toBe(generatedSpecs);
         });
-        eventManager.on(REST_API_EVENTS.PRE_GENERATE_SCHEMA, preHandler);
-        eventManager.on(REST_API_EVENTS.POST_GENERATE_SCHEMA, postHandler);
+        eventManager.on(RestAPIPreGenerateSchemaEvent, preHandler);
+        eventManager.on(RestAPIPostGenerateSchemaEvent, postHandler);
 
         expect(await schemaGenerator.getSchema()).toBe(generatedSpecs);
 
@@ -113,13 +112,13 @@ describe("service/schema-generator", () => {
           createSchemaGenerator();
         const updatedSpecs = { ...generatedSpecs, paths: {} };
         eventManager.on(
-          REST_API_EVENTS.PRE_GENERATE_SCHEMA,
+          RestAPIPreGenerateSchemaEvent,
           (event: RestAPIPreGenerateSchemaEvent) => {
             event.setContracts([createUser]);
           }
         );
         eventManager.on(
-          REST_API_EVENTS.POST_GENERATE_SCHEMA,
+          RestAPIPostGenerateSchemaEvent,
           (event: RestAPIPostGenerateSchemaEvent) => {
             expect(event.getContracts()).toEqual([createUser]);
             event.setSchema(updatedSpecs);

@@ -27,14 +27,14 @@ They are instantiated so that each one comes after its `deps`.
 **4. The kernel sends `run`, and the lifecycle takes over.**
 `@alliage/lifecycle` emits the [initialization events](./lifecycle.md#the-initialization-step-by-step):
 
-- `PRE_INIT`: the modules register their services;
-- `INIT`: `@alliage/config-loader` loads and validates [`config/*.yaml`](./configuration.md); `@alliage/service-loader` imports your files and registers your [`@Service` classes](./services.md#declaring-a-service);
-- `POST_INIT`: `@alliage/events-listener-loader` subscribes your [listeners](./events.md#listening-to-an-event).
+- `PreInitEvent`: the modules register their services;
+- `InitEvent`: `@alliage/config-loader` loads and validates [`config/*.yaml`](./configuration.md); `@alliage/service-loader` imports your files and registers your [`@Service` classes](./services.md#declaring-a-service);
+- `PostInitEvent`: `@alliage/events-listener-loader` subscribes your [listeners](./events.md#listening-to-an-event).
 
 The container is frozen.
 
 **5. The process runs.**
-On `RUN_EVENTS.RUN`, `@alliage/process-manager` asks the container for all the services extending `AbstractProcess`, picks the one named `main`, and goes through [its life](./processes.md#the-life-of-a-process): `configure()`, `execute()`, `terminate()`. The container builds `MainProcess` at that moment, along with whatever its constructor needs.
+On `RunEvent`, `@alliage/process-manager` asks the container for all the services extending `AbstractProcess`, picks the one named `main`, and goes through [its life](./processes.md#the-life-of-a-process): `configure()`, `execute()`, `terminate()`. The container builds `MainProcess` at that moment, along with whatever its constructor needs.
 
 **6. The command exits** with a code that reflects what `execute()` returned.
 
@@ -46,7 +46,7 @@ The kernel was involved in steps 1 to 4 only, and all it did was load classes an
 |---|---|---|---|
 | [Kernel](./philosophy.md) | Loads the modules, sends `init` then `install`, `build` or `run` | `alliage-scripts` | `@alliage/framework` |
 | [Module](./modules.md) | A unit of features, reacting to events | `alliage-modules.json` | you, or a package |
-| [Lifecycle](./lifecycle.md) | The ordered events of a command | `INIT_EVENTS`, `RUN_EVENTS`… | `@alliage/lifecycle` |
+| [Lifecycle](./lifecycle.md) | The ordered events of a command | `PreInitEvent`, `RunEvent`… | `@alliage/lifecycle` |
 | [Service](./services.md) | A shared object built by the container | `@Service`, `config/services.yaml` | `@alliage/di`, `@alliage/service-loader` |
 | [Configuration](./configuration.md) | Validated YAML files, injected as parameters | `config/` | `@alliage/config-loader` |
 | [Event](./events.md) | A named moment that anyone can react to | `AbstractEventsListener` | `@alliage/lifecycle`, `@alliage/events-listener-loader` |
@@ -80,7 +80,7 @@ Try to answer before opening each answer.
 <details>
 <summary>You want to log every command that is executed, with its duration. Where does that code go?</summary>
 
-In an [event listener](./events.md#listening-to-an-event): a service extending `AbstractEventsListener` that handles `PROCESS_EVENTS.PRE_EXECUTE` and `PROCESS_EVENTS.POST_TERMINATE`. No process has to change.
+In an [event listener](./events.md#listening-to-an-event): a service extending `AbstractEventsListener` that handles `PreExecuteEvent` and `PostTerminateEvent`. No process has to change.
 
 </details>
 
@@ -108,7 +108,7 @@ The first injects the one service that is an instance of `X`; the second injects
 <details>
 <summary>Could you write a module that validates HTTP requests, like <code>@alliage/rest-api</code> does?</summary>
 
-Yes. That module only uses public mechanisms: it listens to the writable `PRE_CONTROLLER` event and registers middlewares. See [how it is built](./web.md#how-it-is-built).
+Yes. That module only uses public mechanisms: it listens to the writable `AdapterPreControllerEvent` and registers middlewares. See [how it is built](./web.md#how-it-is-built).
 
 </details>
 

@@ -1,14 +1,13 @@
 import { z } from 'zod';
 import { Arguments } from '@alliage/framework';
 import { ServiceContainer, instanceOf } from '@alliage/di';
-import { BUILD_EVENTS, LifeCycleBuildEvent, EventManager } from '@alliage/lifecycle';
+import { BuildEvent, EventManager } from '@alliage/lifecycle';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
 import { CONFIG_NAME, config } from '../config';
 import { TASK_NAME, ShellTask } from '../tasks/shell-task';
 import { AbstractTask, TaskParamsValidationError, UnknownTaskError } from '../tasks';
 import {
-  BUILDER_EVENTS,
   BuilderBeforeAllTasksEvent,
   BuilderBeforeTaskEvent,
   BuilderAfterTaskEvent,
@@ -27,8 +26,8 @@ describe('builder', () => {
     });
 
     describe('#getEventHandlers', () => {
-      it('should listen to BUILD_EVENTS.BUILD events', () => {
-        expect(module.getEventHandlers()).toEqual([{ type: BUILD_EVENTS.BUILD, listener: module.handleBuild }]);
+      it('should listen to @lifecycle/BUILD_EVENTS/BUILD events', () => {
+        expect(module.getEventHandlers()).toEqual([{ type: '@lifecycle/BUILD_EVENTS/BUILD', listener: module.handleBuild }]);
       });
     });
 
@@ -83,14 +82,14 @@ describe('builder', () => {
       const beforeTaskHandler = vi.fn();
       const afterTaskHandler = vi.fn();
 
-      eventManager.on(BUILDER_EVENTS.BEFORE_ALL_TASKS, beforeAllTasksHandler);
-      eventManager.on(BUILDER_EVENTS.AFTER_ALL_TASKS, afterAllTasksHandler);
-      eventManager.on(BUILDER_EVENTS.BEFORE_TASK, beforeTaskHandler);
-      eventManager.on(BUILDER_EVENTS.AFTER_TASK, afterTaskHandler);
+      eventManager.on(BuilderBeforeAllTasksEvent, beforeAllTasksHandler);
+      eventManager.on(BuilderAfterAllTasksEvent, afterAllTasksHandler);
+      eventManager.on(BuilderBeforeTaskEvent, beforeTaskHandler);
+      eventManager.on(BuilderAfterTaskEvent, afterTaskHandler);
 
-      const buildEvent = new LifeCycleBuildEvent(BUILD_EVENTS.BUILD, {
+      const buildEvent = new BuildEvent({
         serviceContainer,
-        args: Arguments.create(),
+        arguments: Arguments.create(),
         env: 'test',
       });
 
@@ -254,9 +253,9 @@ describe('builder', () => {
         let error = null;
         try {
           await module.handleBuild(
-            new LifeCycleBuildEvent(BUILD_EVENTS.BUILD, {
+            new BuildEvent({
               serviceContainer: serviceContainerWithoutTask,
-              args: Arguments.create(),
+              arguments: Arguments.create(),
               env: 'test',
             }),
           );

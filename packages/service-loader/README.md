@@ -158,7 +158,7 @@ getEventHandlers() {
 }
 ```
 
-The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+The tables below give each class with the name its events are emitted under.
 
 The module provides several events that allow you to hook into the service loading process.
 
@@ -166,14 +166,14 @@ The module provides several events that allow you to hook into the service loadi
 
 | Event class | Name | Description |
 |---|---|---|
-| [ServiceLoaderBeforeAllEvent](#serviceloaderbeforeallevent) | `SERVICE_LOADER_EVENTS.BEFORE_ALL` | Triggered before loading any services |
-| [ServiceLoaderBeforeOneEvent](#serviceloaderbeforeoneevent) | `SERVICE_LOADER_EVENTS.BEFORE_ONE` | Triggered before loading a specific service |
-| [ServiceLoaderAfterOneEvent](#serviceloaderafteroneevent) | `SERVICE_LOADER_EVENTS.AFTER_ONE` | Triggered after loading a specific service |
-| [ServiceLoaderAfterAllEvent](#serviceloaderafterallevent) | `SERVICE_LOADER_EVENTS.AFTER_ALL` | Triggered after loading all services |
+| [ServiceLoaderBeforeAllEvent](#serviceloaderbeforeallevent) | `@service-loader/SERVICE_LOADER_EVENTS/BEFORE_ALL` | Triggered before loading any services |
+| [ServiceLoaderBeforeOneEvent](#serviceloaderbeforeoneevent) | `@service-loader/SERVICE_LOADER_EVENTS/BEFORE_ONE` | Triggered before loading a specific service |
+| [ServiceLoaderAfterOneEvent](#serviceloaderafteroneevent) | `@service-loader/SERVICE_LOADER_EVENTS/AFTER_ONE` | Triggered after loading a specific service |
+| [ServiceLoaderAfterAllEvent](#serviceloaderafterallevent) | `@service-loader/SERVICE_LOADER_EVENTS/AFTER_ALL` | Triggered after loading all services |
 
 #### ServiceLoaderBeforeAllEvent
 
-Available methods for this event, triggered by `SERVICE_LOADER_EVENTS.BEFORE_ALL`:
+Available methods for this event:
 
 - `getBasePath(): string` - Returns the base path configured in the configuration file
 - `getPaths(): string[]` - Returns the paths configured in the configuration file
@@ -183,7 +183,7 @@ Available methods for this event, triggered by `SERVICE_LOADER_EVENTS.BEFORE_ALL
 
 #### ServiceLoaderBeforeOneEvent
 
-Available methods for this event, triggered by `SERVICE_LOADER_EVENTS.BEFORE_ONE`:
+Available methods for this event:
 
 - `getModulePath(): string` - Returns the path of the service file being loaded
 - `getName(): string` - Returns the unique name of the service being loaded
@@ -194,7 +194,7 @@ Available methods for this event, triggered by `SERVICE_LOADER_EVENTS.BEFORE_ONE
 
 #### ServiceLoaderAfterOneEvent
 
-Available methods for this event, triggered by `SERVICE_LOADER_EVENTS.AFTER_ONE`:
+Available methods for this event:
 
 - `getModulePath(): string` - Returns the path of the loaded service file
 - `getName(): string` - Returns the unique name of the loaded service
@@ -203,7 +203,7 @@ Available methods for this event, triggered by `SERVICE_LOADER_EVENTS.AFTER_ONE`
 
 #### ServiceLoaderAfterAllEvent
 
-Available methods for this event, triggered by `SERVICE_LOADER_EVENTS.AFTER_ALL`:
+Available methods for this event:
 
 - `getBasePath(): string` - Returns the base path that was used
 - `getPaths(): string[]` - Returns the paths that were used

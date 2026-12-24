@@ -22,32 +22,17 @@ First, let's update `src/services/message-factory.ts` to add the necessary impor
 
 ```typescript
 import { instanceOf, parameter } from "@alliage/di";
-import { AbstractEvent, EventManager } from "@alliage/lifecycle";
+import { defineEvent, EventManager } from "@alliage/lifecycle";
 import { Service } from "@alliage/service-loader";
 ```
 
 **What these new imports provide**:
-- **`AbstractEvent`**: Base class for creating custom event types
+- **`defineEvent`**: Declares an event class from what the event carries
 - **`EventManager`**: Service for emitting events to the application event system
 
-## Step 2: Defining the event type
+## Step 2: Describing what the event carries
 
-Add an enum to define your custom event types:
-
-```typescript
-export enum MESSAGE_FACTORY_EVENTS {
-  CREATE_HELLO_MESSAGE = "message_factory/create_hello_message",
-}
-```
-
-**What this enum provides**:
-- **Type safety**: Ensures event names are consistent across your application
-- **Namespacing**: The `message_factory/` prefix prevents conflicts with other services
-- **Discoverability**: Makes it easy to see what events this service emits
-
-## Step 3: Creating the event payload interface
-
-Define what data your event will carry:
+Define the data your event will carry, its **payload**:
 
 ```typescript
 export interface CreateHelloMessageEventPayload {
@@ -64,63 +49,27 @@ export interface CreateHelloMessageEventPayload {
 - **Type safety**: Ensures listeners receive the expected data structure
 - **Documentation**: Makes it clear what data is available to event handlers
 
-## Step 4: Creating the event class
+## Step 3: Declaring the event
 
-Add the event class that wraps the payload:
-
-```typescript
-export class CreateHelloMessageEvent
-  extends AbstractEvent<
-    MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE,
-    CreateHelloMessageEventPayload
-  > {
-    constructor(payload: CreateHelloMessageEventPayload) {
-      super(MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE, payload);
-    }
-
-    // We'll add convenience methods in the next step
-  }
-```
-
-**What this event class provides**:
-- **Type safety**: Generic parameters ensure the event type and payload match
-- **Event wrapping**: Follows Alliage's event pattern for consistency
-- **Base functionality**: Inherits standard event behavior from `AbstractEvent`
-
-## Step 5: Adding convenience methods
-
-Add helper methods to make the event easier to use:
+An event is declared once, as a class: its payload and its name.
 
 ```typescript
-export class CreateHelloMessageEvent
-  extends AbstractEvent<
-    MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE,
-    CreateHelloMessageEventPayload
-  > {
-    constructor(payload: CreateHelloMessageEventPayload) {
-      super(MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE, payload);
-    }
-
-    getUsedLanguage() {
-      return this.getPayload().usedLanguage;
-    }
-
-    getAvailableLanguages() {
-      return this.getPayload().availableLanguages;
-    }
-
-    getParameters() {
-      return this.getPayload().parameters;
-    }
-  }
+export class CreateHelloMessageEvent extends defineEvent<CreateHelloMessageEventPayload>()(
+  "message_factory/create_hello_message",
+) {}
 ```
 
-**What these convenience methods provide**:
-- **Clean API**: Event listeners can call `event.getUsedLanguage()` instead of `event.getPayload().usedLanguage`
-- **Encapsulation**: Hides the internal payload structure
-- **Type safety**: Each method returns properly typed data
+**What this declaration provides**:
+- **A unique name**: The `message_factory/` prefix prevents conflicts with the events of other services. The name is written here and nowhere else
+- **A class to refer to**: The class is what the emitter creates and what listeners subscribe with
+- **A getter for each field of the payload**: `defineEvent` generates `getAvailableLanguages()`, `getUsedLanguage()` and `getParameters()`, each returning properly typed data
+- **Encapsulation**: Listeners call `event.getUsedLanguage()` and do not depend on the shape of the payload
 
-## Step 6: Adding EventManager dependency
+:::note[Why two pairs of parentheses?]
+The payload is a type, given between `<` and `>` to the first call. The second call takes the name. TypeScript needs the two to be separate to check both.
+:::
+
+## Step 4: Adding EventManager dependency
 
 Update the service registration to include the EventManager:
 
@@ -137,7 +86,7 @@ export default class MessageFactory {
 - **Event emission capability**: The service can now emit events to the application
 - **Dependency injection**: Alliage automatically provides the EventManager instance
 
-## Step 7: Adding event emission to the method
+## Step 5: Adding event emission to the method
 
 Update the `createHelloMessage` method to emit events:
 
@@ -147,49 +96,49 @@ async createHelloMessage(language: string, name: string) {
   const usedLanguage = availableLanguages.includes(language) ? language : "en";
   const message = this.messages[usedLanguage].helloMessage.replace("{name}", name);
   
-  const event = new CreateHelloMessageEvent({
-    availableLanguages,
-    usedLanguage,
-    parameters: { name },
-  });
-  await this.eventManager.emit(event.getType(), event);
+  await this.eventManager.emit(
+    new CreateHelloMessageEvent({
+      availableLanguages,
+      usedLanguage,
+      parameters: { name },
+    }),
+  );
 
   return message;
 }
 ```
 
 **What this event emission provides**:
-- **Custom event creation**: Creates an instance of your custom event with relevant data
+- **Custom event creation**: Creates an instance of your custom event with its payload
 - **Event broadcasting**: Notifies all registered listeners about the message creation
 - **Async emission**: Allows event handlers to perform complex operations without blocking
 
-## Step 8: Listening to custom events in SystemLogger
+## Step 6: Listening to custom events in SystemLogger
 
-Now let's update the SystemLogger to listen to our custom event. Add these imports to `src/services/system-logger.ts`:
+Now let's update the SystemLogger to listen to our custom event. Add this import to `src/services/system-logger.ts`:
 
 ```typescript
-// Add these imports to your existing imports
-import {
-  CreateHelloMessageEvent,
-  MESSAGE_FACTORY_EVENTS,
-} from "./message-factory.js";
+// Add this import to your existing imports
+import { CreateHelloMessageEvent } from "./message-factory.js";
 ```
 
-## Step 9: Adding the custom event handler
+## Step 7: Adding the custom event handler
 
 Update the `getEventHandlers` method to include your custom event:
 
 ```typescript
-getEventHandlers(): EventHandlers {
-  return {
-    [PROCESS_EVENTS.PRE_EXECUTE]: this.handlePreExecute,
-    [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
-    [MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE]: this.handleCreateHelloMessage,
-  };
+getEventHandlers() {
+  return [
+    on(PreExecuteEvent, this.handlePreExecute),
+    on(PostTerminateEvent, this.handlePostTerminate),
+    on(CreateHelloMessageEvent, this.handleCreateHelloMessage),
+  ];
 }
 ```
 
-## Step 10: Implementing the custom event handler
+Your own event is subscribed exactly like the events of a module: with its class.
+
+## Step 8: Implementing the custom event handler
 
 Add the handler method for the message creation event:
 
@@ -211,7 +160,7 @@ handleCreateHelloMessage = (event: CreateHelloMessageEvent) => {
 - **Typed access**: Event methods provide type-safe access to event data
 - **Detailed logging**: Captures information about message creation decisions
 
-## Step 11: Updating the process for async support
+## Step 9: Updating the process for async support
 
 Since the MessageFactory now emits events asynchronously, update `src/processes/main.ts`:
 

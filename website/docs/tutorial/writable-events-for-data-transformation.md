@@ -16,22 +16,9 @@ sidebar_position: 11
 
 Writable events let listeners modify the event payload before it returns to the original caller. This creates a pipeline where multiple services can transform data in sequence.
 
-## Step 1: Updating imports for writable events
+## Step 1: Adding the message to the payload
 
-Let's update `src/services/message-factory.ts` to use writable events. First, change the import:
-
-```typescript
-// Change this import to include writable events
-import { AbstractWritableEvent, EventManager } from "@alliage/lifecycle";
-```
-
-**What this import change provides**:
-- **`AbstractWritableEvent`**: Base class for events that can be modified by listeners
-- **Writable functionality**: Allows event payload to be changed during event processing
-
-## Step 2: Adding message to the payload interface
-
-Update the payload interface to include the message that can be modified:
+Let's update `src/services/message-factory.ts`. For a listener to change the message, the event must first carry it. Add it to the payload interface:
 
 ```typescript
 export interface CreateHelloMessageEventPayload {
@@ -45,76 +32,28 @@ export interface CreateHelloMessageEventPayload {
 ```
 
 **What this addition provides**:
-- **Mutable data**: The message is now part of the event payload and can be modified
-- **Pipeline support**: Services can transform the message as it flows through the event system
+- **A new getter**: `defineEvent` generates `getMessage()` from the new field, like it did for the others
+- **Pipeline support**: Services can read the message as it flows through the event system
 
-## Step 3: Converting to AbstractWritableEvent
+## Step 2: Making the message writable
 
-Update the event class to extend the writable event base class:
-
-```typescript
-export class CreateHelloMessageEvent
-  extends AbstractWritableEvent<
-    MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE,
-    CreateHelloMessageEventPayload
-  > {
-    constructor(payload: CreateHelloMessageEventPayload) {
-      super(MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE, payload);
-    }
-
-    // We'll update the existing methods and add new ones next
-  }
-```
-
-**What this conversion does**:
-- **Writable functionality**: The event can now be modified by listeners
-- **Same interface**: Existing getter methods continue to work as before
-
-## Step 4: Updating existing convenience methods
-
-The existing getter methods can stay the same since they read from the payload:
+A field of an event is read-only unless you say otherwise. List the message as writable in the declaration of the event:
 
 ```typescript
-getUsedLanguage() {
-  return this.getPayload().usedLanguage;
-}
-
-getAvailableLanguages() {
-  return this.getPayload().availableLanguages;
-}
-
-getParameters() {
-  return this.getPayload().parameters;
-}
+export class CreateHelloMessageEvent extends defineEvent<CreateHelloMessageEventPayload>()(
+  "message_factory/create_hello_message",
+  { writable: ["message"] },
+) {}
 ```
 
-**What these methods continue to provide**:
-- **Read access**: Services can still read event data as before
-- **Type safety**: All existing functionality remains intact
+**What this option does**:
+- **`setMessage()`**: The event gets a setter for the message, and only for the message
+- **Controlled modification**: `availableLanguages`, `usedLanguage` and `parameters` stay read-only: a listener calling `event.setUsedLanguage()` does not compile
+- **Same interface**: The existing getters continue to work as before
 
-## Step 5: Adding message manipulation methods
+## Step 3: Emitting the message and returning what comes back
 
-Add new methods for reading and writing the message using writable payload access:
-
-```typescript
-// New methods for message manipulation
-getMessage() {
-  return this.getWritablePayload().message;
-}
-
-setMessage(message: string) {
-  this.getWritablePayload().message = message;
-}
-```
-
-**What these new methods provide**:
-- **`getMessage()`**: Reads the current message (potentially modified by previous listeners)
-- **`setMessage()`**: Allows listeners to modify the message content
-- **`getWritablePayload()`**: Provides write access to the event payload
-
-## Step 6: Updating the service method to include the message
-
-Update the `createHelloMessage` method to include the message in the event payload:
+Update the `createHelloMessage` method to put the message in the event, and to return the message the event holds once the listeners have been called:
 
 ```typescript
 async createHelloMessage(language: string, name: string) {
@@ -122,63 +61,39 @@ async createHelloMessage(language: string, name: string) {
   const usedLanguage = availableLanguages.includes(language) ? language : "en";
   const message = this.messages[usedLanguage].helloMessage.replace("{name}", name);
 
-  const event = new CreateHelloMessageEvent({
-    availableLanguages,
-    usedLanguage,
-    parameters: { name },
-    message,
-  });
-  
-  // We'll add event emission and return the modified message next
-}
-```
-
-**What this update does**:
-- **Message inclusion**: The generated message is now part of the event payload
-- **Pipeline preparation**: The message is ready to be modified by event listeners
-
-## Step 7: Emitting and returning the modified message
-
-Complete the method by emitting the event and returning the potentially modified message:
-
-```typescript
-async createHelloMessage(language: string, name: string) {
-  const availableLanguages = Object.keys(this.messages);
-  const usedLanguage = availableLanguages.includes(language) ? language : "en";
-  const message = this.messages[usedLanguage].helloMessage.replace("{name}", name);
-
-  const event = new CreateHelloMessageEvent({
-    availableLanguages,
-    usedLanguage,
-    parameters: { name },
-    message,
-  });
-  await this.eventManager.emit(event.getType(), event);
+  const event = await this.eventManager.emit(
+    new CreateHelloMessageEvent({
+      availableLanguages,
+      usedLanguage,
+      parameters: { name },
+      message,
+    }),
+  );
 
   // Return the potentially modified message
   return event.getMessage();
 }
 ```
 
-**What this completion provides**:
-- **Event emission**: Notifies all listeners, allowing them to modify the message
-- **Modified result**: Returns the final message after all transformations
+**What this update provides**:
+- **Message inclusion**: The generated message is now part of the event payload
+- **Event emission**: `emit()` calls every listener, then gives the event back
+- **Modified result**: Reading the message back from the event returns it after all transformations. This is the step that makes a writable event useful: an emitter that kept using its own `message` variable would ignore the listeners
 
-## Step 8: Creating a message transformer service
+## Step 4: Creating a message transformer service
 
 Now let's create a service that modifies messages as they're created. Create `src/services/message-decorator.ts`:
 
 ```typescript
-import { AbstractEventsListener, EventHandlers } from "@alliage/events-listener-loader";
+import { AbstractEventsListener } from "@alliage/events-listener-loader";
+import { on } from "@alliage/lifecycle";
 import { Service } from "@alliage/service-loader";
-import { CreateHelloMessageEvent, MESSAGE_FACTORY_EVENTS } from "./message-factory.js";
+import { CreateHelloMessageEvent } from "./message-factory.js";
 
 @Service("message_decorator")
 export default class MessageDecorator extends AbstractEventsListener {
-  getEventHandlers(): EventHandlers {
-    return {
-      [MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE]: this.handleCreateHelloMessage,
-    };
+  getEventHandlers() {
+    return [on(CreateHelloMessageEvent, this.handleCreateHelloMessage)];
   }
 
   handleCreateHelloMessage = (event: CreateHelloMessageEvent) => {

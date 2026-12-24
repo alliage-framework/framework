@@ -20,17 +20,17 @@ This is the answer of Alliage to the question every framework has to face: *how 
 ```text
 process manager
      │
-     ●  PRE_EXECUTE     ─▶  your logger, your metrics
+     ●  PreExecuteEvent     ─▶  your logger, your metrics
      │
      │  execute()
      │
-     ●  POST_TERMINATE  ─▶  your logger, your cleanup
+     ●  PostTerminateEvent  ─▶  your logger, your cleanup
      ▼
 ```
 
 ## The event manager
 
-Events go through one object, the **event manager**, a service provided by `@alliage/lifecycle`. It has two methods: `on(type, listener)` and `emit(type, event)`.
+Events go through one object, the **event manager**, a service provided by `@alliage/lifecycle`. An event is an object, and **its class is what identifies it**: `on(EventClass, listener)` subscribes to the events of a class, and `emit(event)` emits one.
 
 Three rules describe how it behaves:
 
@@ -45,16 +45,15 @@ Events are therefore not "fire and forget": emitting an event means *waiting for
 In an application, you listen to events with a service that extends `AbstractEventsListener`:
 
 ```typescript title="src/services/process-logger.ts"
-import { AbstractEventsListener, EventHandlers } from "@alliage/events-listener-loader";
-import { PROCESS_EVENTS, PreExecuteEvent } from "@alliage/process-manager";
+import { AbstractEventsListener } from "@alliage/events-listener-loader";
+import { on } from "@alliage/lifecycle";
+import { PreExecuteEvent } from "@alliage/process-manager";
 import { Service } from "@alliage/service-loader";
 
 @Service("process_logger")
 export default class ProcessLogger extends AbstractEventsListener {
-  getEventHandlers(): EventHandlers {
-    return {
-      [PROCESS_EVENTS.PRE_EXECUTE]: this.handlePreExecute,
-    };
+  getEventHandlers() {
+    return [on(PreExecuteEvent, this.handlePreExecute)];
   }
 
   handlePreExecute = (event: PreExecuteEvent) => {
@@ -63,7 +62,9 @@ export default class ProcessLogger extends AbstractEventsListener {
 }
 ```
 
-That is all. There is nothing to register anywhere: the class is a service, it extends the right base class, so `@alliage/events-listener-loader` [finds it](./services.md#all-the-services-of-this-kind) and subscribes its handlers.
+That is all. `getEventHandlers()` returns the list of what the listener listens to, each event class bound to its handler with `on()`. There is nothing to register anywhere: the class is a service, it extends the right base class, so `@alliage/events-listener-loader` [finds it](./services.md#all-the-services-of-this-kind) and subscribes its handlers.
+
+The class does one more thing: it **types the handler**. `on(PreExecuteEvent, …)` only accepts a handler written for a `PreExecuteEvent`, so binding the wrong handler to an event is a compile error, not a surprise at run time.
 
 Look at what did *not* change: the process, and the process manager. The logging was added from the outside.
 
@@ -79,12 +80,12 @@ Each module documents the events it emits in its `README`. The ones you will use
 
 | Events | Emitted by | When |
 |---|---|---|
-| `RUN_EVENTS`, `BUILD_EVENTS`, `INSTALL_EVENTS` | `@alliage/lifecycle` | Around the work of each script |
-| `PROCESS_EVENTS` | `@alliage/process-manager` | Before and after a process is configured, executed, terminated |
-| `ADAPTER_EVENTS` | `@alliage/webserver` | Around each HTTP request and each controller action |
-| `BUILDER_EVENTS` | `@alliage/builder` | Around each build task |
+| `PreRunEvent`, `RunEvent`, `PostRunEvent`, and the same for `Build` and `Install` | `@alliage/lifecycle` | Around the work of each script |
+| `PreConfigureEvent`, `PreExecuteEvent`, `PostTerminateEvent`… | `@alliage/process-manager` | Before and after a process is configured, executed, terminated |
+| `AdapterPreRequestEvent`, `AdapterPreControllerEvent`… | `@alliage/webserver` | Around each HTTP request and each controller action |
+| `BuilderBeforeTaskEvent`, `BuilderAfterTaskEvent`… | `@alliage/builder` | Around each build task |
 
-One exception, already mentioned: your listeners are subscribed at the end of the initialization, so they cannot listen to `INIT_EVENTS`.
+One exception, already mentioned: your listeners are subscribed at the end of the initialization, so they cannot listen to the three events of the initialization (`PreInitEvent`, `InitEvent`, `PostInitEvent`).
 
 ## Events that can be changed
 
@@ -97,46 +98,30 @@ handlePreExecute = (event: PreExecuteEvent) => {
 };
 ```
 
-This is what makes events a real extension mechanism, and not only a notification system. Writable events are usually named `PRE_…` or `BEFORE_…`: they are emitted before the module uses the values, precisely so that you can change them. The `README` of each module says which of its events are writable, and what can be changed.
+This is what makes events a real extension mechanism, and not only a notification system. Writable events are usually named `Pre…` or `Before…`: they are emitted before the module uses the values, precisely so that you can change them. The `README` of each module says which of its events are writable, and what can be changed.
 
 ## Emitting your own events
 
-Your services can offer the same extension points as the modules. An event is a small class with a unique name:
+Your services can offer the same extension points as the modules. An event is declared once, as a class: its name, what it carries, and what a listener may change.
 
 ```typescript title="src/services/message-factory.ts"
 import { instanceOf } from "@alliage/di";
-import { AbstractWritableEvent, EventManager } from "@alliage/lifecycle";
+import { defineEvent, EventManager } from "@alliage/lifecycle";
 import { Service } from "@alliage/service-loader";
 
-export enum MESSAGE_FACTORY_EVENTS {
-  CREATE_HELLO_MESSAGE = "message_factory/create_hello_message",
-}
-
-export class CreateHelloMessageEvent extends AbstractWritableEvent<
-  MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE,
-  { message: string }
-> {
-  constructor(message: string) {
-    super(MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE, { message });
-  }
-
-  getMessage() {
-    return this.getWritablePayload().message;
-  }
-
-  setMessage(message: string) {
-    this.getWritablePayload().message = message;
-    return this;
-  }
-}
+export class CreateHelloMessageEvent extends defineEvent<{ name: string; message: string }>()(
+  "message_factory/create_hello_message",
+  { writable: ["message"] },
+) {}
 
 @Service("message_factory", [instanceOf(EventManager)])
 export default class MessageFactory {
   constructor(private readonly eventManager: EventManager) {}
 
   async createHelloMessage(name: string) {
-    const event = new CreateHelloMessageEvent(`Hello, ${name}!`);
-    await this.eventManager.emit(event.getType(), event);
+    const event = await this.eventManager.emit(
+      new CreateHelloMessageEvent({ name, message: `Hello, ${name}!` }),
+    );
 
     // Read the value back: a listener may have changed it
     return event.getMessage();
@@ -144,12 +129,14 @@ export default class MessageFactory {
 }
 ```
 
+`defineEvent` writes the class for you: a getter for each field of the payload (`getName()`, `getMessage()`) and a setter for each field listed in `writable` (`setMessage()`). A listener subscribes with `on(CreateHelloMessageEvent, …)`, like for the events of a module.
+
 Four things make a good event:
 
 - **a name that cannot collide**, prefixed by what emits it;
-- **a class with getters**, so that listeners do not depend on the shape of the payload;
-- **setters only for what may be changed** (`AbstractEvent` for a read-only event, `AbstractWritableEvent` otherwise);
-- **the emitter reads the values back** from the event after emitting it.
+- **getters rather than the payload itself**, so that listeners do not depend on its shape. `defineEvent` generates them;
+- **setters only for what may be changed**: a field is read-only unless it is listed in `writable`;
+- **the emitter reads the values back** from the event that `emit()` returns.
 
 Once published, the name of an event is part of your public interface: others depend on it.
 
@@ -169,7 +156,7 @@ A good test: if removing the other class would break the feature, it is a depend
 
 - Events are **emitted** by one party and handled by any number of **listeners**, through the **event manager**.
 - Listeners run **in sequence** and are **awaited**; an error interrupts the chain.
-- In an application, a listener is a **service extending `AbstractEventsListener`**.
+- In an application, a listener is a **service extending `AbstractEventsListener`**, which binds each event **class** to a handler with `on()`. The class is also what types the handler.
 - **Writable events** let a listener change what the emitter does next.
 - Events are how you extend a module, and how you make your own code extensible.
 

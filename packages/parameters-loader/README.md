@@ -105,7 +105,7 @@ This description is trusted: the file is only checked to be an object, not valid
 
 ```js
 // MyModule.js
-import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { parameter } from '@alliage/di';
 
 import { MyService } from './MyService.js';
@@ -127,7 +127,7 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
 
 ```ts
 // MyModule.ts
-import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { ServiceContainer, parameter } from '@alliage/di';
 
 import { MyService } from './MyService.js';

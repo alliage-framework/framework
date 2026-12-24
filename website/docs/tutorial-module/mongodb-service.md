@@ -59,11 +59,11 @@ export class MongoDBService {
 
 The connection must be open before the application starts working, and closed when it stops. Two events mark those moments:
 
-- **`RUN_EVENTS.PRE_RUN`**, from `@alliage/lifecycle`, is emitted just before the `run` script does its work.
-- **`PROCESS_EVENTS.POST_TERMINATE`**, from `@alliage/process-manager`, is emitted once the process that was run has been terminated, whatever the reason: it finished, it failed, or it was interrupted.
+- **`PreRunEvent`**, from `@alliage/lifecycle`, is emitted just before the `run` script does its work.
+- **`PostTerminateEvent`**, from `@alliage/process-manager`, is emitted once the process that was run has been terminated, whatever the reason: it finished, it failed, or it was interrupted.
 
-:::caution[Why not `RUN_EVENTS.POST_RUN`?]
-It looks like the natural counterpart of `PRE_RUN`, but it is never reached in an application that runs processes: the process manager ends the command itself as soon as the process is terminated, so that the exit code reflects its result. `POST_TERMINATE` is the last event emitted before the program exits.
+:::caution[Why not `PostRunEvent`?]
+It looks like the natural counterpart of `PreRunEvent`, but it is never emitted in an application that runs processes: the process manager ends the command itself as soon as the process is terminated, so that the exit code reflects its result. `PostTerminateEvent` is the last event emitted before the program exits.
 :::
 
 Listening to an event of the process manager makes it a dependency of our module. Install it:
@@ -106,9 +106,9 @@ and declare it in your `package.json`, both as a peer dependency and in the mani
 Update `src/index.ts` to register the service and manage its lifecycle:
 
 ```typescript
-import { AbstractLifeCycleAwareModule, RUN_EVENTS, LifeCycleRunEvent } from "@alliage/lifecycle";
+import { AbstractLifeCycleAwareModule, PreRunEvent, on } from "@alliage/lifecycle";
 import { defineService, parameter } from "@alliage/di";
-import { PROCESS_EVENTS } from "@alliage/process-manager";
+import { PostTerminateEvent } from "@alliage/process-manager";
 import { config } from "./config.js";
 import { MongoDBService } from "./mongodb-service.js";
 
@@ -122,14 +122,14 @@ export default class MongoDBModule extends AbstractLifeCycleAwareModule {
   ];
 
   getEventHandlers() {
-    return {
-      [RUN_EVENTS.PRE_RUN]: this.handlePreRun,
-      [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
-    };
+    return [
+      on(PreRunEvent, this.handlePreRun),
+      on(PostTerminateEvent, this.handlePostTerminate),
+    ];
   }
 
   // Connect to MongoDB when the application starts
-  handlePreRun = async (event: LifeCycleRunEvent) => {
+  handlePreRun = async (event: PreRunEvent) => {
     this.mongodbService = event.getServiceContainer().getInstanceOf(MongoDBService);
     await this.mongodbService.connect();
   };

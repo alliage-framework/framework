@@ -23,15 +23,9 @@ Let's create a system logger that records when processes start and finish. Creat
 ```typescript title="src/services/system-logger.ts"
 import fs from "fs";
 import path from "path";
-import {
-  AbstractEventsListener,
-  EventHandlers,
-} from "@alliage/events-listener-loader";
-import {
-  PROCESS_EVENTS,
-  PostTerminateEvent,
-  PreExecuteEvent,
-} from "@alliage/process-manager";
+import { AbstractEventsListener } from "@alliage/events-listener-loader";
+import { on } from "@alliage/lifecycle";
+import { PostTerminateEvent, PreExecuteEvent } from "@alliage/process-manager";
 import { parameter } from "@alliage/di";
 import { Service } from "@alliage/service-loader";
 
@@ -47,11 +41,11 @@ export default class SystemLogger extends AbstractEventsListener {
     );
   }
 
-  getEventHandlers(): EventHandlers {
-    return {
-      [PROCESS_EVENTS.PRE_EXECUTE]: this.handlePreExecute,
-      [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
-    };
+  getEventHandlers() {
+    return [
+      on(PreExecuteEvent, this.handlePreExecute),
+      on(PostTerminateEvent, this.handlePostTerminate),
+    ];
   }
 
   handlePreExecute = (event: PreExecuteEvent) => {
@@ -90,9 +84,10 @@ export default class SystemLogger extends AbstractEventsListener {
 - **File handling**: Opens a file descriptor for efficient logging
 
 ### Event handling
-- **`getEventHandlers()`**: Required method that tells Alliage which events to listen for
-- **`PROCESS_EVENTS.PRE_EXECUTE`**: Built-in event fired before any process executes
-- **`PROCESS_EVENTS.POST_TERMINATE`**: Built-in event fired after process completion
+- **`getEventHandlers()`**: Required method that tells Alliage which events to listen for, as a list
+- **`on(EventClass, handler)`**: Binds the class of an event to the method that handles it. The handler must accept that event: binding `handlePostTerminate` to `PreExecuteEvent` would not compile
+- **`PreExecuteEvent`**: Built-in event emitted before any process executes
+- **`PostTerminateEvent`**: Built-in event emitted after process completion
 
 ### Event handlers
 - **`handlePreExecute`**: Logs when processes start with their arguments
@@ -166,11 +161,11 @@ cat system.log
 ```typescript
 @Service("audit_logger")
 export default class AuditLogger extends AbstractEventsListener {
-  getEventHandlers(): EventHandlers {
-    return {
-      [PROCESS_EVENTS.PRE_EXECUTE]: this.logProcessStart,
-      [PROCESS_EVENTS.POST_TERMINATE]: this.logProcessEnd,
-    };
+  getEventHandlers() {
+    return [
+      on(PreExecuteEvent, this.logProcessStart),
+      on(PostTerminateEvent, this.logProcessEnd),
+    ];
   }
 }
 ```
@@ -181,11 +176,11 @@ export default class AuditLogger extends AbstractEventsListener {
 export default class PerformanceMonitor extends AbstractEventsListener {
   private startTimes = new Map<string, number>();
 
-  getEventHandlers(): EventHandlers {
-    return {
-      [PROCESS_EVENTS.PRE_EXECUTE]: this.startTimer,
-      [PROCESS_EVENTS.POST_TERMINATE]: this.endTimer,
-    };
+  getEventHandlers() {
+    return [
+      on(PreExecuteEvent, this.startTimer),
+      on(PostTerminateEvent, this.endTimer),
+    ];
   }
 }
 ```

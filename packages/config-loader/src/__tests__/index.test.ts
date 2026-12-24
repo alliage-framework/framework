@@ -1,13 +1,12 @@
 import { promises as fs } from 'fs';
 import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'vitest';
 
-import { EventManager, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
+import { EventManager, InitEvent } from '@alliage/lifecycle';
 import { ServiceContainer } from '@alliage/di';
 import { Arguments, INITIALIZATION_CONTEXT } from '@alliage/framework';
 
 import ConfigurationLoaderModule from '..';
 import {
-  CONFIG_EVENTS,
   ConfigPreLoadEvent,
   ConfigLoadEvent,
   ConfigPostLoadEvent,
@@ -38,23 +37,23 @@ describe('configuration-loader', () => {
     const module = new ConfigurationLoaderModule();
     const eventManager = new EventManager();
     const serviceContainer = new ServiceContainer();
-    const initEvent = new LifeCycleInitEvent(INIT_EVENTS.INIT, {
+    const initEvent = new InitEvent({
       serviceContainer,
       context: INITIALIZATION_CONTEXT.RUN,
-      args: Arguments.create(),
+      arguments: Arguments.create(),
       env: 'test',
     });
 
     serviceContainer.addService('event_manager', eventManager);
 
     const fakeValidator = (_configPath: string, config: unknown) => config;
-    eventManager.on(CONFIG_EVENTS.LOAD, loadConfig('fileName', fakeValidator));
+    eventManager.on(ConfigLoadEvent, loadConfig('fileName', fakeValidator));
 
     const emitMock = vi.spyOn(eventManager, 'emit');
 
     describe('#getEventHandlers', () => {
-      it('should listen to INIT_EVENTS.INIT events', () => {
-        expect(module.getEventHandlers()).toEqual([{ type: INIT_EVENTS.INIT, listener: module.handleInit }]);
+      it('should listen to @lifecycle/INIT_EVENTS/INIT events', () => {
+        expect(module.getEventHandlers()).toEqual([{ type: '@lifecycle/INIT_EVENTS/INIT', listener: module.handleInit }]);
       });
     });
 

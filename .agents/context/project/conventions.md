@@ -37,9 +37,9 @@ Node.js cannot parse. Keep the two in agreement
 
 A module's public surface is more than its exported classes:
 
-- **event names** (`@process-manager/PROCESS_EVENT/PRE_EXECUTE`) — what the
-  listeners are stored under, whether they subscribed with the class of the
-  event or, in the older form, with the string itself;
+- **event names** (`@process-manager/PROCESS_EVENT/PRE_EXECUTE`) — written
+  once, in the class of the event, and what its listeners are stored under.
+  Each module's `events.test.ts` pins them;
 - **service names** registered in the container (`event_manager`,
   `web-process`, `rest-engine`…), and the type each one has through the
   module's `provides`

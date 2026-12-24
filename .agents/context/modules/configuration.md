@@ -125,8 +125,8 @@ stays the single source.
 
 ## The pipeline
 
-On `INIT_EVENTS.INIT`, with an event before and after each step
-(`CONFIG_EVENTS`, all named `@configuration-loader/CONFIG_EVENTS/…` — the
+On `InitEvent`, with an event before and after each step
+(the `Config…Event` classes, all named `@configuration-loader/CONFIG_EVENTS/…` — the
 [old package name](/.agents/context/project/monorepo-origin.md#what-explains-what)):
 
 ```text

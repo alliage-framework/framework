@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  ADAPTER_EVENTS,
   AdapterPreRequestEvent,
   AdapterPostRequestEvent,
   AdapterNotFoundEvent,
@@ -22,56 +21,56 @@ describe('webserver/adapter/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       AdapterPreRequestEvent,
-      ADAPTER_EVENTS.PRE_REQUEST,
+      '@webserver/ADAPTER_EVENTS/PRE_REQUEST',
       request(),
       [],
       [],
     ],
     [
       AdapterPostRequestEvent,
-      ADAPTER_EVENTS.POST_REQUEST,
+      '@webserver/ADAPTER_EVENTS/POST_REQUEST',
       request(),
       [],
       [],
     ],
     [
       AdapterNotFoundEvent,
-      ADAPTER_EVENTS.NOT_FOUND,
+      '@webserver/ADAPTER_EVENTS/NOT_FOUND',
       request(),
       [],
       [],
     ],
     [
       AdapterPreControllerEvent,
-      ADAPTER_EVENTS.PRE_CONTROLLER,
+      '@webserver/ADAPTER_EVENTS/PRE_CONTROLLER',
       { ...controller(), arguments: ['argument'] },
       ['arguments'],
       [],
     ],
     [
       AdapterPostControllerEvent,
-      ADAPTER_EVENTS.POST_CONTROLLER,
+      '@webserver/ADAPTER_EVENTS/POST_CONTROLLER',
       { ...controller(), returnedValue: { foo: 'bar' } },
       [],
       [],
     ],
     [
       AdapterServerInitializedEvent,
-      ADAPTER_EVENTS.SERVER_INITIALIZED,
+      '@webserver/ADAPTER_EVENTS/SERVER_INITIALIZED',
       { options: { port: 8080 }, adapter: 'dummy', server: { listening: false } },
       [],
       [],
     ],
     [
       AdapterServerStartedEvent,
-      ADAPTER_EVENTS.SERVER_STARTED,
+      '@webserver/ADAPTER_EVENTS/SERVER_STARTED',
       { options: { port: 8080 }, adapter: 'dummy' },
       [],
       [],
     ],
     [
       AdapterServerStoppedEvent,
-      ADAPTER_EVENTS.SERVER_STOPPED,
+      '@webserver/ADAPTER_EVENTS/SERVER_STOPPED',
       { adapter: 'dummy' },
       [],
       [],

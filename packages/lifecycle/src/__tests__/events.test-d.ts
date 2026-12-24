@@ -124,6 +124,13 @@ describe('lifecycle/events (types)', () => {
       eventManager.emit({ path: '/tmp' });
       // @ts-expect-error a class is not an event
       eventManager.emit(BeforeCopyEvent);
+      // @ts-expect-error events are not emitted by name
+      eventManager.emit('@dummy/EVENTS/BEFORE_COPY', new BeforeCopyEvent(payload));
+    });
+
+    it('should only subscribe to a class of events', () => {
+      // @ts-expect-error events are not subscribed by name
+      eventManager.on('@dummy/EVENTS/BEFORE_COPY', () => {});
     });
   });
 
@@ -169,6 +176,17 @@ describe('lifecycle/events (types)', () => {
       }
 
       expectTypeOf(new Module().getEventHandlers()).toEqualTypeOf<EventBinding[]>();
+    });
+
+    it('should refuse a map of handlers by event name', () => {
+      class Module extends AbstractLifeCycleAwareModule {
+        // @ts-expect-error a list of bindings is expected
+        getEventHandlers() {
+          return { '@dummy/EVENTS/BEFORE_COPY': () => {} };
+        }
+      }
+
+      expectTypeOf(Module).toBeConstructibleWith();
     });
   });
 });

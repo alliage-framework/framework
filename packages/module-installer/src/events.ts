@@ -4,15 +4,6 @@ import { defineEvent } from '@alliage/lifecycle';
 
 import { Manifest } from './schemas/manifest.js';
 
-export enum INSTALLATION_EVENTS {
-  PHASES_INIT = '@module-installer/EVENTS/BEFORE_COPY_ALL',
-
-  PHASE_START = '@module-installer/EVENTS/PHASE_START',
-  PHASE_END = '@module-installer/EVENTS/PHASE_END',
-
-  SCHEMA_VALIDATION = '@module-installer/EVENTS/SCHEMA_VALIDATION',
-}
-
 export interface InstallationPhasesInitEventPayload {
   availablePhases: string[];
   defaultPhases: string[];
@@ -20,7 +11,7 @@ export interface InstallationPhasesInitEventPayload {
 }
 
 export class InstallationPhasesInitEvent extends defineEvent<InstallationPhasesInitEventPayload>()(
-  INSTALLATION_EVENTS.PHASES_INIT,
+  '@module-installer/EVENTS/BEFORE_COPY_ALL',
   {
     writable: ['availablePhases', 'defaultPhases'],
     frozen: ['availablePhases', 'defaultPhases'],
@@ -38,7 +29,7 @@ export interface InstallationPhaseEventPayload {
 }
 
 export class InstallationPhaseStartEvent extends defineEvent<InstallationPhaseEventPayload>()(
-  INSTALLATION_EVENTS.PHASE_START,
+  '@module-installer/EVENTS/PHASE_START',
   {
     writable: ['manifest', 'currentPhase', 'nextPhases'],
     frozen: ['packageInfo', 'manifest', 'nextPhases'],
@@ -46,7 +37,7 @@ export class InstallationPhaseStartEvent extends defineEvent<InstallationPhaseEv
 ) {}
 
 export class InstallationPhaseEndEvent extends defineEvent<InstallationPhaseEventPayload>()(
-  INSTALLATION_EVENTS.PHASE_END,
+  '@module-installer/EVENTS/PHASE_END',
   { frozen: ['packageInfo', 'manifest', 'nextPhases'] },
 ) {}
 
@@ -60,7 +51,7 @@ export interface InstallationSchemaValidationEventPayload {
 }
 
 export class InstallationSchemaValidationEvent extends defineEvent<InstallationSchemaValidationEventPayload>()(
-  INSTALLATION_EVENTS.SCHEMA_VALIDATION,
+  '@module-installer/EVENTS/SCHEMA_VALIDATION',
   {
     writable: ['extendedPropertiesSchemas'],
     frozen: ['nextPhases', 'manifest', 'extendedPropertiesSchemas'],

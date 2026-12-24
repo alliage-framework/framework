@@ -779,37 +779,24 @@ export default class SystemLogger extends AbstractEventsListener {
 Add the necessary imports for event handling:
 
 ```typescript
-import {
-  AbstractEventsListener,
-  EventHandlers,
-} from "@alliage/events-listener-loader";
-import {
-  PROCESS_EVENTS,
-  PostTerminateEvent,
-  PreExecuteEvent,
-} from "@alliage/process-manager";
+import { AbstractEventsListener } from "@alliage/events-listener-loader";
+import { on } from "@alliage/lifecycle";
+import { PostTerminateEvent, PreExecuteEvent } from "@alliage/process-manager";
 import { Service } from "@alliage/service-loader";
 ```
 
 **What these imports provide**:
-- **`EventHandlers`**: Type for defining which events to listen to
-- **`PROCESS_EVENTS`**: Constants for built-in process lifecycle events
-- **Event classes**: Specific event objects with context information
+- **`on`**: Binds the class of an event to the method that handles it
+- **Event classes**: The events of the process lifecycle. A class is what you subscribe with, and the type of the event your handler receives
 
 ### Step 8.3: Adding configuration injection
 
 Let's add configuration support for the log file location:
 
 ```typescript
-import {
-  AbstractEventsListener,
-  EventHandlers,
-} from "@alliage/events-listener-loader";
-import {
-  PROCESS_EVENTS,
-  PostTerminateEvent,
-  PreExecuteEvent,
-} from "@alliage/process-manager";
+import { AbstractEventsListener } from "@alliage/events-listener-loader";
+import { on } from "@alliage/lifecycle";
+import { PostTerminateEvent, PreExecuteEvent } from "@alliage/process-manager";
 import { parameter } from "@alliage/di";
 import { Service } from "@alliage/service-loader";
 
@@ -857,22 +844,22 @@ export default class SystemLogger extends AbstractEventsListener {
 
 ### Step 8.5: Defining event handlers
 
-Add the method that maps events to handler functions:
+Add the method that binds events to handler functions:
 
 ```typescript
-getEventHandlers(): EventHandlers {
-  return {
-    [PROCESS_EVENTS.PRE_EXECUTE]: this.handlePreExecute,
-    [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
-  };
+getEventHandlers() {
+  return [
+    on(PreExecuteEvent, this.handlePreExecute),
+    on(PostTerminateEvent, this.handlePostTerminate),
+  ];
 }
 ```
 
-**What this event mapping does**:
-- **`getEventHandlers()`**: Required method that tells Alliage which events to listen for
-- **`PROCESS_EVENTS.PRE_EXECUTE`**: Built-in event fired before any process executes
-- **`PROCESS_EVENTS.POST_TERMINATE`**: Built-in event fired after process completion
-- **Handler mapping**: Associates each event with a specific method
+**What this event binding does**:
+- **`getEventHandlers()`**: Required method that tells Alliage which events to listen for, as a list
+- **`PreExecuteEvent`**: Built-in event emitted before any process executes
+- **`PostTerminateEvent`**: Built-in event emitted after process completion
+- **`on(EventClass, handler)`**: Associates each event with a specific method, which must accept that event: binding `handlePostTerminate` to `PreExecuteEvent` would not compile
 
 ### Step 8.6: Adding the pre-execute handler
 
@@ -997,32 +984,17 @@ First, let's update `src/services/message-factory.ts` to add the necessary impor
 
 ```typescript
 import { instanceOf, parameter } from "@alliage/di";
-import { AbstractEvent, EventManager } from "@alliage/lifecycle";
+import { defineEvent, EventManager } from "@alliage/lifecycle";
 import { Service } from "@alliage/service-loader";
 ```
 
 **What these new imports provide**:
-- **`AbstractEvent`**: Base class for creating custom event types
+- **`defineEvent`**: Declares an event class from what the event carries
 - **`EventManager`**: Service for emitting events to the application event system
 
-### Step 9.2: Defining the event type
+### Step 9.2: Describing what the event carries
 
-Add an enum to define your custom event types:
-
-```typescript
-export enum MESSAGE_FACTORY_EVENTS {
-  CREATE_HELLO_MESSAGE = "message_factory/create_hello_message",
-}
-```
-
-**What this enum provides**:
-- **Type safety**: Ensures event names are consistent across your application
-- **Namespacing**: The `message_factory/` prefix prevents conflicts with other services
-- **Discoverability**: Makes it easy to see what events this service emits
-
-### Step 9.3: Creating the event payload interface
-
-Define what data your event will carry:
+Define the data your event will carry, its **payload**:
 
 ```typescript
 export interface CreateHelloMessageEventPayload {
@@ -1039,63 +1011,25 @@ export interface CreateHelloMessageEventPayload {
 - **Type safety**: Ensures listeners receive the expected data structure
 - **Documentation**: Makes it clear what data is available to event handlers
 
-### Step 9.4: Creating the event class
+### Step 9.3: Declaring the event
 
-Add the event class that wraps the payload:
-
-```typescript
-export class CreateHelloMessageEvent
-  extends AbstractEvent<
-    MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE,
-    CreateHelloMessageEventPayload
-  > {
-    constructor(payload: CreateHelloMessageEventPayload) {
-      super(MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE, payload);
-    }
-
-    // We'll add convenience methods in the next step
-  }
-```
-
-**What this event class provides**:
-- **Type safety**: Generic parameters ensure the event type and payload match
-- **Event wrapping**: Follows Alliage's event pattern for consistency
-- **Base functionality**: Inherits standard event behavior from `AbstractEvent`
-
-### Step 9.5: Adding convenience methods
-
-Add helper methods to make the event easier to use:
+An event is declared once, as a class: its payload and its name.
 
 ```typescript
-export class CreateHelloMessageEvent
-  extends AbstractEvent<
-    MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE,
-    CreateHelloMessageEventPayload
-  > {
-    constructor(payload: CreateHelloMessageEventPayload) {
-      super(MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE, payload);
-    }
-
-    getUsedLanguage() {
-      return this.getPayload().usedLanguage;
-    }
-
-    getAvailableLanguages() {
-      return this.getPayload().availableLanguages;
-    }
-
-    getParameters() {
-      return this.getPayload().parameters;
-    }
-  }
+export class CreateHelloMessageEvent extends defineEvent<CreateHelloMessageEventPayload>()(
+  "message_factory/create_hello_message",
+) {}
 ```
 
-**What these convenience methods provide**:
-- **Clean API**: Event listeners can call `event.getUsedLanguage()` instead of `event.getPayload().usedLanguage`
-- **Encapsulation**: Hides the internal payload structure
-- **Type safety**: Each method returns properly typed data
+**What this declaration provides**:
+- **A unique name**: The `message_factory/` prefix prevents conflicts with the events of other services. The name is written here and nowhere else
+- **A class to refer to**: The class is what the emitter creates and what listeners subscribe with
+- **A getter for each field of the payload**: `defineEvent` generates `getAvailableLanguages()`, `getUsedLanguage()` and `getParameters()`, each returning properly typed data
+- **Encapsulation**: Listeners call `event.getUsedLanguage()` and do not depend on the shape of the payload
 
-### Step 9.6: Adding EventManager dependency
+> **Why two pairs of parentheses?** The payload is a type, given between `<` and `>` to the first call. The second call takes the name. TypeScript needs the two to be separate to check both.
+
+### Step 9.4: Adding EventManager dependency
 
 Update the service registration to include the EventManager:
 
@@ -1112,7 +1046,7 @@ export default class MessageFactory {
 - **Event emission capability**: The service can now emit events to the application
 - **Dependency injection**: Alliage automatically provides the EventManager instance
 
-### Step 9.7: Adding event emission to the method
+### Step 9.5: Adding event emission to the method
 
 Update the `createHelloMessage` method to emit events:
 
@@ -1122,49 +1056,49 @@ async createHelloMessage(language: string, name: string) {
   const usedLanguage = availableLanguages.includes(language) ? language : "en";
   const message = this.messages[usedLanguage].helloMessage.replace("{name}", name);
   
-  const event = new CreateHelloMessageEvent({
-    availableLanguages,
-    usedLanguage,
-    parameters: { name },
-  });
-  await this.eventManager.emit(event.getType(), event);
+  await this.eventManager.emit(
+    new CreateHelloMessageEvent({
+      availableLanguages,
+      usedLanguage,
+      parameters: { name },
+    }),
+  );
 
   return message;
 }
 ```
 
 **What this event emission provides**:
-- **Custom event creation**: Creates an instance of your custom event with relevant data
+- **Custom event creation**: Creates an instance of your custom event with its payload
 - **Event broadcasting**: Notifies all registered listeners about the message creation
 - **Async emission**: Allows event handlers to perform complex operations without blocking
 
-### Step 9.8: Listening to custom events in SystemLogger
+### Step 9.6: Listening to custom events in SystemLogger
 
-Now let's update the SystemLogger to listen to our custom event. Add these imports to `src/services/system-logger.ts`:
+Now let's update the SystemLogger to listen to our custom event. Add this import to `src/services/system-logger.ts`:
 
 ```typescript
-// Add these imports to your existing imports
-import {
-  CreateHelloMessageEvent,
-  MESSAGE_FACTORY_EVENTS,
-} from "./message-factory.js";
+// Add this import to your existing imports
+import { CreateHelloMessageEvent } from "./message-factory.js";
 ```
 
-### Step 9.9: Adding the custom event handler
+### Step 9.7: Adding the custom event handler
 
 Update the `getEventHandlers` method to include your custom event:
 
 ```typescript
-getEventHandlers(): EventHandlers {
-  return {
-    [PROCESS_EVENTS.PRE_EXECUTE]: this.handlePreExecute,
-    [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
-    [MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE]: this.handleCreateHelloMessage,
-  };
+getEventHandlers() {
+  return [
+    on(PreExecuteEvent, this.handlePreExecute),
+    on(PostTerminateEvent, this.handlePostTerminate),
+    on(CreateHelloMessageEvent, this.handleCreateHelloMessage),
+  ];
 }
 ```
 
-### Step 9.10: Implementing the custom event handler
+Your own event is subscribed exactly like the events of a module: with its class.
+
+### Step 9.8: Implementing the custom event handler
 
 Add the handler method for the message creation event:
 
@@ -1186,7 +1120,7 @@ handleCreateHelloMessage = (event: CreateHelloMessageEvent) => {
 - **Typed access**: Event methods provide type-safe access to event data
 - **Detailed logging**: Captures information about message creation decisions
 
-### Step 9.11: Updating the process for async support
+### Step 9.9: Updating the process for async support
 
 Since the MessageFactory now emits events asynchronously, update `src/processes/main.ts`:
 
@@ -1242,22 +1176,9 @@ cat system.log
 
 Writable events let listeners modify the event payload before it returns to the original caller. This creates a pipeline where multiple services can transform data in sequence.
 
-### Step 10.1: Updating imports for writable events
+### Step 10.1: Adding the message to the payload
 
-Let's update `src/services/message-factory.ts` to use writable events. First, change the import:
-
-```typescript
-// Change this import to include writable events
-import { AbstractWritableEvent, EventManager } from "@alliage/lifecycle";
-```
-
-**What this import change provides**:
-- **`AbstractWritableEvent`**: Base class for events that can be modified by listeners
-- **Writable functionality**: Allows event payload to be changed during event processing
-
-### Step 10.2: Adding message to the payload interface
-
-Update the payload interface to include the message that can be modified:
+Let's update `src/services/message-factory.ts`. For a listener to change the message, the event must first carry it. Add it to the payload interface:
 
 ```typescript
 export interface CreateHelloMessageEventPayload {
@@ -1271,76 +1192,28 @@ export interface CreateHelloMessageEventPayload {
 ```
 
 **What this addition provides**:
-- **Mutable data**: The message is now part of the event payload and can be modified
-- **Pipeline support**: Services can transform the message as it flows through the event system
+- **A new getter**: `defineEvent` generates `getMessage()` from the new field, like it did for the others
+- **Pipeline support**: Services can read the message as it flows through the event system
 
-### Step 10.3: Converting to AbstractWritableEvent
+### Step 10.2: Making the message writable
 
-Update the event class to extend the writable event base class:
-
-```typescript
-export class CreateHelloMessageEvent
-  extends AbstractWritableEvent<
-    MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE,
-    CreateHelloMessageEventPayload
-  > {
-    constructor(payload: CreateHelloMessageEventPayload) {
-      super(MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE, payload);
-    }
-
-    // We'll update the existing methods and add new ones next
-  }
-```
-
-**What this conversion does**:
-- **Writable functionality**: The event can now be modified by listeners
-- **Same interface**: Existing getter methods continue to work as before
-
-### Step 10.4: Updating existing convenience methods
-
-The existing getter methods can stay the same since they read from the payload:
+A field of an event is read-only unless you say otherwise. List the message as writable in the declaration of the event:
 
 ```typescript
-getUsedLanguage() {
-  return this.getPayload().usedLanguage;
-}
-
-getAvailableLanguages() {
-  return this.getPayload().availableLanguages;
-}
-
-getParameters() {
-  return this.getPayload().parameters;
-}
+export class CreateHelloMessageEvent extends defineEvent<CreateHelloMessageEventPayload>()(
+  "message_factory/create_hello_message",
+  { writable: ["message"] },
+) {}
 ```
 
-**What these methods continue to provide**:
-- **Read access**: Services can still read event data as before
-- **Type safety**: All existing functionality remains intact
+**What this option does**:
+- **`setMessage()`**: The event gets a setter for the message, and only for the message
+- **Controlled modification**: `availableLanguages`, `usedLanguage` and `parameters` stay read-only: a listener calling `event.setUsedLanguage()` does not compile
+- **Same interface**: The existing getters continue to work as before
 
-### Step 10.5: Adding message manipulation methods
+### Step 10.3: Emitting the message and returning what comes back
 
-Add new methods for reading and writing the message using writable payload access:
-
-```typescript
-// New methods for message manipulation
-getMessage() {
-  return this.getWritablePayload().message;
-}
-
-setMessage(message: string) {
-  this.getWritablePayload().message = message;
-}
-```
-
-**What these new methods provide**:
-- **`getMessage()`**: Reads the current message (potentially modified by previous listeners)
-- **`setMessage()`**: Allows listeners to modify the message content
-- **`getWritablePayload()`**: Provides write access to the event payload
-
-### Step 10.6: Updating the service method to include the message
-
-Update the `createHelloMessage` method to include the message in the event payload:
+Update the `createHelloMessage` method to put the message in the event, and to return the message the event holds once the listeners have been called:
 
 ```typescript
 async createHelloMessage(language: string, name: string) {
@@ -1348,63 +1221,39 @@ async createHelloMessage(language: string, name: string) {
   const usedLanguage = availableLanguages.includes(language) ? language : "en";
   const message = this.messages[usedLanguage].helloMessage.replace("{name}", name);
 
-  const event = new CreateHelloMessageEvent({
-    availableLanguages,
-    usedLanguage,
-    parameters: { name },
-    message,
-  });
-  
-  // We'll add event emission and return the modified message next
-}
-```
-
-**What this update does**:
-- **Message inclusion**: The generated message is now part of the event payload
-- **Pipeline preparation**: The message is ready to be modified by event listeners
-
-### Step 10.7: Emitting and returning the modified message
-
-Complete the method by emitting the event and returning the potentially modified message:
-
-```typescript
-async createHelloMessage(language: string, name: string) {
-  const availableLanguages = Object.keys(this.messages);
-  const usedLanguage = availableLanguages.includes(language) ? language : "en";
-  const message = this.messages[usedLanguage].helloMessage.replace("{name}", name);
-
-  const event = new CreateHelloMessageEvent({
-    availableLanguages,
-    usedLanguage,
-    parameters: { name },
-    message,
-  });
-  await this.eventManager.emit(event.getType(), event);
+  const event = await this.eventManager.emit(
+    new CreateHelloMessageEvent({
+      availableLanguages,
+      usedLanguage,
+      parameters: { name },
+      message,
+    }),
+  );
 
   // Return the potentially modified message
   return event.getMessage();
 }
 ```
 
-**What this completion provides**:
-- **Event emission**: Notifies all listeners, allowing them to modify the message
-- **Modified result**: Returns the final message after all transformations
+**What this update provides**:
+- **Message inclusion**: The generated message is now part of the event payload
+- **Event emission**: `emit()` calls every listener, then gives the event back
+- **Modified result**: Reading the message back from the event returns it after all transformations. This is the step that makes a writable event useful: an emitter that kept using its own `message` variable would ignore the listeners
 
-### Step 10.8: Creating a message transformer service
+### Step 10.4: Creating a message transformer service
 
 Now let's create a service that modifies messages as they're created. Create `src/services/message-decorator.ts`:
 
 ```typescript
-import { AbstractEventsListener, EventHandlers } from "@alliage/events-listener-loader";
+import { AbstractEventsListener } from "@alliage/events-listener-loader";
+import { on } from "@alliage/lifecycle";
 import { Service } from "@alliage/service-loader";
-import { CreateHelloMessageEvent, MESSAGE_FACTORY_EVENTS } from "./message-factory.js";
+import { CreateHelloMessageEvent } from "./message-factory.js";
 
 @Service("message_decorator")
 export default class MessageDecorator extends AbstractEventsListener {
-  getEventHandlers(): EventHandlers {
-    return {
-      [MESSAGE_FACTORY_EVENTS.CREATE_HELLO_MESSAGE]: this.handleCreateHelloMessage,
-    };
+  getEventHandlers() {
+    return [on(CreateHelloMessageEvent, this.handleCreateHelloMessage)];
   }
 
   handleCreateHelloMessage = (event: CreateHelloMessageEvent) => {

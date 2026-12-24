@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { TASK_EVENTS, BeforeRunEvent, AfterRunEvent } from '../events';
+import { BeforeRunEvent, AfterRunEvent } from '../events';
 
 // What stands for the shell task: the events only carry it
 const run = () => ({ tscPath: '/bin/tsc', projectPath: '.', shellTask: {}, command: 'tsc -p .' });
@@ -10,14 +10,14 @@ describe('typescript/tasks/typescript-task/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       BeforeRunEvent,
-      TASK_EVENTS.BEFORE_RUN,
+      '@typescript/TASK_EVENTS/BEFORE_RUN',
       run(),
       ['shellTask', 'command'],
       [],
     ],
     [
       AfterRunEvent,
-      TASK_EVENTS.AFTER_RUN,
+      '@typescript/TASK_EVENTS/AFTER_RUN',
       run(),
       [],
       [],

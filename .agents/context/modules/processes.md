@@ -5,7 +5,7 @@ description: 'What alliage-scripts run does: how a process is selected and confi
 
 # Processes
 
-`packages/process-manager` handles `RUN_EVENTS.RUN`. A **process** is a
+`packages/process-manager` handles `RunEvent`. A **process** is a
 service extending `AbstractProcess`; `alliage-scripts run <name>` runs the one
 whose `getName()` matches.
 

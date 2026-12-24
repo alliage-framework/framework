@@ -1,42 +1,6 @@
 import { ServiceContainer } from '@alliage/di';
 import { INITIALIZATION_CONTEXT, Arguments } from '@alliage/framework';
 
-export enum INIT_EVENTS {
-  PRE_INIT = '@lifecycle/INIT_EVENTS/PRE_INIT',
-  INIT = '@lifecycle/INIT_EVENTS/INIT',
-  POST_INIT = '@lifecycle/INIT_EVENTS/POST_INIT',
-}
-
-export enum INSTALL_EVENTS {
-  PRE_INSTALL = '@lifecycle/INSTALL_EVENTS/PRE_INSTALL',
-  INSTALL = '@lifecycle/INSTALL_EVENTS/INSTALL',
-  POST_INSTALL = '@lifecycle/INSTALL_EVENTS/POST_INSTALL',
-}
-
-export enum BUILD_EVENTS {
-  PRE_BUILD = '@lifecycle/BUILD_EVENTS/PRE_BUILD',
-  BUILD = '@lifecycle/BUILD_EVENTS/BUILD',
-  POST_BUILD = '@lifecycle/BUILD_EVENTS/POST_BUILD',
-}
-
-export enum RUN_EVENTS {
-  PRE_RUN = '@lifecycle/RUN_EVENTS/PRE_RUN',
-  RUN = '@lifecycle/RUN_EVENTS/RUN',
-  POST_RUN = '@lifecycle/RUN_EVENTS/POST_RUN',
-}
-
-export type LifeCycleEvent = INIT_EVENTS | INSTALL_EVENTS | BUILD_EVENTS | RUN_EVENTS;
-
-export interface LifeCycleEventPayload {
-  serviceContainer: ServiceContainer;
-  args: Arguments;
-  env: string;
-}
-
-export interface LifeCycleInitEventPayload extends LifeCycleEventPayload {
-  context: INITIALIZATION_CONTEXT;
-}
-
 export class AbstractEvent<E, P extends object = object> {
   private type: E;
 
@@ -53,16 +17,6 @@ export class AbstractEvent<E, P extends object = object> {
 
   protected getPayload(): P {
     return Object.freeze(this.payload);
-  }
-
-  /**
-   * @deprecated Give the event itself to `EventManager.emit()`.
-   */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static getParams(...args: unknown[]): [string, AbstractEvent<any, any>] {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const event = new (this as any)(...args);
-    return [event.getType(), event];
   }
 }
 
@@ -195,133 +149,72 @@ export function defineEvent<P extends Required<P>>() {
   };
 }
 
-export abstract class AbstractLifeCycleEvent<
-  E,
-  P extends LifeCycleEventPayload = LifeCycleEventPayload
-> extends AbstractEvent<E, P> {
-  getServiceContainer() {
-    return this.getPayload().serviceContainer;
-  }
-
-  getArguments() {
-    return this.getPayload().args;
-  }
-
-  getEnv() {
-    return this.getPayload().env;
-  }
+export interface LifeCycleEventPayload {
+  serviceContainer: ServiceContainer;
+  arguments: Arguments;
+  env: string;
 }
 
-export class LifeCycleInitEvent extends AbstractLifeCycleEvent<
-  INIT_EVENTS,
-  LifeCycleInitEventPayload
-> {
-  getContext() {
-    return this.getPayload().context;
-  }
+export interface LifeCycleInitEventPayload extends LifeCycleEventPayload {
+  context: INITIALIZATION_CONTEXT;
 }
 
-export class LifeCycleInstallEvent extends AbstractLifeCycleEvent<INSTALL_EVENTS> {}
+export class PreInitEvent extends defineEvent<LifeCycleInitEventPayload>()(
+  '@lifecycle/INIT_EVENTS/PRE_INIT',
+) {}
 
-export class LifeCycleBuildEvent extends AbstractLifeCycleEvent<BUILD_EVENTS> {}
+export class InitEvent extends defineEvent<LifeCycleInitEventPayload>()(
+  '@lifecycle/INIT_EVENTS/INIT',
+) {}
 
-export class LifeCycleRunEvent extends AbstractLifeCycleEvent<RUN_EVENTS> {}
+export class PostInitEvent extends defineEvent<LifeCycleInitEventPayload>()(
+  '@lifecycle/INIT_EVENTS/POST_INIT',
+) {}
 
-// One class per event, which is what a listener subscribes with. Each extends
-// the class of its phase, so a handler can take any event of that phase.
+/** Any event of the init phase: what a handler serving the whole phase takes */
+export type LifeCycleInitEvent = PreInitEvent | InitEvent | PostInitEvent;
 
-export class PreInitEvent extends LifeCycleInitEvent {
-  static readonly type = INIT_EVENTS.PRE_INIT;
+export class PreInstallEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/INSTALL_EVENTS/PRE_INSTALL',
+) {}
 
-  constructor(payload: LifeCycleInitEventPayload) {
-    super(INIT_EVENTS.PRE_INIT, payload);
-  }
-}
+export class InstallEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/INSTALL_EVENTS/INSTALL',
+) {}
 
-export class InitEvent extends LifeCycleInitEvent {
-  static readonly type = INIT_EVENTS.INIT;
+export class PostInstallEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/INSTALL_EVENTS/POST_INSTALL',
+) {}
 
-  constructor(payload: LifeCycleInitEventPayload) {
-    super(INIT_EVENTS.INIT, payload);
-  }
-}
+/** Any event of the install phase: what a handler serving the whole phase takes */
+export type LifeCycleInstallEvent = PreInstallEvent | InstallEvent | PostInstallEvent;
 
-export class PostInitEvent extends LifeCycleInitEvent {
-  static readonly type = INIT_EVENTS.POST_INIT;
+export class PreBuildEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/BUILD_EVENTS/PRE_BUILD',
+) {}
 
-  constructor(payload: LifeCycleInitEventPayload) {
-    super(INIT_EVENTS.POST_INIT, payload);
-  }
-}
+export class BuildEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/BUILD_EVENTS/BUILD',
+) {}
 
-export class PreInstallEvent extends LifeCycleInstallEvent {
-  static readonly type = INSTALL_EVENTS.PRE_INSTALL;
+export class PostBuildEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/BUILD_EVENTS/POST_BUILD',
+) {}
 
-  constructor(payload: LifeCycleEventPayload) {
-    super(INSTALL_EVENTS.PRE_INSTALL, payload);
-  }
-}
+/** Any event of the build phase: what a handler serving the whole phase takes */
+export type LifeCycleBuildEvent = PreBuildEvent | BuildEvent | PostBuildEvent;
 
-export class InstallEvent extends LifeCycleInstallEvent {
-  static readonly type = INSTALL_EVENTS.INSTALL;
+export class PreRunEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/RUN_EVENTS/PRE_RUN',
+) {}
 
-  constructor(payload: LifeCycleEventPayload) {
-    super(INSTALL_EVENTS.INSTALL, payload);
-  }
-}
+export class RunEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/RUN_EVENTS/RUN',
+) {}
 
-export class PostInstallEvent extends LifeCycleInstallEvent {
-  static readonly type = INSTALL_EVENTS.POST_INSTALL;
+export class PostRunEvent extends defineEvent<LifeCycleEventPayload>()(
+  '@lifecycle/RUN_EVENTS/POST_RUN',
+) {}
 
-  constructor(payload: LifeCycleEventPayload) {
-    super(INSTALL_EVENTS.POST_INSTALL, payload);
-  }
-}
-
-export class PreBuildEvent extends LifeCycleBuildEvent {
-  static readonly type = BUILD_EVENTS.PRE_BUILD;
-
-  constructor(payload: LifeCycleEventPayload) {
-    super(BUILD_EVENTS.PRE_BUILD, payload);
-  }
-}
-
-export class BuildEvent extends LifeCycleBuildEvent {
-  static readonly type = BUILD_EVENTS.BUILD;
-
-  constructor(payload: LifeCycleEventPayload) {
-    super(BUILD_EVENTS.BUILD, payload);
-  }
-}
-
-export class PostBuildEvent extends LifeCycleBuildEvent {
-  static readonly type = BUILD_EVENTS.POST_BUILD;
-
-  constructor(payload: LifeCycleEventPayload) {
-    super(BUILD_EVENTS.POST_BUILD, payload);
-  }
-}
-
-export class PreRunEvent extends LifeCycleRunEvent {
-  static readonly type = RUN_EVENTS.PRE_RUN;
-
-  constructor(payload: LifeCycleEventPayload) {
-    super(RUN_EVENTS.PRE_RUN, payload);
-  }
-}
-
-export class RunEvent extends LifeCycleRunEvent {
-  static readonly type = RUN_EVENTS.RUN;
-
-  constructor(payload: LifeCycleEventPayload) {
-    super(RUN_EVENTS.RUN, payload);
-  }
-}
-
-export class PostRunEvent extends LifeCycleRunEvent {
-  static readonly type = RUN_EVENTS.POST_RUN;
-
-  constructor(payload: LifeCycleEventPayload) {
-    super(RUN_EVENTS.POST_RUN, payload);
-  }
-}
+/** Any event of the run phase: what a handler serving the whole phase takes */
+export type LifeCycleRunEvent = PreRunEvent | RunEvent | PostRunEvent;

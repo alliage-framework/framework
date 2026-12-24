@@ -77,15 +77,15 @@ Run without a process name, or with a name that does not exist, the command list
 alliage-scripts run say-hello Ada
   │
   ├─ find the process named "say-hello"
-  ├─ PRE_CONFIGURE  → configure() → POST_CONFIGURE
+  ├─ PreConfigureEvent  → configure() → PostConfigureEvent
   ├─ parse the remaining arguments
-  ├─ PRE_EXECUTE    (a listener may replace the process)
+  ├─ PreExecuteEvent    (a listener may replace the process)
   ├─ execute()
-  ├─ PRE_TERMINATE  → terminate() → POST_TERMINATE
+  ├─ PreTerminateEvent  → terminate() → PostTerminateEvent
   └─ exit with code 0 or 1
 ```
 
-Each `PRE_`/`POST_` line is one of the `PROCESS_EVENTS` you can [listen to](./events.md#listening-to-an-event).
+Each `Pre…`/`Post…` name is an event of `@alliage/process-manager` you can [listen to](./events.md#listening-to-an-event).
 
 ### The exit code is the result
 

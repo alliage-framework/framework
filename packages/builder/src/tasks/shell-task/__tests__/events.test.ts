@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  BUILDER_SHELL_TASK_EVENTS,
   ShellTaskBeforeRunEvent,
   ShellTaskSuccessEvent,
   ShellTaskErrorEvent,
@@ -12,21 +11,21 @@ describe('builder/tasks/shell-tasks/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       ShellTaskBeforeRunEvent,
-      BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN,
+      '@builder/tasks/SHELL_TASK/EVENTS/BEFORE_RUN',
       { command: 'ls' },
       ['command'],
       [],
     ],
     [
       ShellTaskSuccessEvent,
-      BUILDER_SHELL_TASK_EVENTS.SUCCESS,
+      '@builder/tasks/SHELL_TASK/EVENTS/SUCCESS',
       { command: 'ls', successOutput: 'file', errorOutput: '' },
       [],
       [],
     ],
     [
       ShellTaskErrorEvent,
-      BUILDER_SHELL_TASK_EVENTS.ERROR,
+      '@builder/tasks/SHELL_TASK/EVENTS/ERROR',
       { command: 'ls', error: new Error('failed') },
       [],
       [],

@@ -83,9 +83,9 @@ import { ServiceContainer } from "@alliage/di";
 
 export default class MongoDBModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
+    return [
       // We'll add event handlers here later
-    }
+    ];
   }
   
   registerServices(container: ServiceContainer) {

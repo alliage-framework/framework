@@ -17,8 +17,7 @@ Read first: [lifecycle and events](/.agents/context/modules/lifecycle-events.md)
 
 1. **Name it.** `@<module>/<GROUP>/<NAME>`, following the prefix the module
    already uses. The string is public and permanent. It is written once, in
-   the class of step 3 — do not add it to an enum: the enums of the older
-   modules are being removed, not extended.
+   the class of step 3: there is no enum of names.
 2. **What may a listener change?**
    - The module uses a value *after* emitting (a path, a config, arguments)
      and a listener may replace it → list the field in `writable`, and make
@@ -56,9 +55,11 @@ Read first: [lifecycle and events](/.agents/context/modules/lifecycle-events.md)
    `export * from './events.js'`).
 7. **Tests.** In the module's `__tests__`: the event is emitted with the right
    payload, in the right order relative to the others, and — for a writable
-   one — a listener's change is honoured. The accessors themselves are tested
-   once, in `packages/lifecycle`: only a method the class adds needs its own
-   test.
+   one — a listener's change is honoured. Add a row for the event to the
+   table of the module's `events.test.ts`: its name, written out (that table
+   is what pins the public names), its fields and which are writable or
+   frozen. The accessors themselves are tested once, in `packages/lifecycle`:
+   only a method the class adds needs its own test.
 8. **README.** The package README lists its events with their getters and
    setters; add the new one.
 9. **Docs.** Update the leaf of the module if it lists its events or its

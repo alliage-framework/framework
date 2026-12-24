@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  CONFIG_EVENTS,
   ConfigPreLoadEvent,
   ConfigLoadEvent,
   ConfigPreFileLoadEvent,
@@ -17,56 +16,56 @@ describe('config-loader/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       ConfigPreLoadEvent,
-      CONFIG_EVENTS.PRE_LOAD,
+      '@configuration-loader/CONFIG_EVENTS/PRE_LOAD',
       { configPath: '/config', configs: [] },
       ['configPath', 'configs'],
       ['configs'],
     ],
     [
       ConfigLoadEvent,
-      CONFIG_EVENTS.LOAD,
+      '@configuration-loader/CONFIG_EVENTS/LOAD',
       { configs: [] },
       ['configs'],
       ['configs'],
     ],
     [
       ConfigPreFileLoadEvent,
-      CONFIG_EVENTS.PRE_FILE_LOAD,
+      '@configuration-loader/CONFIG_EVENTS/PRE_FILE_LOAD',
       { configPath: '/config', fileName: 'app', filePath: '/config/app.yaml' },
       ['filePath'],
       [],
     ],
     [
       ConfigPreFileParseEvent,
-      CONFIG_EVENTS.PRE_FILE_PARSE,
+      '@configuration-loader/CONFIG_EVENTS/PRE_FILE_PARSE',
       { fileName: 'app', filePath: '/config/app.yaml', content: 'foo: bar' },
       ['content'],
       [],
     ],
     [
       ConfigPostFileParseEvent,
-      CONFIG_EVENTS.POST_FILE_PARSE,
+      '@configuration-loader/CONFIG_EVENTS/POST_FILE_PARSE',
       { fileName: 'app', filePath: '/config/app.yaml', config: { foo: 'bar' } },
       ['config'],
       [],
     ],
     [
       ConfigPostEnvVariableInjectionEvent,
-      CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION,
+      '@configuration-loader/CONFIG_EVENTS/POST_ENV_VARIABLE_INJECTION',
       { fileName: 'app', filePath: '/config/app.yaml', config: { foo: 'bar' } },
       ['config'],
       [],
     ],
     [
       ConfigPostFileLoadEvent,
-      CONFIG_EVENTS.POST_FILE_LOAD,
+      '@configuration-loader/CONFIG_EVENTS/POST_FILE_LOAD',
       { fileName: 'app', filePath: '/config/app.yaml' },
       [],
       [],
     ],
     [
       ConfigPostLoadEvent,
-      CONFIG_EVENTS.POST_LOAD,
+      '@configuration-loader/CONFIG_EVENTS/POST_LOAD',
       { configs: [] },
       [],
       ['configs'],

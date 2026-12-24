@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  BUILDER_EVENTS,
   BuilderBeforeAllTasksEvent,
   BuilderAfterAllTasksEvent,
   BuilderBeforeTaskEvent,
@@ -16,28 +15,28 @@ describe('builder/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       BuilderBeforeAllTasksEvent,
-      BUILDER_EVENTS.BEFORE_ALL_TASKS,
+      '@builder/BUILDER_EVENTS/BEFORE_ALL_TASKS',
       { config: { tasks: [] }, tasks: { dummy: task() } },
       ['config'],
       ['config', 'tasks'],
     ],
     [
       BuilderAfterAllTasksEvent,
-      BUILDER_EVENTS.AFTER_ALL_TASKS,
+      '@builder/BUILDER_EVENTS/AFTER_ALL_TASKS',
       { config: { tasks: [] }, tasks: { dummy: task() } },
       [],
       ['config', 'tasks'],
     ],
     [
       BuilderBeforeTaskEvent,
-      BUILDER_EVENTS.BEFORE_TASK,
+      '@builder/BUILDER_EVENTS/BEFORE_TASK',
       { task: task(), params: { foo: 'bar' }, description: 'A task' },
       ['params', 'description'],
       ['params'],
     ],
     [
       BuilderAfterTaskEvent,
-      BUILDER_EVENTS.AFTER_TASK,
+      '@builder/BUILDER_EVENTS/AFTER_TASK',
       { task: task(), params: { foo: 'bar' }, description: 'A task' },
       [],
       ['params'],

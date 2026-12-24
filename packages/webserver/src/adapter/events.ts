@@ -10,19 +10,6 @@ import { AbstractController, RouteHandler } from '../controller/index.js';
 
 import { ServerOptions } from './interface.js';
 
-export enum ADAPTER_EVENTS {
-  PRE_REQUEST = '@webserver/ADAPTER_EVENTS/PRE_REQUEST',
-  POST_REQUEST = '@webserver/ADAPTER_EVENTS/POST_REQUEST',
-  NOT_FOUND = '@webserver/ADAPTER_EVENTS/NOT_FOUND',
-
-  PRE_CONTROLLER = '@webserver/ADAPTER_EVENTS/PRE_CONTROLLER',
-  POST_CONTROLLER = '@webserver/ADAPTER_EVENTS/POST_CONTROLLER',
-
-  SERVER_INITIALIZED = '@webserver/ADAPTER_EVENTS/SERVER_INITIALIZED',
-  SERVER_STARTED = '@webserver/ADAPTER_EVENTS/SERVER_STARTED',
-  SERVER_STOPPED = '@webserver/ADAPTER_EVENTS/SERVER_STOPPED',
-}
-
 export interface AdapterRequestEventPayload {
   request: AbstractRequest;
   response: AbstractResponse;
@@ -30,15 +17,15 @@ export interface AdapterRequestEventPayload {
 }
 
 export class AdapterPreRequestEvent extends defineEvent<AdapterRequestEventPayload>()(
-  ADAPTER_EVENTS.PRE_REQUEST,
+  '@webserver/ADAPTER_EVENTS/PRE_REQUEST',
 ) {}
 
 export class AdapterPostRequestEvent extends defineEvent<AdapterRequestEventPayload>()(
-  ADAPTER_EVENTS.POST_REQUEST,
+  '@webserver/ADAPTER_EVENTS/POST_REQUEST',
 ) {}
 
 export class AdapterNotFoundEvent extends defineEvent<AdapterRequestEventPayload>()(
-  ADAPTER_EVENTS.NOT_FOUND,
+  '@webserver/ADAPTER_EVENTS/NOT_FOUND',
 ) {}
 
 interface AdapterPreControllerEventPayload {
@@ -51,7 +38,7 @@ interface AdapterPreControllerEventPayload {
 }
 
 export class AdapterPreControllerEvent extends defineEvent<AdapterPreControllerEventPayload>()(
-  ADAPTER_EVENTS.PRE_CONTROLLER,
+  '@webserver/ADAPTER_EVENTS/PRE_CONTROLLER',
   { writable: ['arguments'] },
 ) {}
 
@@ -65,7 +52,7 @@ interface AdapterPostControllerEventPayload {
 }
 
 export class AdapterPostControllerEvent extends defineEvent<AdapterPostControllerEventPayload>()(
-  ADAPTER_EVENTS.POST_CONTROLLER,
+  '@webserver/ADAPTER_EVENTS/POST_CONTROLLER',
 ) {}
 
 export interface AdapterServerInitializedEventPayload {
@@ -75,7 +62,7 @@ export interface AdapterServerInitializedEventPayload {
 }
 
 export class AdapterServerInitializedEvent extends defineEvent<AdapterServerInitializedEventPayload>()(
-  ADAPTER_EVENTS.SERVER_INITIALIZED,
+  '@webserver/ADAPTER_EVENTS/SERVER_INITIALIZED',
 ) {}
 
 export interface AdapterServerStartedEventPayload {
@@ -84,7 +71,7 @@ export interface AdapterServerStartedEventPayload {
 }
 
 export class AdapterServerStartedEvent extends defineEvent<AdapterServerStartedEventPayload>()(
-  ADAPTER_EVENTS.SERVER_STARTED,
+  '@webserver/ADAPTER_EVENTS/SERVER_STARTED',
 ) {}
 
 interface AdapterServerStoppedEventPayload {
@@ -92,5 +79,5 @@ interface AdapterServerStoppedEventPayload {
 }
 
 export class AdapterServerStoppedEvent extends defineEvent<AdapterServerStoppedEventPayload>()(
-  ADAPTER_EVENTS.SERVER_STOPPED,
+  '@webserver/ADAPTER_EVENTS/SERVER_STOPPED',
 ) {}

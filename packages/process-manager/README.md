@@ -452,17 +452,17 @@ getEventHandlers() {
 }
 ```
 
-The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+The tables below give each class with the name its events are emitted under.
 
 ### Process Events
 
 | Event class | Name | Description |
 |---|---|---|
-| [PreConfigureEvent](#preconfigureevent) | `PROCESS_EVENTS.PRE_CONFIGURE` | Before calling the `configure` method of a process |
-| [PostConfigureEvent](#postconfigureevent) | `PROCESS_EVENTS.POST_CONFIGURE` | After calling the `configure` method of a process |
-| [PreExecuteEvent](#preexecuteevent) | `PROCESS_EVENTS.PRE_EXECUTE` | Before executing a process |
-| [PreTerminateEvent](#preterminateevent) | `PROCESS_EVENTS.PRE_TERMINATE` | Before shutting down a process |
-| [PostTerminateEvent](#postterminateevent) | `PROCESS_EVENTS.POST_TERMINATE` | After shutting down a process |
+| [PreConfigureEvent](#preconfigureevent) | `@process-manager/PROCESS_EVENT/PRE_CONFIGURE` | Before calling the `configure` method of a process |
+| [PostConfigureEvent](#postconfigureevent) | `@process-manager/PROCESS_EVENT/POST_CONFIGURE` | After calling the `configure` method of a process |
+| [PreExecuteEvent](#preexecuteevent) | `@process-manager/PROCESS_EVENT/PRE_EXECUTE` | Before executing a process |
+| [PreTerminateEvent](#preterminateevent) | `@process-manager/PROCESS_EVENT/PRE_TERMINATE` | Before shutting down a process |
+| [PostTerminateEvent](#postterminateevent) | `@process-manager/PROCESS_EVENT/POST_TERMINATE` | After shutting down a process |
 
 #### PreConfigureEvent
 

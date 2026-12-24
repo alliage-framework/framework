@@ -1,6 +1,6 @@
 ---
 name: modules-lifecycle-events
-description: 'The event manager and how events are typed from their class, the lifecycle events emitted around each kernel event and their order, when the service container freezes, how a module defines its own events, and what is left of the name-based API.'
+description: 'The event manager and how events are typed from their class, the lifecycle events emitted around each kernel event and their order, when the service container freezes, how a module defines its own events, and what happens to code still written for event names.'
 ---
 
 # Lifecycle and events
@@ -49,34 +49,34 @@ For a script (`install`, `build` or `run`):
 ```text
 kernel init      → every module's onInit; di creates the container, lifecycle the event manager
 kernel <script>  → lifecycle emits:
-    INIT_EVENTS.PRE_INIT      registerServices() of every lifecycle-aware module
-    INIT_EVENTS.INIT          config-loader loads the configs; service-loader loads the app's services
-    INIT_EVENTS.POST_INIT     events-listener-loader subscribes the app's listeners
+    PreInitEvent      registerServices() of every lifecycle-aware module
+    InitEvent         config-loader loads the configs; service-loader loads the app's services
+    PostInitEvent     events-listener-loader subscribes the app's listeners
     ── service container frozen ──
-    <X>_EVENTS.PRE_<X>
-    <X>_EVENTS.<X>            module-installer / builder / process-manager do their work
-    <X>_EVENTS.POST_<X>
+    Pre<X>Event
+    <X>Event          module-installer / builder / process-manager do their work
+    Post<X>Event
 ```
 
-`INIT_EVENTS` are emitted inside the script's kernel event, not during the
+The init events are emitted inside the script's kernel event, not during the
 kernel's `init` — which is why they know the `INITIALIZATION_CONTEXT`.
 
-Each of the twelve events has its own class (`PreInitEvent`, `InitEvent`,
-`PostInitEvent`, `PreInstallEvent`… `PostRunEvent`), which extends the class of
-its phase (`LifeCycleInitEvent`, `LifeCycleInstallEvent`,
-`LifeCycleBuildEvent`, `LifeCycleRunEvent`): one subscribes with the former,
-and a handler can be typed with the latter to serve a whole phase. They are
-written by hand rather than with `defineEvent` because they share those base
-classes, which the handlers of every module are typed with.
+The twelve events are declared like any other, one class each, and are named
+`@lifecycle/<PHASE>_EVENTS/<NAME>` (`@lifecycle/INIT_EVENTS/PRE_INIT`).
+`LifeCycleInitEvent`, `LifeCycleInstallEvent`, `LifeCycleBuildEvent` and
+`LifeCycleRunEvent` are the union of the three classes of a phase: a type to
+write a handler serving the whole phase with, not a class to subscribe with.
 
 Consequences:
 
-- **Register services in `registerServices()`**, or at the latest on `INIT`.
-  After `POST_INIT` the container is frozen and `registerService` throws.
-- **Fetch services from `POST_INIT` on.** Earlier, another module may not have
-  registered yet; `rest-api` grabs its services on `POST_INIT` for that reason.
-- An application's event listeners cannot listen to `INIT_EVENTS`: they are
-  only subscribed on `POST_INIT`
+- **Register services in `registerServices()`**, or at the latest on
+  `InitEvent`. After `PostInitEvent` the container is frozen and
+  `registerService` throws.
+- **Fetch services from `PostInitEvent` on.** Earlier, another module may not
+  have registered yet; `rest-api` grabs its services on `PostInitEvent` for
+  that reason.
+- An application's event listeners cannot listen to the init events: they are
+  only subscribed on `PostInitEvent`
   ([service loading](/.agents/context/modules/service-loading.md#events-listeners)).
   It is an error at startup, not at compile time: a list of bindings does not
   say which events it holds, and a marker on three classes was not worth it.
@@ -97,20 +97,16 @@ export class BuilderBeforeAllTasksEvent extends defineEvent<BeforeAllTasksPayloa
 ) {}
 ```
 
-(In the modules that predate `defineEvent`, which is all of them, the name is
-still read from the module's enum, `BUILDER_EVENTS.BEFORE_ALL_TASKS`, so that
-it is not written twice while the enum exists. A new event writes its name in
-the class.)
-
 - `defineEvent` (`packages/lifecycle/src/events.ts`) gives the class a
   constructor taking the payload, a getter per field (`getConfig()`), a
   chainable setter per `writable` field (`setConfig()`), and `getType()` /
   the static `type`. `frozen` fields are frozen by their getter and typed
   read-only: use it for an object or an array that must only change through
   its setter, or not at all.
-- **No enum, no payload-by-payload getters, no second declaration**: the name,
-  the payload type and the class used to be three things kept in step by hand,
-  with a cast in each `getParams` that could lie about the event.
+- **No enum of names, no hand-written getters, no second declaration**: the
+  name, the payload type and the class used to be three things kept in step
+  by hand, with a cast in each `getParams` that could lie about the event. Do
+  not bring an enum back to "group" the names: it is a second declaration.
 - Names are `@<module>/<GROUP>/<NAME>` and never change once published: they
   are what the listeners are stored under.
 - The payload is a type argument given alone (`defineEvent<P>()(…)`): TypeScript
@@ -138,22 +134,23 @@ the class.)
 - The typing is asserted in `packages/lifecycle/src/__tests__/events.test-d.ts`
   ([type tests](/.agents/context/project/testing.md#unit-tests)).
 
-## The name-based API, being removed
+## Code still written for event names
 
-Every module of this repository declares its events with a class per event
-and only uses the class-based API. The old API is still there, deprecated and
-untyped, for the applications and third-party modules that use it:
+Events used to be subscribed and emitted by name (`on(NAME, listener)`,
+`emit(NAME, event)`, `{ [NAME]: handler }` from `getEventHandlers()`), with an
+enum of names per module. That API is gone, and TypeScript refuses it. What a
+JavaScript application, or one that is not type-checked, still gives is
+refused at run time with a message saying what is expected, because the
+alternatives are worse: a name given to `on()` would subscribe to nothing in
+silence, and a map of handlers would fail on a `forEach` that does not exist.
 
-- `eventManager.on(name, listener)` and `emit(name, ...args)`;
-- a map `{ [name]: handler }` returned by `getEventHandlers()`;
-- `AbstractEvent.getParams()`, and event classes without a static `type`;
-- the enums (`INIT_EVENTS`, `CONFIG_EVENTS`, `ADAPTER_EVENTS`…), which the
-  classes read their name from.
+- `EventManager.on()` throws unless it gets something with a string `type` —
+  which also catches an event class written by hand without its static `type`.
+- `EventManager.emit()` throws unless it gets an event.
+- `AbstractLifeCycleAwareModule` and `events-listener-loader` throw when
+  `getEventHandlers()` does not return a list, naming the class at fault.
 
-Both forms meet in the same listeners, by name. Do not write new code against
-the old form. What is left: remove the list above along with the enums (each
-class then writes its name itself), and update the website, whose pages still
-teach the old form.
+These checks are validation of what an application provides: keep them.
 
 Procedure: [add-module-event](/.agents/skills/add-module-event/SKILL.md).
 

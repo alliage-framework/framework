@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  FILE_COPY_EVENTS,
   FileCopyBeforeCopyAllEvent,
   FileCopyAfterCopyAllEvent,
   FileCopyBeforeCopyFileEvent,
@@ -13,28 +12,28 @@ describe('module-installer/installation-procedures/file-copy/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       FileCopyBeforeCopyAllEvent,
-      FILE_COPY_EVENTS.BEFORE_COPY_ALL,
+      '@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/BEFORE_COPY_ALL',
       { modulePath: '/module', filesToCopy: [['base-files/*', 'config/']] },
       ['modulePath', 'filesToCopy'],
       ['filesToCopy'],
     ],
     [
       FileCopyAfterCopyAllEvent,
-      FILE_COPY_EVENTS.AFTER_COPY_ALL,
+      '@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/AFTER_COPY_ALL',
       { modulePath: '/module', copiedFiles: [['/module/base-files/a.yaml', '/config/a.yaml']] },
       [],
       ['copiedFiles'],
     ],
     [
       FileCopyBeforeCopyFileEvent,
-      FILE_COPY_EVENTS.BEFORE_COPY_FILE,
+      '@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/BEFORE_COPY_FILE',
       { modulePath: '/module', sourceFile: '/module/base-files/a.yaml', destination: '/config' },
       ['sourceFile', 'destination'],
       [],
     ],
     [
       FileCopyAfterCopyFileEvent,
-      FILE_COPY_EVENTS.AFTER_COPY_FILE,
+      '@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/AFTER_COPY_FILE',
       { modulePath: '/module', sourceFile: '/module/base-files/a.yaml', destination: '/config' },
       [],
       [],

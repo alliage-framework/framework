@@ -102,18 +102,18 @@ export default class RequestIdMiddleware extends AbstractMiddleware {
 ```text
 request
    │
-   ├─ PRE_REQUEST event
+   ├─ AdapterPreRequestEvent
    ├─ PRE_CONTROLLER middlewares
-   ├─ PRE_CONTROLLER event
+   ├─ AdapterPreControllerEvent
    ├─ the controller action
-   ├─ POST_CONTROLLER event
+   ├─ AdapterPostControllerEvent
    ├─ POST_CONTROLLER middlewares
-   └─ POST_REQUEST event
+   └─ AdapterPostRequestEvent
    │
 response
 ```
 
-Every line is a place where you can step in, with a middleware or with an [event listener](./events.md). The events are `ADAPTER_EVENTS`, defined by `@alliage/webserver`.
+Every line is a place where you can step in, with a middleware or with an [event listener](./events.md). The events are classes exported by `@alliage/webserver`.
 
 ## REST APIs: contracts
 
@@ -174,8 +174,8 @@ Notice the action: it takes its input as an argument and **returns** a value. It
 
 `@alliage/rest-api` is the best illustration of the philosophy in the whole framework, because it does all of this **without any special access** to the web server:
 
-- on `PRE_CONTROLLER`, it validates the request and changes the arguments passed to the action, since that event is [writable](./events.md#events-that-can-be-changed);
-- on `POST_CONTROLLER`, it reads the returned value, validates it and writes the response;
+- on `AdapterPreControllerEvent`, it validates the request and changes the arguments passed to the action, since that event is [writable](./events.md#events-that-can-be-changed);
+- on `AdapterPostControllerEvent`, it reads the returned value, validates it and writes the response;
 - it adds a few middlewares for the JSON body, the errors and the documentation page.
 
 Events and services, nothing else. Anything this module does, a module of yours could do.

@@ -4,17 +4,17 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi, MockInstance
 import { Arguments, CommandBuilder } from '@alliage/framework';
 
 import { ServiceContainer } from '@alliage/di';
-import { RUN_EVENTS, LifeCycleRunEvent, EventManager } from '@alliage/lifecycle';
+import { EventManager, RunEvent } from '@alliage/lifecycle';
 
 import { AbstractProcess, SignalPayload, SIGNAL } from '../process';
 import ProcessManagerModule from '..';
 import {
-  PROCESS_EVENTS,
   PreConfigureEvent,
   PostConfigureEvent,
   PreExecuteEvent,
   PreTerminateEvent,
 } from '../events';
+import { PostTerminateEvent } from '../events';
 
 const waitForNextTick = promisify(process.nextTick);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -79,18 +79,18 @@ describe('process-manager', () => {
     const preTerminateHandler = vi.fn();
     const postTerminateHandler = vi.fn();
 
-    eventManager.on(PROCESS_EVENTS.PRE_CONFIGURE, preConfigureHandler);
-    eventManager.on(PROCESS_EVENTS.POST_CONFIGURE, postConfigureHandler);
-    eventManager.on(PROCESS_EVENTS.PRE_EXECUTE, preExecuteHandler);
-    eventManager.on(PROCESS_EVENTS.PRE_TERMINATE, preTerminateHandler);
-    eventManager.on(PROCESS_EVENTS.POST_TERMINATE, postTerminateHandler);
+    eventManager.on(PreConfigureEvent, preConfigureHandler);
+    eventManager.on(PostConfigureEvent, postConfigureHandler);
+    eventManager.on(PreExecuteEvent, preExecuteHandler);
+    eventManager.on(PreTerminateEvent, preTerminateHandler);
+    eventManager.on(PostTerminateEvent, postTerminateHandler);
 
     serviceContainer.addService('test-process', testProcess);
     serviceContainer.addService('event_manager', eventManager);
 
     describe('#getEventHandlers', () => {
       it('should listen to the install event', () => {
-        expect(module.getEventHandlers()).toEqual([{ type: RUN_EVENTS.RUN, listener: module.handleRun }]);
+        expect(module.getEventHandlers()).toEqual([{ type: '@lifecycle/RUN_EVENTS/RUN', listener: module.handleRun }]);
       });
     });
 
@@ -102,9 +102,9 @@ describe('process-manager', () => {
           '--pre-configure-option=test1',
           '--post-configure-option=test2',
         ]);
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args,
+          arguments: args,
           env: 'test',
         });
         const otherTestProcess = new TestProcess();
@@ -221,9 +221,9 @@ describe('process-manager', () => {
 
       it('should run the process corresponding to provided name in the arguments and exit with error if the "execute" method returns false', async () => {
         const args = Arguments.create({}, ['test-process', 'test-argument-value']);
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args,
+          arguments: args,
           env: 'test',
         });
 
@@ -257,9 +257,9 @@ describe('process-manager', () => {
 
       it("should not do anything if there's no process corresponding to the name in the arguments", async () => {
         const args = Arguments.create({}, ['unknown-process', 'test-argument-value']);
-        const event = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const event = new RunEvent({
           serviceContainer,
-          args,
+          arguments: args,
           env: 'test',
         });
 
@@ -282,9 +282,9 @@ describe('process-manager', () => {
 
       it('should terminate the process in case of SIGINT', async () => {
         const args = Arguments.create({}, ['test-process', 'test-argument-value']);
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args,
+          arguments: args,
           env: 'test',
         });
 
@@ -320,9 +320,9 @@ describe('process-manager', () => {
 
       it('should terminate the process in case of SIGTERM', async () => {
         const args = Arguments.create({}, ['test-process', 'test-argument-value']);
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args,
+          arguments: args,
           env: 'test',
         });
 
@@ -358,9 +358,9 @@ describe('process-manager', () => {
 
       it('should terminate the process in case of uncaughtException', async () => {
         const args = Arguments.create({}, ['test-process', 'test-argument-value']);
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args,
+          arguments: args,
           env: 'test',
         });
 
@@ -398,9 +398,9 @@ describe('process-manager', () => {
 
       it('should terminate the process in case of unhandledRejection', async () => {
         const args = Arguments.create({}, ['test-process', 'test-argument-value']);
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args,
+          arguments: args,
           env: 'test',
         });
 
@@ -438,9 +438,9 @@ describe('process-manager', () => {
         expect(process.exit).toHaveBeenCalledWith(1);
       });
       it('should terminate the process only once when several signals are received', async () => {
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-process', 'test-argument-value']),
+          arguments: Arguments.create({}, ['test-process', 'test-argument-value']),
           env: 'test',
         });
         executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
@@ -462,9 +462,9 @@ describe('process-manager', () => {
       it('should exit with an error when the termination fails', async () => {
         const error = new Error('termination error');
         const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const runEvent = new LifeCycleRunEvent(RUN_EVENTS.RUN, {
+        const runEvent = new RunEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-process', 'test-argument-value']),
+          arguments: Arguments.create({}, ['test-process', 'test-argument-value']),
           env: 'test',
         });
         executeSpy.mockImplementationOnce(() => new Promise(() => undefined));

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  INSTALLATION_EVENTS,
   InstallationPhasesInitEvent,
   InstallationPhaseStartEvent,
   InstallationPhaseEndEvent,
@@ -13,14 +12,14 @@ describe('module-installer/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       InstallationPhasesInitEvent,
-      INSTALLATION_EVENTS.PHASES_INIT,
+      '@module-installer/EVENTS/BEFORE_COPY_ALL',
       { availablePhases: ['a', 'b'], defaultPhases: ['a'], env: 'test' },
       ['availablePhases', 'defaultPhases'],
       ['availablePhases', 'defaultPhases'],
     ],
     [
       InstallationPhaseStartEvent,
-      INSTALLATION_EVENTS.PHASE_START,
+      '@module-installer/EVENTS/PHASE_START',
       {
         moduleName: 'dummy-module',
         modulePath: '/node_modules/dummy-module',
@@ -35,7 +34,7 @@ describe('module-installer/events', () => {
     ],
     [
       InstallationPhaseEndEvent,
-      INSTALLATION_EVENTS.PHASE_END,
+      '@module-installer/EVENTS/PHASE_END',
       {
         moduleName: 'dummy-module',
         modulePath: '/node_modules/dummy-module',
@@ -50,7 +49,7 @@ describe('module-installer/events', () => {
     ],
     [
       InstallationSchemaValidationEvent,
-      INSTALLATION_EVENTS.SCHEMA_VALIDATION,
+      '@module-installer/EVENTS/SCHEMA_VALIDATION',
       {
         moduleName: 'dummy-module',
         currentPhase: 'procedures',

@@ -5,7 +5,7 @@ description: 'What alliage-scripts build does: config/builder.yaml tasks, the ta
 
 # Builder
 
-`packages/builder` handles `BUILD_EVENTS.BUILD`: it runs, in order, the tasks
+`packages/builder` handles `BuildEvent`: it runs, in order, the tasks
 listed in `config/builder.yaml`. It is limited to the `development`
 environment — production runs what was built.
 
@@ -44,7 +44,7 @@ name is an `UnknownTaskError` listing the available ones. `BEFORE_ALL_TASKS`
 Tasks run sequentially and a failing one stops the build.
 
 Built-in: `shell` (`params.cmd`), which also emits `BEFORE_RUN`, `SUCCESS` and
-`ERROR` events (`BUILDER_SHELL_TASK_EVENTS`, exported with their classes). Other modules contribute tasks by registering a service:
+`ERROR` events (`ShellTaskBeforeRunEvent`, `ShellTaskSuccessEvent`, `ShellTaskErrorEvent`). Other modules contribute tasks by registering a service:
 `typescript` ([typescript](/.agents/context/modules/typescript.md)).
 
 ## Parameters

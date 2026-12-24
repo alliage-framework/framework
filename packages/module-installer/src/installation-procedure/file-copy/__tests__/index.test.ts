@@ -8,7 +8,6 @@ import { EventManager } from '@alliage/lifecycle';
 import { FileCopyInstallationProcedure } from '..';
 import { MODULE_TYPE } from '../../../schemas/manifest';
 import {
-  FILE_COPY_EVENTS,
   FileCopyBeforeCopyAllEvent,
   FileCopyBeforeCopyFileEvent,
   FileCopyAfterCopyFileEvent,
@@ -84,10 +83,10 @@ describe('module-installer/installation-procedures/file-copy', () => {
       const beforeCopyFileEventHandler = vi.fn();
       const afterCopyFileEventHandler = vi.fn();
 
-      eventManager.on(FILE_COPY_EVENTS.BEFORE_COPY_ALL, beforeCopyAllEventHandler);
-      eventManager.on(FILE_COPY_EVENTS.AFTER_COPY_ALL, afterCopyAllEventHandler);
-      eventManager.on(FILE_COPY_EVENTS.BEFORE_COPY_FILE, beforeCopyFileEventHandler);
-      eventManager.on(FILE_COPY_EVENTS.AFTER_COPY_FILE, afterCopyFileEventHandler);
+      eventManager.on(FileCopyBeforeCopyAllEvent, beforeCopyAllEventHandler);
+      eventManager.on(FileCopyAfterCopyAllEvent, afterCopyAllEventHandler);
+      eventManager.on(FileCopyBeforeCopyFileEvent, beforeCopyFileEventHandler);
+      eventManager.on(FileCopyAfterCopyFileEvent, afterCopyFileEventHandler);
 
       beforeEach(() => {
         globMock = glob as unknown as MockInstance;

@@ -8,7 +8,6 @@ import {
   ShellTaskBeforeRunEvent,
   ShellTaskSuccessEvent,
   ShellTaskErrorEvent,
-  BUILDER_SHELL_TASK_EVENTS,
 } from '../events';
 
 vi.mock('child_process', () => {
@@ -47,9 +46,9 @@ describe('builder/tasks/shell-task', () => {
       const errorHandler = vi.fn();
 
       beforeAll(() => {
-        eventManager.on(BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN, beforeRunHandler);
-        eventManager.on(BUILDER_SHELL_TASK_EVENTS.SUCCESS, successHandler);
-        eventManager.on(BUILDER_SHELL_TASK_EVENTS.ERROR, errorHandler);
+        eventManager.on(ShellTaskBeforeRunEvent, beforeRunHandler);
+        eventManager.on(ShellTaskSuccessEvent, successHandler);
+        eventManager.on(ShellTaskErrorEvent, errorHandler);
       });
 
       afterEach(() => {

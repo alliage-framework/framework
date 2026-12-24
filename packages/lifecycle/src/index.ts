@@ -62,7 +62,7 @@ export default class LifecyleModule extends AbstractModule {
   private buildEventPayload(args: Arguments, env: string) {
     return {
       serviceContainer: this.serviceContainer,
-      args,
+      arguments: args,
       env,
     };
   }

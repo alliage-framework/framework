@@ -7,7 +7,7 @@ import {
 import { z } from 'zod';
 
 import { loadConfig, defineConfig, ConfigurationSchemaValidationError } from '..';
-import { CONFIG_EVENTS, ConfigLoadEvent } from '../events';
+import { ConfigLoadEvent } from '../events';
 import { describe, it, expect, beforeAll } from 'vitest';
 
 describe('configuration-loader/helpers', () => {
@@ -172,7 +172,7 @@ describe('configuration-loader/helpers', () => {
         name: 'dummyFileName',
         schema: expect.any(z.ZodType),
         validator: expect.any(Function),
-        eventHandlers: [{ type: CONFIG_EVENTS.LOAD, listener: expect.any(Function) }],
+        eventHandlers: [{ type: '@configuration-loader/CONFIG_EVENTS/LOAD', listener: expect.any(Function) }],
       });
       expect(definition.validator('/conf/file/path', { port: 80 })).toEqual({ port: 80 });
       expect(() => definition.validator('/conf/file/path', { port: '80' })).toThrow(

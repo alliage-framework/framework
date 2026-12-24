@@ -1,18 +1,16 @@
 import {
   EventManager,
   AbstractLifeCycleAwareModule,
-  INIT_EVENTS,
+  InitEvent,
   on,
   PostInitEvent,
+  PreInitEvent,
 } from '@alliage/lifecycle';
 
 import { AbstractEventsListener } from './events-listener/index.js';
 
-const UNAVAILABLE_EVENTS: string[] = [
-  INIT_EVENTS.PRE_INIT,
-  INIT_EVENTS.INIT,
-  INIT_EVENTS.POST_INIT,
-];
+// The listeners are subscribed on PostInitEvent: these would never be called
+const UNAVAILABLE_EVENTS: string[] = [PreInitEvent.type, InitEvent.type, PostInitEvent.type];
 
 export default class EventsListernerLoaderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
@@ -27,11 +25,15 @@ export default class EventsListernerLoaderModule extends AbstractLifeCycleAwareM
 
     eventsListener.forEach((listener) => {
       const eventHandlers = listener.getEventHandlers();
-      const bindings = Array.isArray(eventHandlers)
-        ? eventHandlers
-        : Object.entries(eventHandlers).map(([type, handler]) => ({ type, listener: handler }));
+      // What an application returns is checked: a map of handlers by event name, as
+      // getEventHandlers() once returned, would otherwise fail without saying why
+      if (!Array.isArray(eventHandlers)) {
+        throw new TypeError(
+          `${listener.constructor.name}.getEventHandlers() must return a list of bindings: [on(MyEvent, handler)]`,
+        );
+      }
 
-      bindings.forEach((binding) => {
+      eventHandlers.forEach((binding) => {
         if (UNAVAILABLE_EVENTS.includes(binding.type)) {
           throw new Error(
             `Events listener can't listen to events happening during the initialization phase`,

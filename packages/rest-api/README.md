@@ -379,22 +379,22 @@ getEventHandlers() {
 }
 ```
 
-The table below gives each class with the name its events are emitted under (the `REST_API_EVENTS` enum). Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+The table below gives each class with the name its events are emitted under.
 
 ### REST API events
 
 | Event class | Name | Description |
 |---|---|---|
-| `RestAPIPreValidateRequestEvent` | `REST_API_EVENTS.PRE_VALIDATE_REQUEST` | Triggered before validating an incoming request. |
-| `RestAPIInvalidRequestEvent` | `REST_API_EVENTS.INVALID_REQUEST` | Triggered if an incoming request fails validation. |
-| `RestAPIPostValidateRequestEvent` | `REST_API_EVENTS.POST_VALIDATE_REQUEST` | Triggered after an incoming request has been successfully validated. |
-| `RestAPIPreValidateResponseEvent` | `REST_API_EVENTS.PRE_VALIDATE_RESPONSE` | Triggered before validating an outgoing response. |
-| `RestAPIInvalidResponseEvent` | `REST_API_EVENTS.INVALID_RESPONSE` | Triggered if an outgoing response fails validation. |
-| `RestAPIPostValidateResponseEvent` | `REST_API_EVENTS.POST_VALIDATE_RESPONSE` | Triggered after an outgoing response has been successfully validated. |
-| `RestAPIPreErrorEvent` | `REST_API_EVENTS.PRE_ERROR` | Triggered before an error is processed and sent to the client. (Writable) |
-| `RestAPIPostErrorEvent` | `REST_API_EVENTS.POST_ERROR` | Triggered after an error has been processed and sent to the client. |
-| `RestAPIPreGenerateSchemaEvent` | `REST_API_EVENTS.PRE_GENERATE_SCHEMA` | Triggered before the OpenAPI schema is generated from the contracts. (Writable) |
-| `RestAPIPostGenerateSchemaEvent` | `REST_API_EVENTS.POST_GENERATE_SCHEMA` | Triggered after the OpenAPI schema has been generated. (Writable) |
+| `RestAPIPreValidateRequestEvent` | `@rest-api/REST_API_EVENTS/PRE_VALIDATE_REQUEST` | Triggered before validating an incoming request. |
+| `RestAPIInvalidRequestEvent` | `@rest-api/REST_API_EVENTS/INVALID_REQUEST` | Triggered if an incoming request fails validation. |
+| `RestAPIPostValidateRequestEvent` | `@rest-api/REST_API_EVENTS/POST_VALIDATE_REQUEST` | Triggered after an incoming request has been successfully validated. |
+| `RestAPIPreValidateResponseEvent` | `@rest-api/REST_API_EVENTS/PRE_VALIDATE_RESPONSE` | Triggered before validating an outgoing response. |
+| `RestAPIInvalidResponseEvent` | `@rest-api/REST_API_EVENTS/INVALID_RESPONSE` | Triggered if an outgoing response fails validation. |
+| `RestAPIPostValidateResponseEvent` | `@rest-api/REST_API_EVENTS/POST_VALIDATE_RESPONSE` | Triggered after an outgoing response has been successfully validated. |
+| `RestAPIPreErrorEvent` | `@rest-api/REST_API_EVENTS/PRE_ERROR` | Triggered before an error is processed and sent to the client. (Writable) |
+| `RestAPIPostErrorEvent` | `@rest-api/REST_API_EVENTS/POST_ERROR` | Triggered after an error has been processed and sent to the client. |
+| `RestAPIPreGenerateSchemaEvent` | `@rest-api/REST_API_EVENTS/PRE_GENERATE_SCHEMA` | Triggered before the OpenAPI schema is generated from the contracts. (Writable) |
+| `RestAPIPostGenerateSchemaEvent` | `@rest-api/REST_API_EVENTS/POST_GENERATE_SCHEMA` | Triggered after the OpenAPI schema has been generated. (Writable) |
 
 #### `RestAPIPreValidateRequestEvent`
 
