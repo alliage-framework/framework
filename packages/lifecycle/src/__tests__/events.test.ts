@@ -13,6 +13,20 @@ import {
   BUILD_EVENTS,
   LifeCycleRunEvent,
   RUN_EVENTS,
+  PreInitEvent,
+  InitEvent,
+  PostInitEvent,
+  PreInstallEvent,
+  InstallEvent,
+  PostInstallEvent,
+  PreBuildEvent,
+  BuildEvent,
+  PostBuildEvent,
+  PreRunEvent,
+  RunEvent,
+  PostRunEvent,
+  defineEvent,
+  on,
 } from '../events';
 
 enum DUMMY_EVENTS {
@@ -97,255 +111,125 @@ describe('lifecycle/events', () => {
     });
   });
 
-  describe('LifeCycleInitEvent', () => {
-    describe('#getParamsCreator', () => {
-      const serviceContainer = new ServiceContainer();
-      const args = Arguments.create();
+  describe('lifecycle events', () => {
+    const serviceContainer = new ServiceContainer();
+    const args = Arguments.create();
+    const payload = { serviceContainer, args, env: 'test' };
 
-      const payload = {
-        context: INITIALIZATION_CONTEXT.RUN,
-        serviceContainer,
-        args,
-        env: 'test',
-      };
-      const paramsCreator = LifeCycleInitEvent.getParamsCreator(payload);
+    it.each([
+      [PreInitEvent, INIT_EVENTS.PRE_INIT],
+      [InitEvent, INIT_EVENTS.INIT],
+      [PostInitEvent, INIT_EVENTS.POST_INIT],
+    ])('should have one class of LifeCycleInitEvent for %o', (EventClass, type) => {
+      const event = new EventClass({ ...payload, context: INITIALIZATION_CONTEXT.RUN });
 
-      describe('#createPreInit', () => {
-        it('should return the parameters for a PRE_INIT event', () => {
-          const params = paramsCreator.createPreInit();
+      expect(EventClass.type).toEqual(type);
+      expect(event).toBeInstanceOf(LifeCycleInitEvent);
+      expect(event.getType()).toEqual(type);
+      expect(event.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
+      expect(event.getServiceContainer()).toBe(serviceContainer);
+      expect(event.getArguments()).toBe(args);
+      expect(event.getEnv()).toEqual('test');
+    });
 
-          expect(params[0]).toEqual(INIT_EVENTS.PRE_INIT);
+    it.each([
+      [PreInstallEvent, LifeCycleInstallEvent, INSTALL_EVENTS.PRE_INSTALL],
+      [InstallEvent, LifeCycleInstallEvent, INSTALL_EVENTS.INSTALL],
+      [PostInstallEvent, LifeCycleInstallEvent, INSTALL_EVENTS.POST_INSTALL],
+      [PreBuildEvent, LifeCycleBuildEvent, BUILD_EVENTS.PRE_BUILD],
+      [BuildEvent, LifeCycleBuildEvent, BUILD_EVENTS.BUILD],
+      [PostBuildEvent, LifeCycleBuildEvent, BUILD_EVENTS.POST_BUILD],
+      [PreRunEvent, LifeCycleRunEvent, RUN_EVENTS.PRE_RUN],
+      [RunEvent, LifeCycleRunEvent, RUN_EVENTS.RUN],
+      [PostRunEvent, LifeCycleRunEvent, RUN_EVENTS.POST_RUN],
+    ])('should have one class for %o, of the class of its phase', (EventClass, PhaseClass, type) => {
+      const event = new EventClass(payload);
 
-          const event = params[1] as LifeCycleInitEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleInitEvent);
-          expect(event.getType()).toEqual(INIT_EVENTS.PRE_INIT);
-          expect(event.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
-
-      describe('#createInit', () => {
-        it('should return the parameters for a INIT event', () => {
-          const params = paramsCreator.createInit();
-
-          expect(params[0]).toEqual(INIT_EVENTS.INIT);
-
-          const event = params[1] as LifeCycleInitEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleInitEvent);
-          expect(event.getType()).toEqual(INIT_EVENTS.INIT);
-          expect(event.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
-
-      describe('#createPostInit', () => {
-        it('should return the parameters for a POST_INIT event', () => {
-          const params = paramsCreator.createPostInit();
-
-          expect(params[0]).toEqual(INIT_EVENTS.POST_INIT);
-
-          const event = params[1] as LifeCycleInitEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleInitEvent);
-          expect(event.getType()).toEqual(INIT_EVENTS.POST_INIT);
-          expect(event.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
+      expect(EventClass.type).toEqual(type);
+      expect(event).toBeInstanceOf(PhaseClass);
+      expect(event.getType()).toEqual(type);
+      expect(event.getServiceContainer()).toBe(serviceContainer);
+      expect(event.getArguments()).toBe(args);
+      expect(event.getEnv()).toEqual('test');
     });
   });
 
-  describe('LifeCycleInstallEvent', () => {
-    describe('#getParamsCreator', () => {
-      const serviceContainer = new ServiceContainer();
-      const args = Arguments.create();
+  describe('on', () => {
+    it('should bind a listener to the name of a class of events', () => {
+      const listener = () => {};
 
-      const payload = {
-        serviceContainer,
-        args,
-        env: 'test',
-      };
-      const paramsCreator = LifeCycleInstallEvent.getParamsCreator(payload);
-
-      describe('#createPreInstall', () => {
-        it('should return the parameters for a PRE_INSTALL event', () => {
-          const params = paramsCreator.createPreInstall();
-
-          expect(params[0]).toEqual(INSTALL_EVENTS.PRE_INSTALL);
-
-          const event = params[1] as LifeCycleInstallEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleInstallEvent);
-          expect(event.getType()).toEqual(INSTALL_EVENTS.PRE_INSTALL);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
-
-      describe('#createInstall', () => {
-        it('should return the parameters for a INSTALL event', () => {
-          const params = paramsCreator.createInstall();
-
-          expect(params[0]).toEqual(INSTALL_EVENTS.INSTALL);
-
-          const event = params[1] as LifeCycleInstallEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleInstallEvent);
-          expect(event.getType()).toEqual(INSTALL_EVENTS.INSTALL);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
-
-      describe('#createPostInstall', () => {
-        it('should return the parameters for a POST_INSTALL event', () => {
-          const params = paramsCreator.createPostInstall();
-
-          expect(params[0]).toEqual(INSTALL_EVENTS.POST_INSTALL);
-
-          const event = params[1] as LifeCycleInstallEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleInstallEvent);
-          expect(event.getType()).toEqual(INSTALL_EVENTS.POST_INSTALL);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
+      expect(on(PreRunEvent, listener)).toEqual({ type: RUN_EVENTS.PRE_RUN, listener });
     });
   });
 
-  describe('LifeCycleBuildEvent', () => {
-    describe('#getParamsCreator', () => {
-      const serviceContainer = new ServiceContainer();
-      const args = Arguments.create();
+  describe('defineEvent', () => {
+    type Payload = { path: string; files: string[]; options: { force: boolean } };
 
-      const payload = {
-        serviceContainer,
-        args,
-        env: 'test',
-      };
-      const paramsCreator = LifeCycleBuildEvent.getParamsCreator(payload);
+    class DefinedEvent extends defineEvent<Payload>()('@dummy/EVENTS/DEFINED', {
+      writable: ['path', 'files'],
+      frozen: ['files', 'options'],
+    }) {
+      // A method of the class, next to the accessors
+      countFiles() {
+        return this.getFiles().length;
+      }
+    }
 
-      describe('#createPreBuild', () => {
-        it('should return the parameters for a PRE_BUILD event', () => {
-          const params = paramsCreator.createPreBuild();
+    const createEvent = () =>
+      new DefinedEvent({ path: '/tmp', files: ['a', 'b'], options: { force: true } });
 
-          expect(params[0]).toEqual(BUILD_EVENTS.PRE_BUILD);
+    it('should create a class of events carrying its name', () => {
+      const event = createEvent();
 
-          const event = params[1] as LifeCycleBuildEvent;
+      expect(DefinedEvent.type).toEqual('@dummy/EVENTS/DEFINED');
+      expect(event).toBeInstanceOf(AbstractEvent);
+      expect(event.getType()).toEqual('@dummy/EVENTS/DEFINED');
+    });
 
-          expect(event).toBeInstanceOf(LifeCycleBuildEvent);
-          expect(event.getType()).toEqual(BUILD_EVENTS.PRE_BUILD);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
+    it('should have a getter for each field of the payload', () => {
+      const event = createEvent();
 
-      describe('#createBuild', () => {
-        it('should return the parameters for a BUILD event', () => {
-          const params = paramsCreator.createBuild();
+      expect(event.getPath()).toEqual('/tmp');
+      expect(event.getFiles()).toEqual(['a', 'b']);
+      expect(event.getOptions()).toEqual({ force: true });
+    });
 
-          expect(params[0]).toEqual(BUILD_EVENTS.BUILD);
+    it('should freeze what the getter of a frozen field returns', () => {
+      const event = createEvent();
 
-          const event = params[1] as LifeCycleBuildEvent;
+      expect(Object.isFrozen(event.getFiles())).toBe(true);
+      expect(Object.isFrozen(event.getOptions())).toBe(true);
+    });
 
-          expect(event).toBeInstanceOf(LifeCycleBuildEvent);
-          expect(event.getType()).toEqual(BUILD_EVENTS.BUILD);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
+    it('should have a chainable setter for each writable field', () => {
+      const event = createEvent();
 
-      describe('#createPostBuild', () => {
-        it('should return the parameters for a POST_BUILD event', () => {
-          const params = paramsCreator.createPostBuild();
+      expect(event.setPath('/var').setFiles(['c'])).toBe(event);
+      expect(event.getPath()).toEqual('/var');
+      expect(event.getFiles()).toEqual(['c']);
+    });
 
-          expect(params[0]).toEqual(BUILD_EVENTS.POST_BUILD);
+    it('should not have a setter for the other fields', () => {
+      expect('setOptions' in createEvent()).toBe(false);
+    });
 
-          const event = params[1] as LifeCycleBuildEvent;
+    it('should not change the payload it was created with', () => {
+      const payload = { path: '/tmp', files: ['a'], options: { force: true } };
+      new DefinedEvent(payload).setPath('/var');
 
-          expect(event).toBeInstanceOf(LifeCycleBuildEvent);
-          expect(event.getType()).toEqual(BUILD_EVENTS.POST_BUILD);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
+      expect(payload.path).toEqual('/tmp');
+    });
+
+    it('should keep the methods of the class', () => {
+      expect(createEvent().countFiles()).toEqual(2);
+    });
+
+    it('should use the default options when none is given', () => {
+      class ReadOnlyEvent extends defineEvent<{ path: string }>()('@dummy/EVENTS/READ_ONLY') {}
+      const event = new ReadOnlyEvent({ path: '/tmp' });
+
+      expect(event.getPath()).toEqual('/tmp');
+      expect('setPath' in event).toBe(false);
     });
   });
-
-  describe('LifeCycleRunEvent', () => {
-    describe('#getParamsCreator', () => {
-      const serviceContainer = new ServiceContainer();
-      const args = Arguments.create();
-
-      const payload = {
-        serviceContainer,
-        args,
-        env: 'test',
-      };
-      const paramsCreator = LifeCycleRunEvent.getParamsCreator(payload);
-
-      describe('#createPreRun', () => {
-        it('should return the parameters for a PRE_RUN event', () => {
-          const params = paramsCreator.createPreRun();
-
-          expect(params[0]).toEqual(RUN_EVENTS.PRE_RUN);
-
-          const event = params[1] as LifeCycleRunEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleRunEvent);
-          expect(event.getType()).toEqual(RUN_EVENTS.PRE_RUN);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
-
-      describe('#createRun', () => {
-        it('should return the parameters for a RUN event', () => {
-          const params = paramsCreator.createRun();
-
-          expect(params[0]).toEqual(RUN_EVENTS.RUN);
-
-          const event = params[1] as LifeCycleRunEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleRunEvent);
-          expect(event.getType()).toEqual(RUN_EVENTS.RUN);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
-
-      describe('#createPostRun', () => {
-        it('should return the parameters for a POST_RUN event', () => {
-          const params = paramsCreator.createPostRun();
-
-          expect(params[0]).toEqual(RUN_EVENTS.POST_RUN);
-
-          const event = params[1] as LifeCycleRunEvent;
-
-          expect(event).toBeInstanceOf(LifeCycleRunEvent);
-          expect(event.getType()).toEqual(RUN_EVENTS.POST_RUN);
-          expect(event.getServiceContainer()).toBe(serviceContainer);
-          expect(event.getArguments()).toBe(args);
-          expect(event.getEnv()).toEqual('test');
-        });
-      });
-    });
-  });
-}); 
+});

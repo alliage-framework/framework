@@ -1,9 +1,13 @@
 import { AbstractModule, PrimitiveContainer, Arguments } from '@alliage/framework';
 import { ServiceContainer, ServiceDefinition } from '@alliage/di';
 
-import { INIT_EVENTS, LifeCycleInitEvent } from './events.js';
+import { EventBinding, PreInitEvent } from './events.js';
 import { EventManager } from './event-manager.js';
 
+/**
+ * @deprecated Return a list of bindings from `getEventHandlers()`:
+ * `[on(MyEvent, this.handleMyEvent)]`.
+ */
 export type LifeCycleEventHandlers = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [event: string]: (...args: any[]) => void;
@@ -13,7 +17,9 @@ export type LifeCycleEventHandlers = {
  * What a module can list in `provides`: a service definition, or anything that
  * brings its own event handlers (a configuration definition does, to get loaded)
  */
-export type Provided = ServiceDefinition | { readonly eventHandlers: LifeCycleEventHandlers };
+export type Provided =
+  | ServiceDefinition
+  | { readonly eventHandlers: EventBinding[] | LifeCycleEventHandlers };
 
 export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
   /**
@@ -33,7 +39,7 @@ export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
     const serviceContainer = container.get<ServiceContainer>('service_container');
     const eventManager = serviceContainer.getInstanceOf(EventManager);
 
-    eventManager.on(INIT_EVENTS.PRE_INIT, (event: LifeCycleInitEvent) => {
+    eventManager.on(PreInitEvent, (event) => {
       this.provides.forEach((provided) => {
         if (!('eventHandlers' in provided)) {
           event.getServiceContainer().register(provided);
@@ -46,6 +52,10 @@ export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
       ...this.provides.map((provided) => ('eventHandlers' in provided ? provided.eventHandlers : {})),
       this.getEventHandlers(),
     ].forEach((eventHandlers) => {
+      if (Array.isArray(eventHandlers)) {
+        eventHandlers.forEach((binding) => eventManager.on(binding));
+        return;
+      }
       Object.entries(eventHandlers).forEach(([eventName, eventHandler]) => {
         if (eventHandler) {
           eventManager.on(eventName, eventHandler);
@@ -56,7 +66,11 @@ export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
 
   registerServices(_serviceContainer: ServiceContainer, _env: string) {}
 
-  getEventHandlers(): LifeCycleEventHandlers {
-    return {};
+  /**
+   * The events the module listens to: `[on(MyEvent, this.handleMyEvent)]`.
+   * A map of handlers by event name is still accepted, untyped.
+   */
+  getEventHandlers(): EventBinding[] | LifeCycleEventHandlers {
+    return [];
   }
 }

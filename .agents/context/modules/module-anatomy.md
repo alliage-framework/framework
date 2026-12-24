@@ -19,7 +19,7 @@ Two base classes:
 | Base | Implement | Used by |
 |---|---|---|
 | `AbstractModule` (`@alliage/framework`) | `getKernelEventHandlers()` → `init` / `install` / `build` / `run` | `di`, `lifecycle`, `error-handler`, `typescript` — what must exist before or outside the lifecycle |
-| `AbstractLifeCycleAwareModule` (`@alliage/lifecycle`) | `provides` → service and config definitions; `getEventHandlers()` → any event name; `registerServices(container, env)` | everything else |
+| `AbstractLifeCycleAwareModule` (`@alliage/lifecycle`) | `provides` → service and config definitions; `getEventHandlers()` → the events it listens to, each bound to its handler; `registerServices(container, env)` | everything else |
 
 `AbstractLifeCycleAwareModule` hooks the kernel `init` itself: it registers
 the handlers on the event manager and, on `INIT_EVENTS.PRE_INIT`, registers
@@ -31,16 +31,17 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
   provides = [config, defineService(TASK_NAME, ShellTask, [instanceOf(EventManager)])];
 
   getEventHandlers() {
-    return {
-      [BUILD_EVENTS.BUILD]: this.handleBuild,
-    };
+    return [on(BuildEvent, this.handleBuild)];
   }
 
-  handleBuild = async (event: LifeCycleBuildEvent) => { /* … */ };
+  handleBuild = async (event: BuildEvent) => { /* … */ };
 }
 ```
 
-Handlers are arrow-function properties: they are called detached.
+Handlers are arrow-function properties: they are called detached. `on()`
+checks each one against the class of the event it is bound to; most modules
+still return the older map of handlers by event name
+([what is left of it](/.agents/context/modules/lifecycle-events.md#the-name-based-api-being-removed)).
 
 **`provides` is the single description of what a module brings**: each service
 is defined once there (name, class, dependencies) and each configuration is

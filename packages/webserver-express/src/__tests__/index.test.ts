@@ -18,8 +18,7 @@ describe('webserver-express', () => {
 
     describe('#getEventHandlers', () => {
       it('should not listen to any event by itself', () => {
-        expect(module.getEventHandlers()).toEqual({
-        });
+        expect(module.getEventHandlers()).toEqual([]);
       });
     });
 

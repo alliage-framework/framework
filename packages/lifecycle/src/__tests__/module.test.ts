@@ -10,6 +10,10 @@ import {
   BUILD_EVENTS,
   RUN_EVENTS,
   LifeCycleInitEvent,
+  PreInitEvent,
+  PreBuildEvent,
+  PostRunEvent,
+  on,
 } from '../events';
 
 describe('lifecycle/module', () => {
@@ -55,7 +59,7 @@ describe('lifecycle/module', () => {
       it('should listen to PRE_INIT to register services and listen to events returned by #getEventHandlers', () => {
         lcaModule.onInit(Arguments.create(), 'test', pc);
         expect(eventManagerMock.on.mock.calls).toEqual([
-          [INIT_EVENTS.PRE_INIT, expect.anything()],
+          [PreInitEvent, expect.anything()],
           [INIT_EVENTS.INIT, fakeEventHandler],
           [INSTALL_EVENTS.INSTALL, fakeEventHandler],
           [BUILD_EVENTS.BUILD, fakeEventHandler],
@@ -99,7 +103,7 @@ describe('lifecycle/module', () => {
 
         new ProvidingModule().onInit(Arguments.create(), 'test', primitiveContainer);
         expect(eventManagerMock.on.mock.calls).toEqual([
-          [INIT_EVENTS.PRE_INIT, expect.anything()],
+          [PreInitEvent, expect.anything()],
           [BUILD_EVENTS.PRE_BUILD, providedEventHandler],
           [INIT_EVENTS.INIT, fakeEventHandler],
         ]);
@@ -127,8 +131,30 @@ describe('lifecycle/module', () => {
         class BasicModule extends AbstractLifeCycleAwareModule {}
         const bm = new BasicModule();
 
-        expect(bm.getEventHandlers()).toEqual({});
+        expect(bm.getEventHandlers()).toEqual([]);
+      });
+
+      it('should subscribe the bindings it returns, and those of what the module provides', () => {
+        const preBuild = on(PreBuildEvent, () => {});
+        const postRun = on(PostRunEvent, () => {});
+
+        class BindingModule extends AbstractLifeCycleAwareModule {
+          provides = [{ eventHandlers: [preBuild] }];
+
+          getEventHandlers() {
+            return [postRun];
+          }
+        }
+
+        eventManagerMock.on.mockClear();
+        new BindingModule().onInit(Arguments.create(), 'test', pc);
+
+        expect(eventManagerMock.on.mock.calls).toEqual([
+          [PreInitEvent, expect.anything()],
+          [preBuild],
+          [postRun],
+        ]);
       });
     });
   });
-}); 
+});

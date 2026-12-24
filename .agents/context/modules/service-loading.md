@@ -53,8 +53,11 @@ class it extends, found by
 ## Events listeners
 
 `packages/events-listener-loader`. A service extending `AbstractEventsListener`
-returns `{ [eventName]: handler }` from `getEventHandlers()`; on
-`INIT_EVENTS.POST_INIT` the module subscribes them all on the event manager.
+returns `[on(EventClass, handler)]` from `getEventHandlers()`; on
+`INIT_EVENTS.POST_INIT` the module subscribes them all on the event manager
+([how a handler is typed](/.agents/context/modules/lifecycle-events.md#the-event-manager);
+a map `{ [eventName]: handler }` is
+[still accepted](/.agents/context/modules/lifecycle-events.md#the-name-based-api-being-removed)).
 It is how an **application** listens to events without writing a module.
 
 Because subscription happens on `POST_INIT`, a listener declaring an

@@ -12,6 +12,18 @@ import {
   LifeCycleInstallEvent,
   LifeCycleBuildEvent,
   LifeCycleRunEvent,
+  PreInitEvent,
+  InitEvent,
+  PostInitEvent,
+  PreInstallEvent,
+  InstallEvent,
+  PostInstallEvent,
+  PreBuildEvent,
+  BuildEvent,
+  PostBuildEvent,
+  PreRunEvent,
+  RunEvent,
+  PostRunEvent,
 } from '../events';
 
 describe('lifecycle', () => {
@@ -59,48 +71,48 @@ describe('lifecycle', () => {
         await lifecycleModule.onInstall(args, 'test');
 
         expect(emitMock.mock.calls).toEqual([
-          [INIT_EVENTS.PRE_INIT, expect.any(LifeCycleInitEvent)],
-          [INIT_EVENTS.INIT, expect.any(LifeCycleInitEvent)],
-          [INIT_EVENTS.POST_INIT, expect.any(LifeCycleInitEvent)],
-          [INSTALL_EVENTS.PRE_INSTALL, expect.any(LifeCycleInstallEvent)],
-          [INSTALL_EVENTS.INSTALL, expect.any(LifeCycleInstallEvent)],
-          [INSTALL_EVENTS.POST_INSTALL, expect.any(LifeCycleInstallEvent)],
+          [expect.any(PreInitEvent)],
+          [expect.any(InitEvent)],
+          [expect.any(PostInitEvent)],
+          [expect.any(PreInstallEvent)],
+          [expect.any(InstallEvent)],
+          [expect.any(PostInstallEvent)],
         ]);
 
-        const preInitEvent: LifeCycleInitEvent = emitMock.mock.calls[0][1];
+        const preInitEvent: LifeCycleInitEvent = emitMock.mock.calls[0][0];
         expect(preInitEvent.getType()).toEqual(INIT_EVENTS.PRE_INIT);
         expect(preInitEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.INSTALL);
         expect(preInitEvent.getArguments()).toBe(args);
         expect(preInitEvent.getEnv()).toEqual('test');
         expect(preInitEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const initEvent: LifeCycleInitEvent = emitMock.mock.calls[1][1];
+        const initEvent: LifeCycleInitEvent = emitMock.mock.calls[1][0];
         expect(initEvent.getType()).toEqual(INIT_EVENTS.INIT);
         expect(initEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.INSTALL);
         expect(initEvent.getArguments()).toBe(args);
         expect(initEvent.getEnv()).toEqual('test');
         expect(initEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const postInitEvent: LifeCycleInitEvent = emitMock.mock.calls[2][1];
+        const postInitEvent: LifeCycleInitEvent = emitMock.mock.calls[2][0];
         expect(postInitEvent.getType()).toEqual(INIT_EVENTS.POST_INIT);
         expect(postInitEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.INSTALL);
         expect(postInitEvent.getArguments()).toBe(args);
         expect(postInitEvent.getEnv()).toEqual('test');
         expect(postInitEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const preInstallEvent: LifeCycleInstallEvent = emitMock.mock.calls[3][1];
+        const preInstallEvent: LifeCycleInstallEvent = emitMock.mock.calls[3][0];
         expect(preInstallEvent.getType()).toEqual(INSTALL_EVENTS.PRE_INSTALL);
         expect(preInstallEvent.getArguments()).toBe(args);
         expect(preInstallEvent.getEnv()).toEqual('test');
         expect(preInstallEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const installEvent: LifeCycleInstallEvent = emitMock.mock.calls[4][1];
+        const installEvent: LifeCycleInstallEvent = emitMock.mock.calls[4][0];
         expect(installEvent.getType()).toEqual(INSTALL_EVENTS.INSTALL);
         expect(installEvent.getArguments()).toBe(args);
         expect(installEvent.getEnv()).toEqual('test');
         expect(installEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const postInstallEvent: LifeCycleInstallEvent = emitMock.mock.calls[5][1];
+        const postInstallEvent: LifeCycleInstallEvent = emitMock.mock.calls[5][0];
         expect(postInstallEvent.getType()).toEqual(INSTALL_EVENTS.POST_INSTALL);
         expect(postInstallEvent.getArguments()).toBe(args);
         expect(postInstallEvent.getEnv()).toEqual('test');
@@ -123,48 +135,48 @@ describe('lifecycle', () => {
         await lifecycleModule.onBuild(args, 'test');
 
         expect(emitMock.mock.calls).toEqual([
-          [INIT_EVENTS.PRE_INIT, expect.any(LifeCycleInitEvent)],
-          [INIT_EVENTS.INIT, expect.any(LifeCycleInitEvent)],
-          [INIT_EVENTS.POST_INIT, expect.any(LifeCycleInitEvent)],
-          [BUILD_EVENTS.PRE_BUILD, expect.any(LifeCycleBuildEvent)],
-          [BUILD_EVENTS.BUILD, expect.any(LifeCycleBuildEvent)],
-          [BUILD_EVENTS.POST_BUILD, expect.any(LifeCycleBuildEvent)],
+          [expect.any(PreInitEvent)],
+          [expect.any(InitEvent)],
+          [expect.any(PostInitEvent)],
+          [expect.any(PreBuildEvent)],
+          [expect.any(BuildEvent)],
+          [expect.any(PostBuildEvent)],
         ]);
 
-        const preInitEvent: LifeCycleInitEvent = emitMock.mock.calls[0][1];
+        const preInitEvent: LifeCycleInitEvent = emitMock.mock.calls[0][0];
         expect(preInitEvent.getType()).toEqual(INIT_EVENTS.PRE_INIT);
         expect(preInitEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.BUILD);
         expect(preInitEvent.getArguments()).toBe(args);
         expect(preInitEvent.getEnv()).toEqual('test');
         expect(preInitEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const initEvent: LifeCycleInitEvent = emitMock.mock.calls[1][1];
+        const initEvent: LifeCycleInitEvent = emitMock.mock.calls[1][0];
         expect(initEvent.getType()).toEqual(INIT_EVENTS.INIT);
         expect(initEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.BUILD);
         expect(initEvent.getArguments()).toBe(args);
         expect(initEvent.getEnv()).toEqual('test');
         expect(initEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const postInitEvent: LifeCycleInitEvent = emitMock.mock.calls[2][1];
+        const postInitEvent: LifeCycleInitEvent = emitMock.mock.calls[2][0];
         expect(postInitEvent.getType()).toEqual(INIT_EVENTS.POST_INIT);
         expect(postInitEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.BUILD);
         expect(postInitEvent.getArguments()).toBe(args);
         expect(postInitEvent.getEnv()).toEqual('test');
         expect(postInitEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const preBuildEvent: LifeCycleBuildEvent = emitMock.mock.calls[3][1];
+        const preBuildEvent: LifeCycleBuildEvent = emitMock.mock.calls[3][0];
         expect(preBuildEvent.getType()).toEqual(BUILD_EVENTS.PRE_BUILD);
         expect(preBuildEvent.getArguments()).toBe(args);
         expect(preBuildEvent.getEnv()).toEqual('test');
         expect(preBuildEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const buildEvent: LifeCycleBuildEvent = emitMock.mock.calls[4][1];
+        const buildEvent: LifeCycleBuildEvent = emitMock.mock.calls[4][0];
         expect(buildEvent.getType()).toEqual(BUILD_EVENTS.BUILD);
         expect(buildEvent.getArguments()).toBe(args);
         expect(buildEvent.getEnv()).toEqual('test');
         expect(buildEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const postBuildEvent: LifeCycleBuildEvent = emitMock.mock.calls[5][1];
+        const postBuildEvent: LifeCycleBuildEvent = emitMock.mock.calls[5][0];
         expect(postBuildEvent.getType()).toEqual(BUILD_EVENTS.POST_BUILD);
         expect(postBuildEvent.getArguments()).toBe(args);
         expect(postBuildEvent.getEnv()).toEqual('test');
@@ -187,48 +199,48 @@ describe('lifecycle', () => {
         await lifecycleModule.onRun(args, 'test');
 
         expect(emitMock.mock.calls).toEqual([
-          [INIT_EVENTS.PRE_INIT, expect.any(LifeCycleInitEvent)],
-          [INIT_EVENTS.INIT, expect.any(LifeCycleInitEvent)],
-          [INIT_EVENTS.POST_INIT, expect.any(LifeCycleInitEvent)],
-          [RUN_EVENTS.PRE_RUN, expect.any(LifeCycleRunEvent)],
-          [RUN_EVENTS.RUN, expect.any(LifeCycleRunEvent)],
-          [RUN_EVENTS.POST_RUN, expect.any(LifeCycleRunEvent)],
+          [expect.any(PreInitEvent)],
+          [expect.any(InitEvent)],
+          [expect.any(PostInitEvent)],
+          [expect.any(PreRunEvent)],
+          [expect.any(RunEvent)],
+          [expect.any(PostRunEvent)],
         ]);
 
-        const preInitEvent: LifeCycleInitEvent = emitMock.mock.calls[0][1];
+        const preInitEvent: LifeCycleInitEvent = emitMock.mock.calls[0][0];
         expect(preInitEvent.getType()).toEqual(INIT_EVENTS.PRE_INIT);
         expect(preInitEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
         expect(preInitEvent.getArguments()).toBe(args);
         expect(preInitEvent.getEnv()).toEqual('test');
         expect(preInitEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const initEvent: LifeCycleInitEvent = emitMock.mock.calls[1][1];
+        const initEvent: LifeCycleInitEvent = emitMock.mock.calls[1][0];
         expect(initEvent.getType()).toEqual(INIT_EVENTS.INIT);
         expect(initEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
         expect(initEvent.getArguments()).toBe(args);
         expect(initEvent.getEnv()).toEqual('test');
         expect(initEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const postInitEvent: LifeCycleInitEvent = emitMock.mock.calls[2][1];
+        const postInitEvent: LifeCycleInitEvent = emitMock.mock.calls[2][0];
         expect(postInitEvent.getType()).toEqual(INIT_EVENTS.POST_INIT);
         expect(postInitEvent.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
         expect(postInitEvent.getArguments()).toBe(args);
         expect(postInitEvent.getEnv()).toEqual('test');
         expect(postInitEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const preRunEvent: LifeCycleRunEvent = emitMock.mock.calls[3][1];
+        const preRunEvent: LifeCycleRunEvent = emitMock.mock.calls[3][0];
         expect(preRunEvent.getType()).toEqual(RUN_EVENTS.PRE_RUN);
         expect(preRunEvent.getArguments()).toBe(args);
         expect(preRunEvent.getEnv()).toEqual('test');
         expect(preRunEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const runEvent: LifeCycleRunEvent = emitMock.mock.calls[4][1];
+        const runEvent: LifeCycleRunEvent = emitMock.mock.calls[4][0];
         expect(runEvent.getType()).toEqual(RUN_EVENTS.RUN);
         expect(runEvent.getArguments()).toBe(args);
         expect(runEvent.getEnv()).toEqual('test');
         expect(runEvent.getServiceContainer()).toBe(serviceContainerMock);
 
-        const postRunEvent: LifeCycleRunEvent = emitMock.mock.calls[5][1];
+        const postRunEvent: LifeCycleRunEvent = emitMock.mock.calls[5][0];
         expect(postRunEvent.getType()).toEqual(RUN_EVENTS.POST_RUN);
         expect(postRunEvent.getArguments()).toBe(args);
         expect(postRunEvent.getEnv()).toEqual('test');
