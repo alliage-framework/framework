@@ -1,4 +1,4 @@
-import { AbstractWritableEvent, AbstractEvent } from '@alliage/lifecycle';
+import { defineEvent } from '@alliage/lifecycle';
 
 import { CommandError } from './index.js';
 
@@ -12,23 +12,10 @@ export interface ShellTaskBeforeRunEventPayload {
   command: string;
 }
 
-export class ShellTaskBeforeRunEvent extends AbstractWritableEvent<
-  BUILDER_SHELL_TASK_EVENTS,
-  ShellTaskBeforeRunEventPayload
-> {
-  constructor(command: string) {
-    super(BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN, { command });
-  }
-
-  getCommand() {
-    return this.getWritablePayload().command;
-  }
-
-  setCommand(command: string) {
-    this.getWritablePayload().command = command;
-    return this;
-  }
-}
+export class ShellTaskBeforeRunEvent extends defineEvent<ShellTaskBeforeRunEventPayload>()(
+  BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN,
+  { writable: ['command'] },
+) {}
 
 export interface ShellTaskSuccessEventPayload {
   command: string;
@@ -36,56 +23,15 @@ export interface ShellTaskSuccessEventPayload {
   errorOutput: string;
 }
 
-export class ShellTaskSuccessEvent extends AbstractEvent<
-  BUILDER_SHELL_TASK_EVENTS,
-  ShellTaskSuccessEventPayload
-> {
-  constructor(command: string, successOutput: string, errorOutput: string) {
-    super(BUILDER_SHELL_TASK_EVENTS.SUCCESS, { command, successOutput, errorOutput });
-  }
-
-  getCommand() {
-    return this.getPayload().command;
-  }
-
-  getSuccessOutput() {
-    return this.getPayload().successOutput;
-  }
-
-  getErrorOutput() {
-    return this.getPayload().errorOutput;
-  }
-
-  static getParams(command: string, successOutput: string, errorOutput: string) {
-    return super.getParams(command, successOutput, errorOutput) as [
-      BUILDER_SHELL_TASK_EVENTS.SUCCESS,
-      ShellTaskSuccessEvent,
-    ];
-  }
-}
+export class ShellTaskSuccessEvent extends defineEvent<ShellTaskSuccessEventPayload>()(
+  BUILDER_SHELL_TASK_EVENTS.SUCCESS,
+) {}
 
 export interface ShellTaskErrorEventPayload {
   command: string;
   error: CommandError;
 }
 
-export class ShellTaskErrorEvent extends AbstractEvent<
-  BUILDER_SHELL_TASK_EVENTS,
-  ShellTaskErrorEventPayload
-> {
-  constructor(command: string, error: CommandError) {
-    super(BUILDER_SHELL_TASK_EVENTS.ERROR, { command, error });
-  }
-
-  getCommand() {
-    return this.getPayload().command;
-  }
-
-  getError() {
-    return this.getPayload().error;
-  }
-
-  static getParams(command: string, error: CommandError) {
-    return super.getParams(command, error) as [BUILDER_SHELL_TASK_EVENTS.ERROR, ShellTaskErrorEvent];
-  }
-}
+export class ShellTaskErrorEvent extends defineEvent<ShellTaskErrorEventPayload>()(
+  BUILDER_SHELL_TASK_EVENTS.ERROR,
+) {}

@@ -1,9 +1,4 @@
-import {
-  AbstractLifeCycleAwareModule,
-  BUILD_EVENTS,
-  LifeCycleBuildEvent,
-  EventManager,
-} from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, BuildEvent, EventManager, on } from '@alliage/lifecycle';
 
 import { defineService, instanceOf } from '@alliage/di';
 
@@ -22,26 +17,25 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
   provides = [moduleConfig, defineService(TASK_NAME, ShellTask, [instanceOf(EventManager)])];
 
   getEventHandlers() {
-    return {
-      [BUILD_EVENTS.BUILD]: this.handleBuild,
-    };
+    return [on(BuildEvent, this.handleBuild)];
   }
 
-  handleBuild = async (event: LifeCycleBuildEvent) => {
+  handleBuild = async (event: BuildEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
 
-    const beforeAllTasksEvent = new BuilderBeforeAllTasksEvent(
-      serviceContainer.getParameter(moduleConfig),
-      serviceContainer.getAllInstancesOf(AbstractTask).reduce(
-        (tasksMap: { [key: string]: AbstractTask }, task) => ({
-          ...tasksMap,
-          [task.getName()]: task,
-        }),
-        {},
-      ),
+    const beforeAllTasksEvent = await eventManager.emit(
+      new BuilderBeforeAllTasksEvent({
+        config: serviceContainer.getParameter(moduleConfig),
+        tasks: serviceContainer.getAllInstancesOf(AbstractTask).reduce(
+          (tasksMap: { [key: string]: AbstractTask }, task) => ({
+            ...tasksMap,
+            [task.getName()]: task,
+          }),
+          {},
+        ),
+      }),
     );
-    await eventManager.emit(beforeAllTasksEvent.getType(), beforeAllTasksEvent);
     const config = beforeAllTasksEvent.getConfig();
     const tasks = beforeAllTasksEvent.getTasks();
 
@@ -53,13 +47,13 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 
       validateParams(task.getName(), task.getParamsSchema(), taskData.params);
 
-      const beforeTask = new BuilderBeforeTaskEvent(
-        task,
-        injectEnvironment(event.getEnv(), taskData.params as EnvInjectable),
-        taskData.description,
+      const beforeTask = await eventManager.emit(
+        new BuilderBeforeTaskEvent({
+          task,
+          params: injectEnvironment(event.getEnv(), taskData.params as EnvInjectable),
+          description: taskData.description,
+        }),
       );
-
-      await eventManager.emit(beforeTask.getType(), beforeTask);
       const params = beforeTask.getParams();
       const description = beforeTask.getDescription();
 
@@ -67,9 +61,9 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 
       await task.run(params);
 
-      await eventManager.emit(...BuilderAfterTaskEvent.getParams(task, params, description));
+      await eventManager.emit(new BuilderAfterTaskEvent({ task, params, description }));
     }
-    await eventManager.emit(...BuilderAfterAllTasksEvent.getParams(config, tasks));
+    await eventManager.emit(new BuilderAfterAllTasksEvent({ config, tasks }));
   };
 }
 

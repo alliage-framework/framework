@@ -10,12 +10,7 @@ import {
   ModulesDefinition,
 } from '@alliage/framework';
 import { defineService, instanceOf } from '@alliage/di';
-import {
-  AbstractLifeCycleAwareModule,
-  INSTALL_EVENTS,
-  LifeCycleInstallEvent,
-  EventManager,
-} from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, EventManager, InstallEvent, on } from '@alliage/lifecycle';
 
 import { validate, MODULE_TYPE } from './schemas/manifest.js';
 import { FileCopyInstallationProcedure, PROCEDURE_NAME } from './installation-procedure/file-copy/index.js';
@@ -60,9 +55,7 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
   }
 
   getEventHandlers() {
-    return {
-      [INSTALL_EVENTS.INSTALL]: this.handleInstall,
-    };
+    return [on(InstallEvent, this.handleInstall)];
   }
 
   private runInstallationScript(
@@ -82,17 +75,17 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
     );
   }
 
-  handleInstall = async (event: LifeCycleInstallEvent) => {
+  handleInstall = async (event: InstallEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
 
-    const phasesInitEvent = new InstallationPhasesInitEvent(
-      DEFAULT_PHASES,
-      DEFAULT_PHASES,
-      event.getEnv(),
+    const phasesInitEvent = await eventManager.emit(
+      new InstallationPhasesInitEvent({
+        availablePhases: DEFAULT_PHASES,
+        defaultPhases: DEFAULT_PHASES,
+        env: event.getEnv(),
+      }),
     );
-
-    await eventManager.emit(phasesInitEvent.getType(), phasesInitEvent);
 
     const args = event.getArguments();
 
@@ -148,16 +141,17 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
     const moduleRegistration = modules[packageInfo.name];
 
     if (packageInfo.alliageManifest && moduleRegistration?.hash !== moduleHash) {
-      const phaseStartEvent = new InstallationPhaseStartEvent(
-        moduleName,
-        modulePath,
-        packageInfo,
-        packageInfo.alliageManifest,
-        currentPhase,
-        nextPhases,
-        event.getEnv(),
+      const phaseStartEvent = await eventManager.emit(
+        new InstallationPhaseStartEvent({
+          moduleName,
+          modulePath,
+          packageInfo,
+          manifest: packageInfo.alliageManifest,
+          currentPhase,
+          nextPhases,
+          env: event.getEnv(),
+        }),
       );
-      await eventManager.emit(phaseStartEvent.getType(), phaseStartEvent);
       const manifest = phaseStartEvent.getManifest();
       currentPhase = phaseStartEvent.getCurrentPhase() as INSTALLATION_PHASES;
       nextPhases = phaseStartEvent.getNextPhases() as INSTALLATION_PHASES[];
@@ -172,15 +166,16 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
         };
       });
 
-      const schemaValidationEvent = new InstallationSchemaValidationEvent(
-        moduleName,
-        currentPhase,
-        nextPhases,
-        manifest,
-        extendedPropertiesSchemas,
-        event.getEnv(),
+      const schemaValidationEvent = await eventManager.emit(
+        new InstallationSchemaValidationEvent({
+          moduleName,
+          currentPhase,
+          nextPhases,
+          manifest,
+          extendedPropertiesSchemas,
+          env: event.getEnv(),
+        }),
       );
-      await eventManager.emit(schemaValidationEvent.getType(), schemaValidationEvent);
 
       validate(moduleName, manifest, schemaValidationEvent.getExtendedPropertiesSchemas());
 
@@ -214,15 +209,15 @@ export default class ModuleInstallerModule extends AbstractLifeCycleAwareModule 
       }
 
       await eventManager.emit(
-        ...InstallationPhaseEndEvent.getParams(
+        new InstallationPhaseEndEvent({
           moduleName,
           modulePath,
           packageInfo,
           manifest,
           currentPhase,
           nextPhases,
-          event.getEnv(),
-        ),
+          env: event.getEnv(),
+        }),
       );
 
       if (nextPhases.length > 0) {

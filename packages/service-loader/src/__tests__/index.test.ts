@@ -32,9 +32,7 @@ describe('service-loader', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to INIT_EVENTS.POST_INIT events', () => {
-        expect(module.getEventHandlers()).toEqual({
-          [INIT_EVENTS.INIT]: module.handleInit,
-        });
+        expect(module.getEventHandlers()).toEqual([{ type: INIT_EVENTS.INIT, listener: module.handleInit }]);
       });
     });
 

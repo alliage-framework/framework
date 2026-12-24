@@ -1,4 +1,4 @@
-import { AbstractWritableEvent } from '@alliage/lifecycle';
+import { defineEvent } from '@alliage/lifecycle';
 
 export enum CONFIG_EVENTS {
   PRE_LOAD = '@configuration-loader/CONFIG_EVENTS/PRE_LOAD',
@@ -14,11 +14,6 @@ export enum CONFIG_EVENTS {
   POST_ENV_VARIABLES_INJECTION = '@configuration-loader/CONFIG_EVENTS/POST_ENV_VARIABLE_INJECTION',
 }
 
-export abstract class AbstractConfigEvent<P extends object = object> extends AbstractWritableEvent<
-  CONFIG_EVENTS,
-  P
-> {}
-
 export type Config = { fileName: string; validator: (configPath: string, config: unknown) => unknown };
 
 export interface ConfigPreLoadEventPayload {
@@ -26,50 +21,22 @@ export interface ConfigPreLoadEventPayload {
   configs: Config[];
 }
 
-export class ConfigPreLoadEvent extends AbstractConfigEvent<ConfigPreLoadEventPayload> {
-  constructor(configPath: string, configs: Config[] = []) {
-    super(CONFIG_EVENTS.PRE_LOAD, { configPath, configs });
-  }
-
-  getConfigPath() {
-    return this.getWritablePayload().configPath;
-  }
-
-  getConfigs() {
-    return Object.freeze(this.getWritablePayload().configs);
-  }
-
-  setConfigPath(configPath: string) {
-    this.getWritablePayload().configPath = configPath;
-    return this;
-  }
-
-  setConfigs(configs: Config[]) {
-    this.getWritablePayload().configs = configs;
-    return this;
-  }
-}
+export class ConfigPreLoadEvent extends defineEvent<ConfigPreLoadEventPayload>()(
+  CONFIG_EVENTS.PRE_LOAD,
+  { writable: ['configPath', 'configs'], frozen: ['configs'] },
+) {}
 
 export interface ConfigLoadEventPayload {
   configs: Config[];
 }
 
-export class ConfigLoadEvent extends AbstractConfigEvent<ConfigLoadEventPayload> {
-  constructor(configs: Config[] = []) {
-    super(CONFIG_EVENTS.LOAD, { configs });
-  }
-
-  getConfigs() {
-    return Object.freeze(this.getWritablePayload().configs);
-  }
-
-  setConfigs(configs: Config[]) {
-    this.getWritablePayload().configs = configs;
-    return this;
-  }
-
+export class ConfigLoadEvent extends defineEvent<ConfigLoadEventPayload>()(CONFIG_EVENTS.LOAD, {
+  writable: ['configs'],
+  frozen: ['configs'],
+}) {
   addConfig(config: Config) {
-    return this.setConfigs([...this.getConfigs(), config]);
+    this.setConfigs([...this.getConfigs(), config]);
+    return this;
   }
 }
 
@@ -79,28 +46,10 @@ export interface ConfigPreFileLoadEventPayload {
   fileName: string;
 }
 
-export class ConfigPreFileLoadEvent extends AbstractConfigEvent<ConfigPreFileLoadEventPayload> {
-  constructor(configPath: string, fileName: string, filePath: string) {
-    super(CONFIG_EVENTS.PRE_FILE_LOAD, { configPath, fileName, filePath });
-  }
-
-  getConfigPath() {
-    return this.getPayload().configPath;
-  }
-
-  getFileName() {
-    return this.getPayload().fileName;
-  }
-
-  getFilePath() {
-    return this.getWritablePayload().filePath;
-  }
-
-  setFilePath(filePath: string) {
-    this.getWritablePayload().filePath = filePath;
-    return this;
-  }
-}
+export class ConfigPreFileLoadEvent extends defineEvent<ConfigPreFileLoadEventPayload>()(
+  CONFIG_EVENTS.PRE_FILE_LOAD,
+  { writable: ['filePath'] },
+) {}
 
 export interface ConfigPreFileParseEventPayload {
   fileName: string;
@@ -108,28 +57,10 @@ export interface ConfigPreFileParseEventPayload {
   content: string;
 }
 
-export class ConfigPreFileParseEvent extends AbstractConfigEvent<ConfigPreFileParseEventPayload> {
-  constructor(fileName: string, filePath: string, content: string) {
-    super(CONFIG_EVENTS.PRE_FILE_PARSE, { fileName, filePath, content });
-  }
-
-  getFileName() {
-    return this.getPayload().fileName;
-  }
-
-  getFilePath() {
-    return this.getPayload().filePath;
-  }
-
-  getContent() {
-    return this.getWritablePayload().content;
-  }
-
-  setContent(content: string) {
-    this.getWritablePayload().content = content;
-    return this;
-  }
-}
+export class ConfigPreFileParseEvent extends defineEvent<ConfigPreFileParseEventPayload>()(
+  CONFIG_EVENTS.PRE_FILE_PARSE,
+  { writable: ['content'] },
+) {}
 
 interface ConfigObject {
   [key: string]: ConfigValue;
@@ -143,68 +74,30 @@ export interface ConfigPostFileParseEventPayload {
   config: ConfigObject;
 }
 
-export abstract class AbstractConfigPostFileParseEvent extends AbstractConfigEvent<
-  ConfigPostFileParseEventPayload
-> {
-  getFileName() {
-    return this.getPayload().fileName;
-  }
+export class ConfigPostFileParseEvent extends defineEvent<ConfigPostFileParseEventPayload>()(
+  CONFIG_EVENTS.POST_FILE_PARSE,
+  { writable: ['config'] },
+) {}
 
-  getFilePath() {
-    return this.getPayload().filePath;
-  }
-
-  getConfig() {
-    return this.getWritablePayload().config;
-  }
-
-  setConfig(config: ConfigObject) {
-    this.getWritablePayload().config = config;
-    return this;
-  }
-}
-
-export class ConfigPostFileParseEvent extends AbstractConfigPostFileParseEvent {
-  constructor(fileName: string, filePath: string, config: ConfigObject) {
-    super(CONFIG_EVENTS.POST_FILE_PARSE, { fileName, filePath, config });
-  }
-}
-
-export class ConfigPostEnvVariableInjectionEvent extends AbstractConfigPostFileParseEvent {
-  constructor(fileName: string, filePath: string, config: ConfigObject) {
-    super(CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION, { fileName, filePath, config });
-  }
-}
+export class ConfigPostEnvVariableInjectionEvent extends defineEvent<ConfigPostFileParseEventPayload>()(
+  CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION,
+  { writable: ['config'] },
+) {}
 
 export interface ConfigPostFileLoadEventPayload {
   fileName: string;
   filePath: string;
 }
 
-export class ConfigPostFileLoadEvent extends AbstractConfigEvent<ConfigPostFileLoadEventPayload> {
-  constructor(fileName: string, filePath: string) {
-    super(CONFIG_EVENTS.POST_FILE_LOAD, { fileName, filePath });
-  }
-
-  getFileName() {
-    return this.getPayload().fileName;
-  }
-
-  getFilePath() {
-    return this.getPayload().filePath;
-  }
-}
+export class ConfigPostFileLoadEvent extends defineEvent<ConfigPostFileLoadEventPayload>()(
+  CONFIG_EVENTS.POST_FILE_LOAD,
+) {}
 
 export interface ConfigPostLoadEventPayload {
   configs: readonly Config[];
 }
 
-export class ConfigPostLoadEvent extends AbstractConfigEvent<ConfigPostLoadEventPayload> {
-  constructor(configs: readonly Config[]) {
-    super(CONFIG_EVENTS.POST_LOAD, { configs });
-  }
-
-  getConfigs() {
-    return Object.freeze(this.getPayload().configs);
-  }
-}
+export class ConfigPostLoadEvent extends defineEvent<ConfigPostLoadEventPayload>()(
+  CONFIG_EVENTS.POST_LOAD,
+  { frozen: ['configs'] },
+) {}

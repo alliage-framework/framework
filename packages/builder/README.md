@@ -228,18 +228,31 @@ tasks:
 
 ## Events
 
-### Builder Events
+Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):
 
-```js
-import { BUILDER_EVENTS } from '@alliage/builder';
+```ts
+import { on } from '@alliage/lifecycle';
+import { BuilderBeforeTaskEvent } from '@alliage/builder';
+
+getEventHandlers() {
+  return [
+    on(BuilderBeforeTaskEvent, (event) => {
+      // `event` is a BuilderBeforeTaskEvent: event.getTask(), event.setParams()…
+    }),
+  ];
+}
 ```
 
-| Event Type | Event Object | Description |
-|------------|--------------|-------------|
-| `BUILDER_EVENTS.BEFORE_ALL_TASKS` | [BuilderBeforeAllTasksEvent](#builderbeforealltasksevent) | Triggered before running all tasks |
-| `BUILDER_EVENTS.BEFORE_TASK` | [BuilderBeforeTaskEvent](#builderbeforetaskevent) | Triggered before running a specific task |
-| `BUILDER_EVENTS.AFTER_TASK` | [BuilderAfterTaskEvent](#builderaftertaskevent) | Triggered after running a specific task |
-| `BUILDER_EVENTS.AFTER_ALL_TASKS` | [BuilderAfterAllTasksEvent](#builderafteralltasksevent) | Triggered after running all tasks |
+The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+
+### Builder Events
+
+| Event class | Name | Description |
+|---|---|---|
+| [BuilderBeforeAllTasksEvent](#builderbeforealltasksevent) | `BUILDER_EVENTS.BEFORE_ALL_TASKS` | Triggered before running all tasks |
+| [BuilderBeforeTaskEvent](#builderbeforetaskevent) | `BUILDER_EVENTS.BEFORE_TASK` | Triggered before running a specific task |
+| [BuilderAfterTaskEvent](#builderaftertaskevent) | `BUILDER_EVENTS.AFTER_TASK` | Triggered after running a specific task |
+| [BuilderAfterAllTasksEvent](#builderafteralltasksevent) | `BUILDER_EVENTS.AFTER_ALL_TASKS` | Triggered after running all tasks |
 
 #### BuilderBeforeAllTasksEvent
 
@@ -276,15 +289,11 @@ This event object is received in any `BUILDER_EVENTS.AFTER_ALL_TASKS` listener.
 
 ### Shell Task Events
 
-```js
-import { BUILDER_SHELL_TASK_EVENTS } from '@alliage/builder';
-```
-
-| Event Type | Event Object | Description |
-|------------|--------------|-------------|
-| `BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN` | [ShellTaskBeforeRunEvent](#shelltaskbeforerunevent) | Triggered before running the shell task |
-| `BUILDER_SHELL_TASK_EVENTS.SUCCESS` | [ShellTaskSuccessEvent](#shelltasksuccessevent) | Triggered after a successful shell task run |
-| `BUILDER_SHELL_TASK_EVENTS.ERROR` | [ShellTaskErrorEvent](#shelltaskerrorevent) | Triggered after a failed shell task run |
+| Event class | Name | Description |
+|---|---|---|
+| [ShellTaskBeforeRunEvent](#shelltaskbeforerunevent) | `BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN` | Triggered before running the shell task |
+| [ShellTaskSuccessEvent](#shelltasksuccessevent) | `BUILDER_SHELL_TASK_EVENTS.SUCCESS` | Triggered after a successful shell task run |
+| [ShellTaskErrorEvent](#shelltaskerrorevent) | `BUILDER_SHELL_TASK_EVENTS.ERROR` | Triggered after a failed shell task run |
 
 #### ShellTaskBeforeRunEvent
 

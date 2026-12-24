@@ -9,190 +9,58 @@ import {
 } from '../events';
 
 describe('module-installer/installation-procedures/file-copy/events', () => {
-  describe('FileCopyBeforeCopyAllEvent', () => {
-    const event = new FileCopyBeforeCopyAllEvent('/path/to/test-module', [
-      ['config.yml', 'config/test-module.yml'],
-    ]);
+  // Each row: the class, its name, a payload, the writable fields, the frozen fields
+  const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
+    [
+      FileCopyBeforeCopyAllEvent,
+      FILE_COPY_EVENTS.BEFORE_COPY_ALL,
+      { modulePath: '/module', filesToCopy: [['base-files/*', 'config/']] },
+      ['modulePath', 'filesToCopy'],
+      ['filesToCopy'],
+    ],
+    [
+      FileCopyAfterCopyAllEvent,
+      FILE_COPY_EVENTS.AFTER_COPY_ALL,
+      { modulePath: '/module', copiedFiles: [['/module/base-files/a.yaml', '/config/a.yaml']] },
+      [],
+      ['copiedFiles'],
+    ],
+    [
+      FileCopyBeforeCopyFileEvent,
+      FILE_COPY_EVENTS.BEFORE_COPY_FILE,
+      { modulePath: '/module', sourceFile: '/module/base-files/a.yaml', destination: '/config' },
+      ['sourceFile', 'destination'],
+      [],
+    ],
+    [
+      FileCopyAfterCopyFileEvent,
+      FILE_COPY_EVENTS.AFTER_COPY_FILE,
+      { modulePath: '/module', sourceFile: '/module/base-files/a.yaml', destination: '/config' },
+      [],
+      [],
+    ],
+  ];
 
-    describe('#getType', () => {
-      it('should return the FILE_COPY_EVENTS.BEFORE_COPY_ALL event type', () => {
-        expect(event.getType()).toEqual(FILE_COPY_EVENTS.BEFORE_COPY_ALL);
-      });
-    });
+  // The accessors come from defineEvent (tested in @alliage/lifecycle): what is checked here is
+  // what each declaration says, the name, the fields and which of them are writable or frozen
+  const accessor = (prefix: string, key: string) => `${prefix}${key[0].toUpperCase()}${key.slice(1)}`;
 
-    describe('#getModulePath', () => {
-      it('should return the module path', () => {
-        expect(event.getModulePath()).toEqual('/path/to/test-module');
-      });
-    });
+  it.each(EVENTS)('%o', (EventClass, type, payload, writable, frozen) => {
+    const event = new EventClass(payload);
+    const keys = Object.keys(payload);
 
-    describe('#getFilesToCopy', () => {
-      it('should return frozen version of the files to copy', () => {
-        expect(event.getFilesToCopy()).toEqual([['config.yml', 'config/test-module.yml']]);
-        expect(() => {
-          (event.getFilesToCopy() as [string, string][]).push([
-            'other-file.txt',
-            'path/to/other-file.txt',
-          ]);
-        }).toThrow();
-      });
-    });
+    expect(EventClass.type).toEqual(type);
+    expect(event.getType()).toEqual(type);
+    keys.forEach((key) => expect(event[accessor('get', key)]()).toBe(payload[key]));
+    expect(keys.filter((key) => typeof event[accessor('set', key)] === 'function')).toEqual(writable);
+    expect(
+      keys.filter((key) => typeof payload[key] === 'object' && Object.isFrozen(payload[key])),
+    ).toEqual(frozen);
 
-    describe('#setModulePath', () => {
-      it('should allow to update the module path', () => {
-        event.setModulePath('/new/path/to/test-module');
-
-        expect(event.getModulePath()).toEqual('/new/path/to/test-module');
-      });
-    });
-
-    describe('#setFilesToCopy', () => {
-      it('should allow to update the files to copy', () => {
-        event.setFilesToCopy([['file.txt', 'other-file.txt']]);
-
-        expect(event.getFilesToCopy()).toEqual([['file.txt', 'other-file.txt']]);
-      });
-    });
-  });
-
-  describe('FileCopyAfterCopyAllEvent', () => {
-    const event = new FileCopyAfterCopyAllEvent('/path/to/test-module', [
-      ['config.yml', 'config/test-module.yml'],
-    ]);
-
-    describe('#getType', () => {
-      it('should return the FILE_COPY_EVENTS.AFTER_COPY_ALL event type', () => {
-        expect(event.getType()).toEqual(FILE_COPY_EVENTS.AFTER_COPY_ALL);
-      });
-    });
-
-    describe('#getModulePath', () => {
-      it('should return the module path', () => {
-        expect(event.getModulePath()).toEqual('/path/to/test-module');
-      });
-    });
-
-    describe('#getCopiedFiles', () => {
-      it('should return frozen version of the files to copy', () => {
-        expect(event.getCopiedFiles()).toEqual([['config.yml', 'config/test-module.yml']]);
-        expect(() => {
-          (event.getCopiedFiles() as [string, string][]).push([
-            'other-file.txt',
-            'path/to/other-file.txt',
-          ]);
-        }).toThrow();
-      });
-    });
-
-    describe('#getParams', () => {
-      it('should return the parameters ready to be sent to the emit method of the EventManager', () => {
-        const [
-          eventType,
-          eventInstance,
-        ] = FileCopyAfterCopyAllEvent.getParams('/path/to/test-module', [
-          ['config.yml', 'config/test-module.yml'],
-        ]) as [FILE_COPY_EVENTS, FileCopyAfterCopyAllEvent];
-
-        expect(eventType).toEqual(FILE_COPY_EVENTS.AFTER_COPY_ALL);
-        expect(eventInstance).toBeInstanceOf(FileCopyAfterCopyAllEvent);
-        expect(event.getModulePath()).toEqual('/path/to/test-module');
-        expect(event.getCopiedFiles()).toEqual([['config.yml', 'config/test-module.yml']]);
-      });
+    writable.forEach((key) => {
+      const value = { changed: key };
+      expect(event[accessor('set', key)](value)).toBe(event);
+      expect(event[accessor('get', key)]()).toBe(value);
     });
   });
-
-  describe('FileCopyBeforeCopyFileEvent', () => {
-    const event = new FileCopyBeforeCopyFileEvent(
-      '/path/to/test-module',
-      'path/to/source-file',
-      'path/to/destination',
-    );
-
-    describe('#getType', () => {
-      it('should return the FILE_COPY_EVENTS.BEFORE_COPY_FILE event type', () => {
-        expect(event.getType()).toEqual(FILE_COPY_EVENTS.BEFORE_COPY_FILE);
-      });
-    });
-
-    describe('#getModulePath', () => {
-      it('should return the module path', () => {
-        expect(event.getModulePath()).toEqual('/path/to/test-module');
-      });
-    });
-
-    describe('#getSourceFile', () => {
-      it('should return the source file', () => {
-        expect(event.getSourceFile()).toEqual('path/to/source-file');
-      });
-    });
-
-    describe('#getDestination', () => {
-      it('should return the destination', () => {
-        expect(event.getDestination()).toEqual('path/to/destination');
-      });
-    });
-
-    describe('#setSourceFile', () => {
-      it('should allow to update the source', () => {
-        event.setSourceFile('/new/path/to/source-file');
-
-        expect(event.getSourceFile()).toEqual('/new/path/to/source-file');
-      });
-    });
-
-    describe('#setDestination', () => {
-      it('should allow to update the destination', () => {
-        event.setDestination('/new/path/to/destination');
-
-        expect(event.getDestination()).toEqual('/new/path/to/destination');
-      });
-    });
-  });
-
-  describe('FileCopyAfterCopyFileEvent', () => {
-    const event = new FileCopyAfterCopyFileEvent(
-      '/path/to/test-module',
-      'path/to/source-file',
-      'path/to/destination',
-    );
-
-    describe('#getType', () => {
-      it('should return the FILE_COPY_EVENTS.AFTER_COPY_FILE event type', () => {
-        expect(event.getType()).toEqual(FILE_COPY_EVENTS.AFTER_COPY_FILE);
-      });
-    });
-
-    describe('#getModulePath', () => {
-      it('should return the module path', () => {
-        expect(event.getModulePath()).toEqual('/path/to/test-module');
-      });
-    });
-
-    describe('#getSourceFile', () => {
-      it('should return the source file', () => {
-        expect(event.getSourceFile()).toEqual('path/to/source-file');
-      });
-    });
-
-    describe('#getDestination', () => {
-      it('should return the destination', () => {
-        expect(event.getDestination()).toEqual('path/to/destination');
-      });
-    });
-
-    describe('#getParams', () => {
-      it('should return the parameters ready to be sent to the emit method of the EventManager', () => {
-        const [eventType, eventInstance] = FileCopyAfterCopyFileEvent.getParams(
-          '/path/to/test-module',
-          'path/to/source-file',
-          'path/to/destination',
-        ) as [FILE_COPY_EVENTS, FileCopyAfterCopyFileEvent];
-
-        expect(eventType).toEqual(FILE_COPY_EVENTS.AFTER_COPY_FILE);
-        expect(eventInstance.getModulePath()).toEqual('/path/to/test-module');
-        expect(eventInstance.getSourceFile()).toEqual('path/to/source-file');
-        expect(eventInstance.getDestination()).toEqual('path/to/destination');
-      });
-    });
-  });
-}); 
+});

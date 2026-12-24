@@ -39,8 +39,8 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 ```
 
 Handlers are arrow-function properties: they are called detached. `on()`
-checks each one against the class of the event it is bound to; most modules
-still return the older map of handlers by event name
+checks each one against the class of the event it is bound to; the web
+modules still return the older map of handlers by event name
 ([what is left of it](/.agents/context/modules/lifecycle-events.md#the-name-based-api-being-removed)).
 
 **`provides` is the single description of what a module brings**: each service

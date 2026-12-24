@@ -1,7 +1,9 @@
 import { ParameterDefinition } from '@alliage/di';
 import { z } from 'zod';
 
-import { CONFIG_EVENTS, ConfigLoadEvent } from './events.js';
+import { EventBinding, on } from '@alliage/lifecycle';
+
+import { ConfigLoadEvent } from './events.js';
 import { validate } from './validators/zod.js';
 
 const ENV_VARIABLE_REGEXP = /^\$\((.*)\)$/;
@@ -85,7 +87,7 @@ export interface ConfigDefinition<N extends string = string, T = unknown>
   readonly schema: z.ZodType;
   validator(configPath: string, config: unknown): T;
   /** What loads the configuration, for whoever subscribes the definition as a whole. */
-  readonly eventHandlers: { [CONFIG_EVENTS.LOAD]: (loadEvent: ConfigLoadEvent) => void };
+  readonly eventHandlers: EventBinding[];
 }
 
 /**
@@ -103,7 +105,7 @@ export function defineConfig<const N extends string, S extends z.ZodType>(
     name,
     schema,
     validator,
-    eventHandlers: { [CONFIG_EVENTS.LOAD]: loadConfig(name, validator) },
+    eventHandlers: [on(ConfigLoadEvent, loadConfig(name, validator))],
   };
 }
 
@@ -112,10 +114,9 @@ type Validator = (configPath: string, config: unknown) => unknown;
 export function loadConfig(definition: ConfigDefinition): (loadEvent: ConfigLoadEvent) => void;
 export function loadConfig(fileName: string, validator: Validator): (loadEvent: ConfigLoadEvent) => void;
 export function loadConfig(config: string | ConfigDefinition, validator?: Validator) {
-  if (typeof config !== 'string') {
-    return config.eventHandlers[CONFIG_EVENTS.LOAD];
-  }
+  const definition =
+    typeof config === 'string' ? { name: config, validator: validator as Validator } : config;
   return (loadEvent: ConfigLoadEvent) => {
-    loadEvent.addConfig({ fileName: config, validator: validator as Validator });
+    loadEvent.addConfig({ fileName: definition.name, validator: definition.validator });
   };
 }

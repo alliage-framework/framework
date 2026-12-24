@@ -2,12 +2,7 @@ import path from 'path';
 import { glob } from 'glob';
 
 import { Dependency } from '@alliage/di';
-import {
-  LifeCycleInitEvent,
-  INIT_EVENTS,
-  AbstractLifeCycleAwareModule,
-  EventManager,
-} from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, EventManager, InitEvent, on } from '@alliage/lifecycle';
 
 import { config as moduleConfig } from './config.js';
 import { extractServiceDefinition } from './decorators/extractors/index.js';
@@ -23,24 +18,23 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
   provides = [moduleConfig];
 
   getEventHandlers() {
-    return {
-      [INIT_EVENTS.INIT]: this.handleInit,
-    };
+    return [on(InitEvent, this.handleInit)];
   }
 
-  handleInit = async (event: LifeCycleInitEvent) => {
+  handleInit = async (event: InitEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
 
     const config = serviceContainer.getParameter(moduleConfig);
     const servicesConfig = config;
 
-    const beforeAllEvent = new ServiceLoaderBeforeAllEvent(
-      servicesConfig.basePath,
-      servicesConfig.paths,
-      servicesConfig.exclude || [],
+    const beforeAllEvent = await eventManager.emit(
+      new ServiceLoaderBeforeAllEvent({
+        basePath: servicesConfig.basePath,
+        paths: servicesConfig.paths,
+        exclude: servicesConfig.exclude || [],
+      }),
     );
-    await eventManager.emit(beforeAllEvent.getType(), beforeAllEvent);
 
     const basePath = beforeAllEvent.getBasePath();
     const paths = beforeAllEvent.getPaths();
@@ -62,13 +56,14 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
             if (!definition) {
               return;
             }
-            const beforeOneEvent = new ServiceLoaderBeforeOneEvent(
-              file,
-              definition.name,
-              service,
-              definition.dependencies,
+            const beforeOneEvent = await eventManager.emit(
+              new ServiceLoaderBeforeOneEvent({
+                modulePath: file,
+                name: definition.name,
+                constructor: service,
+                dependencies: definition.dependencies,
+              }),
             );
-            await eventManager.emit(beforeOneEvent.getType(), beforeOneEvent);
 
             const name = beforeOneEvent.getName();
             const ctor = beforeOneEvent.getConstructor();
@@ -77,14 +72,19 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
             serviceContainer.registerService(name, ctor, deps as Dependency[]);
 
             await eventManager.emit(
-              ...ServiceLoaderAfterOneEvent.getParams(file, name, ctor, deps),
+              new ServiceLoaderAfterOneEvent({
+                modulePath: file,
+                name,
+                constructor: ctor,
+                dependencies: deps,
+              }),
             );
           }),
         );
       }),
     );
 
-    await eventManager.emit(...ServiceLoaderAfterAllEvent.getParams(basePath, paths, exclude));
+    await eventManager.emit(new ServiceLoaderAfterAllEvent({ basePath, paths, exclude }));
   };
 }
 

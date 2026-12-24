@@ -1,14 +1,15 @@
 import { AbstractEventsListener } from '@alliage/events-listener-loader';
-import { PROCESS_EVENTS } from '@alliage/process-manager';
+import { on } from '@alliage/lifecycle';
+import { PreExecuteEvent, PreTerminateEvent } from '@alliage/process-manager';
 import { Service } from '@alliage/service-loader';
 
 @Service('dummy_events_listener')
 export default class DummyEventsListener extends AbstractEventsListener {
   getEventHandlers() {
-    return {
-      [PROCESS_EVENTS.PRE_EXECUTE]: this.handlePreExecute,
-      [PROCESS_EVENTS.PRE_TERMINATE]: this.handlePreTerminate,
-    };
+    return [
+      on(PreExecuteEvent, this.handlePreExecute),
+      on(PreTerminateEvent, this.handlePreTerminate),
+    ];
   }
 
   handlePreExecute() {

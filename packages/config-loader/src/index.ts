@@ -2,12 +2,7 @@ import path from 'path';
 import { promises as fs } from 'fs';
 import yaml from 'yaml';
 
-import {
-  AbstractLifeCycleAwareModule,
-  EventManager,
-  INIT_EVENTS,
-  LifeCycleInitEvent,
-} from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, EventManager, InitEvent, on } from '@alliage/lifecycle';
 
 import {
   ConfigPreLoadEvent,
@@ -25,32 +20,32 @@ const CONFIG_PATH = './config';
 
 export default class ConfigurationLoaderModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
-      [INIT_EVENTS.INIT]: this.handleInit,
-    };
+    return [on(InitEvent, this.handleInit)];
   }
 
-  handleInit = async (event: LifeCycleInitEvent) => {
+  handleInit = async (event: InitEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
 
-    const preloadEvent = new ConfigPreLoadEvent(path.resolve(CONFIG_PATH));
-    await eventManager.emit(preloadEvent.getType(), preloadEvent);
-
-    const loadEvent = new ConfigLoadEvent([...preloadEvent.getConfigs()]);
-    await eventManager.emit(loadEvent.getType(), loadEvent);
+    const preloadEvent = await eventManager.emit(
+      new ConfigPreLoadEvent({ configPath: path.resolve(CONFIG_PATH), configs: [] }),
+    );
+    const loadEvent = await eventManager.emit(
+      new ConfigLoadEvent({ configs: [...preloadEvent.getConfigs()] }),
+    );
 
     const configPath = preloadEvent.getConfigPath();
     const configs = loadEvent.getConfigs();
 
     await Promise.all(
       configs.map(async ({ fileName, validator }) => {
-        const preFileLoadEvent = new ConfigPreFileLoadEvent(
-          configPath,
-          fileName,
-          `${configPath}/${fileName}.yaml`,
+        const preFileLoadEvent = await eventManager.emit(
+          new ConfigPreFileLoadEvent({
+            configPath,
+            fileName,
+            filePath: `${configPath}/${fileName}.yaml`,
+          }),
         );
-        await eventManager.emit(preFileLoadEvent.getType(), preFileLoadEvent);
 
         const configFilePath = preFileLoadEvent.getFilePath();
         try {
@@ -58,39 +53,35 @@ export default class ConfigurationLoaderModule extends AbstractLifeCycleAwareMod
         } catch (_e) {
           throw new Error(`Can't find the following configuration file: ${configFilePath}`);
         }
-        const preFileParseEvent = new ConfigPreFileParseEvent(
-          fileName,
-          configFilePath,
-          await fs.readFile(configFilePath, { encoding: 'utf8' }),
+        const preFileParseEvent = await eventManager.emit(
+          new ConfigPreFileParseEvent({
+            fileName,
+            filePath: configFilePath,
+            content: await fs.readFile(configFilePath, { encoding: 'utf8' }),
+          }),
         );
-        await eventManager.emit(preFileParseEvent.getType(), preFileParseEvent);
         let config = yaml.parse(preFileParseEvent.getContent());
 
-        const postFileParseEvent = new ConfigPostFileParseEvent(fileName, configFilePath, config);
-        await eventManager.emit(postFileParseEvent.getType(), postFileParseEvent);
+        const postFileParseEvent = await eventManager.emit(
+          new ConfigPostFileParseEvent({ fileName, filePath: configFilePath, config }),
+        );
 
         config = injectEnvVariables(configFilePath, postFileParseEvent.getConfig());
         config = validator(configFilePath, config);
 
-        const postEnvVariableInjectionEvent = new ConfigPostEnvVariableInjectionEvent(
-          fileName,
-          configFilePath,
-          config,
-        );
-        await eventManager.emit(
-          postEnvVariableInjectionEvent.getType(),
-          postEnvVariableInjectionEvent,
+        const postEnvVariableInjectionEvent = await eventManager.emit(
+          new ConfigPostEnvVariableInjectionEvent({ fileName, filePath: configFilePath, config }),
         );
 
         serviceContainer.setParameter(fileName, postEnvVariableInjectionEvent.getConfig());
 
-        const postFileLoadEvent = new ConfigPostFileLoadEvent(fileName, configFilePath);
-        await eventManager.emit(postFileLoadEvent.getType(), postFileLoadEvent);
+        await eventManager.emit(
+          new ConfigPostFileLoadEvent({ fileName, filePath: configFilePath }),
+        );
       }),
     );
 
-    const postLoadEvent = new ConfigPostLoadEvent(configs);
-    await eventManager.emit(postLoadEvent.getType(), postLoadEvent);
+    await eventManager.emit(new ConfigPostLoadEvent({ configs }));
   };
 }
 

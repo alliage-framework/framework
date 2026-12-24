@@ -2,18 +2,27 @@ import { z } from 'zod';
 import { allInstancesOf, defineService, parameter, ServiceContainer } from '@alliage/di';
 import {
   AbstractLifeCycleAwareModule,
-  BUILD_EVENTS,
-  INIT_EVENTS,
-  INSTALL_EVENTS,
-  LifeCycleInitEvent,
-  RUN_EVENTS,
+  BuildEvent,
+  InitEvent,
+  InstallEvent,
+  on,
+  PostBuildEvent,
+  PostInitEvent,
+  PostInstallEvent,
+  PostRunEvent,
+  PreBuildEvent,
+  PreInitEvent,
+  PreInstallEvent,
+  PreRunEvent,
+  RunEvent,
 } from '@alliage/lifecycle';
 import {
-  CONFIG_EVENTS,
   ConfigPostFileParseEvent,
+  ConfigPostLoadEvent,
+  ConfigPreLoadEvent,
   defineConfig,
 } from '@alliage/config-loader';
-import { SERVICE_LOADER_EVENTS } from '@alliage/service-loader';
+import { ServiceLoaderAfterAllEvent, ServiceLoaderBeforeAllEvent } from '@alliage/service-loader';
 
 import { AbstractPlugin } from '../lib/AbstractPlugin.js';
 import { Greeter } from '../lib/Greeter.js';
@@ -32,15 +41,22 @@ export const appConfig = defineConfig(
   }),
 );
 
+// PostInitEvent and PreRunEvent have a handler of their own below
 const TRACED_EVENTS = [
-  ...Object.values(INIT_EVENTS),
-  ...Object.values(INSTALL_EVENTS),
-  ...Object.values(BUILD_EVENTS),
-  ...Object.values(RUN_EVENTS),
-  CONFIG_EVENTS.PRE_LOAD,
-  CONFIG_EVENTS.POST_LOAD,
-  SERVICE_LOADER_EVENTS.BEFORE_ALL,
-  SERVICE_LOADER_EVENTS.AFTER_ALL,
+  PreInitEvent,
+  InitEvent,
+  PreInstallEvent,
+  InstallEvent,
+  PostInstallEvent,
+  PreBuildEvent,
+  BuildEvent,
+  PostBuildEvent,
+  RunEvent,
+  PostRunEvent,
+  ConfigPreLoadEvent,
+  ConfigPostLoadEvent,
+  ServiceLoaderBeforeAllEvent,
+  ServiceLoaderAfterAllEvent,
 ];
 
 /**
@@ -59,27 +75,27 @@ export default class AppModule extends AbstractLifeCycleAwareModule {
   }
 
   getEventHandlers() {
-    return {
-      ...Object.fromEntries(TRACED_EVENTS.map((name) => [name, () => trace(name)])),
-      [INIT_EVENTS.POST_INIT]: this.handlePostInit,
-      [RUN_EVENTS.PRE_RUN]: this.handlePreRun,
-      [CONFIG_EVENTS.POST_FILE_PARSE]: this.handlePostFileParse,
-    };
+    return [
+      ...TRACED_EVENTS.map((Event) => on(Event, (event) => trace(event.getType()))),
+      on(PostInitEvent, this.handlePostInit),
+      on(PreRunEvent, this.handlePreRun),
+      on(ConfigPostFileParseEvent, this.handlePostFileParse),
+    ];
   }
 
-  handlePostInit = (event: LifeCycleInitEvent) => {
-    trace(`${INIT_EVENTS.POST_INIT} (context: ${event.getContext()})`);
+  handlePostInit = (event: PostInitEvent) => {
+    trace(`${event.getType()} (context: ${event.getContext()})`);
   };
 
   // The service container is frozen once the initialization is over
-  handlePreRun = (event: LifeCycleInitEvent) => {
+  handlePreRun = (event: PreRunEvent) => {
     let error = 'none';
     try {
       event.getServiceContainer().registerService('too_late', Greeter, [parameter('environment')]);
     } catch (e) {
       error = (e as Error).constructor.name;
     }
-    trace(`${RUN_EVENTS.PRE_RUN} (registerService: ${error})`);
+    trace(`${event.getType()} (registerService: ${error})`);
   };
 
   // A writable event: what the listener sets is what gets loaded

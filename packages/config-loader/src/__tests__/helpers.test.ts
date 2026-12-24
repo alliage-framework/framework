@@ -172,7 +172,7 @@ describe('configuration-loader/helpers', () => {
         name: 'dummyFileName',
         schema: expect.any(z.ZodType),
         validator: expect.any(Function),
-        eventHandlers: { [CONFIG_EVENTS.LOAD]: expect.any(Function) },
+        eventHandlers: [{ type: CONFIG_EVENTS.LOAD, listener: expect.any(Function) }],
       });
       expect(definition.validator('/conf/file/path', { port: 80 })).toEqual({ port: 80 });
       expect(() => definition.validator('/conf/file/path', { port: '80' })).toThrow(
@@ -180,10 +180,10 @@ describe('configuration-loader/helpers', () => {
       );
     });
 
-    it('should carry the CONFIG_EVENTS.LOAD event handler that loads it', () => {
-      const event = new ConfigLoadEvent();
+    it('should carry the binding of the ConfigLoadEvent handler that loads it', () => {
+      const event = new ConfigLoadEvent({ configs: [] });
 
-      definition.eventHandlers[CONFIG_EVENTS.LOAD](event);
+      definition.eventHandlers[0].listener(event);
 
       expect(event.getConfigs()).toEqual([
         { fileName: 'dummyFileName', validator: definition.validator },
@@ -192,16 +192,21 @@ describe('configuration-loader/helpers', () => {
   });
 
   describe('#loadConfig', () => {
-    it('should return the CONFIG_EVENTS.LOAD event handler of a definition', () => {
+    it('should create a ConfigLoadEvent handler adding the configuration of a definition', () => {
       const definition = defineConfig('dummyFileName', z.strictObject({}));
+      const event = new ConfigLoadEvent({ configs: [] });
 
-      expect(loadConfig(definition)).toBe(definition.eventHandlers[CONFIG_EVENTS.LOAD]);
+      loadConfig(definition)(event);
+
+      expect(event.getConfigs()).toEqual([
+        { fileName: 'dummyFileName', validator: definition.validator },
+      ]);
     });
 
-    it('should create a CONFIG_EVENTS.LOAD event handler adding a new configuration', () => {
+    it('should create a ConfigLoadEvent handler adding a new configuration', () => {
       const dummyValidator = () => {};
       const eventHandler = loadConfig('dummyFileName', dummyValidator);
-      const event = new ConfigLoadEvent();
+      const event = new ConfigLoadEvent({ configs: [] });
 
       eventHandler(event);
 

@@ -1,4 +1,3 @@
-import { ExecException } from 'child_process';
 import { describe, it, expect } from 'vitest';
 
 import {
@@ -7,110 +6,53 @@ import {
   ShellTaskSuccessEvent,
   ShellTaskErrorEvent,
 } from '../events';
-import { CommandError } from '..';
 
 describe('builder/tasks/shell-tasks/events', () => {
-  describe('ShellTaskBeforeRunEvent', () => {
-    const event = new ShellTaskBeforeRunEvent('test_cmd');
-    describe('#getType', () => {
-      it('should return a BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN event type', () => {
-        expect(event.getType()).toEqual(BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN);
-      });
-    });
+  // Each row: the class, its name, a payload, the writable fields, the frozen fields
+  const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
+    [
+      ShellTaskBeforeRunEvent,
+      BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN,
+      { command: 'ls' },
+      ['command'],
+      [],
+    ],
+    [
+      ShellTaskSuccessEvent,
+      BUILDER_SHELL_TASK_EVENTS.SUCCESS,
+      { command: 'ls', successOutput: 'file', errorOutput: '' },
+      [],
+      [],
+    ],
+    [
+      ShellTaskErrorEvent,
+      BUILDER_SHELL_TASK_EVENTS.ERROR,
+      { command: 'ls', error: new Error('failed') },
+      [],
+      [],
+    ],
+  ];
 
-    describe('#getCommand', () => {
-      it('should return the command', () => {
-        expect(event.getCommand()).toEqual('test_cmd');
-      });
-    });
+  // The accessors come from defineEvent (tested in @alliage/lifecycle): what is checked here is
+  // what each declaration says, the name, the fields and which of them are writable or frozen
+  const accessor = (prefix: string, key: string) => `${prefix}${key[0].toUpperCase()}${key.slice(1)}`;
 
-    describe('#setCommand', () => {
-      it('should allow to update the command', () => {
-        event.setCommand('updated_test_cmd');
+  it.each(EVENTS)('%o', (EventClass, type, payload, writable, frozen) => {
+    const event = new EventClass(payload);
+    const keys = Object.keys(payload);
 
-        expect(event.getCommand()).toEqual('updated_test_cmd');
-      });
-    });
-  });
+    expect(EventClass.type).toEqual(type);
+    expect(event.getType()).toEqual(type);
+    keys.forEach((key) => expect(event[accessor('get', key)]()).toBe(payload[key]));
+    expect(keys.filter((key) => typeof event[accessor('set', key)] === 'function')).toEqual(writable);
+    expect(
+      keys.filter((key) => typeof payload[key] === 'object' && Object.isFrozen(payload[key])),
+    ).toEqual(frozen);
 
-  describe('ShellTaskSuccessEvent', () => {
-    const event = new ShellTaskSuccessEvent('test_cmd', 'test_success_output', 'test_error_output');
-
-    describe('#getType', () => {
-      it('should return a BUILDER_SHELL_TASK_EVENTS.SUCCESS event type', () => {
-        expect(event.getType()).toEqual(BUILDER_SHELL_TASK_EVENTS.SUCCESS);
-      });
-    });
-
-    describe('#getCommand', () => {
-      it('should return the command', () => {
-        expect(event.getCommand()).toEqual('test_cmd');
-      });
-    });
-
-    describe('#getSuccessOutput', () => {
-      it('should return the success ouput', () => {
-        expect(event.getSuccessOutput()).toEqual('test_success_output');
-      });
-    });
-
-    describe('#getErrorOutput', () => {
-      it('should return the error ouput', () => {
-        expect(event.getErrorOutput()).toEqual('test_error_output');
-      });
-    });
-
-    describe('#getParams', () => {
-      it('should return the parameters ready to be sent to the emit method of the EventManager', () => {
-        const [type, eventInstance] = ShellTaskSuccessEvent.getParams(
-          'test_cmd',
-          'test_success_output',
-          'test_error_output',
-        ) as [BUILDER_SHELL_TASK_EVENTS, ShellTaskSuccessEvent];
-
-        expect(type).toEqual(BUILDER_SHELL_TASK_EVENTS.SUCCESS);
-        expect(eventInstance).toBeInstanceOf(ShellTaskSuccessEvent);
-        expect(eventInstance.getCommand()).toEqual('test_cmd');
-        expect(eventInstance.getSuccessOutput()).toEqual('test_success_output');
-        expect(eventInstance.getErrorOutput()).toEqual('test_error_output');
-      });
+    writable.forEach((key) => {
+      const value = { changed: key };
+      expect(event[accessor('set', key)](value)).toBe(event);
+      expect(event[accessor('get', key)]()).toBe(value);
     });
   });
-
-  describe('ShellTaskErrorEvent', () => {
-    const error = new CommandError(new Error() as ExecException, 'test_stdout', 'test_stderr');
-    const event = new ShellTaskErrorEvent('test_cmd', error);
-
-    describe('#getType', () => {
-      it('should return a BUILDER_SHELL_TASK_EVENTS.ERROR event type', () => {
-        expect(event.getType()).toEqual(BUILDER_SHELL_TASK_EVENTS.ERROR);
-      });
-    });
-
-    describe('#getCommand', () => {
-      it('should return the command', () => {
-        expect(event.getCommand()).toEqual('test_cmd');
-      });
-    });
-
-    describe('#getError', () => {
-      it('should return the output', () => {
-        expect(event.getError()).toBe(error);
-      });
-    });
-
-    describe('#getParams', () => {
-      it('should return the parameters ready to be sent to the emit method of the EventManager', () => {
-        const [type, eventInstance] = ShellTaskErrorEvent.getParams('test_cmd', error) as [
-          BUILDER_SHELL_TASK_EVENTS,
-          ShellTaskErrorEvent,
-        ];
-
-        expect(type).toEqual(BUILDER_SHELL_TASK_EVENTS.ERROR);
-        expect(eventInstance).toBeInstanceOf(ShellTaskErrorEvent);
-        expect(eventInstance.getCommand()).toEqual('test_cmd');
-        expect(eventInstance.getError()).toBe(error);
-      });
-    });
-  });
-}); 
+});

@@ -64,14 +64,15 @@ To create an event listener, you need to:
 ```js
 // my-events-listener.js
 import { AbstractEventsListener } from '@alliage/events-listener-loader';
-import { on, PreRunEvent, PostBuildEvent } from '@alliage/lifecycle';
+import { on, PreRunEvent } from '@alliage/lifecycle';
+import { PostTerminateEvent } from '@alliage/process-manager';
 import { Service } from '@alliage/service-loader';
 
 class MyEventsListener extends AbstractEventsListener {
   getEventHandlers() {
     return [
       on(PreRunEvent, this.handlePreRun),
-      on(PostBuildEvent, this.handlePostBuild),
+      on(PostTerminateEvent, this.handlePostTerminate),
     ];
   }
 
@@ -79,8 +80,8 @@ class MyEventsListener extends AbstractEventsListener {
     process.stdout.write(`Test pre run (${event.getEnv()})\n`);
   };
 
-  handlePostBuild = () => {
-    process.stdout.write('Test post build\n');
+  handlePostTerminate = () => {
+    process.stdout.write('Test post terminate\n');
   };
 }
 
@@ -91,7 +92,8 @@ export default Service('my_events_listener')(MyEventsListener);
 
 ```ts
 import { AbstractEventsListener } from '@alliage/events-listener-loader';
-import { on, PreRunEvent, PostBuildEvent } from '@alliage/lifecycle';
+import { on, PreRunEvent } from '@alliage/lifecycle';
+import { PostTerminateEvent } from '@alliage/process-manager';
 import { Service } from '@alliage/service-loader';
 
 @Service('my_events_listener')
@@ -100,8 +102,8 @@ export default class MyEventsListener extends AbstractEventsListener {
     return [
       on(PreRunEvent, this.handlePreRun),
       // The event is inferred from the class
-      on(PostBuildEvent, (event) => {
-        process.stdout.write(`Test post build (${event.getEnv()})\n`);
+      on(PostTerminateEvent, (event) => {
+        process.stdout.write(`Test post terminate (${event.getSignal()})\n`);
       }),
     ];
   }
@@ -120,23 +122,23 @@ Each handler can be synchronous or asynchronous. Write the handlers as arrow fun
 
 ### Listening by event name (deprecated)
 
-`getEventHandlers()` can still return an object whose keys are event names and whose values are the handlers. Nothing is type-checked in this form, and it will be removed in a future version. It is the only way to listen to the events of a module that does not provide a class per event yet:
+`getEventHandlers()` can still return an object whose keys are event names and whose values are the handlers. Nothing is type-checked in this form, and it will be removed in a future version. It is the only way to listen to the events of a module that does not provide a class per event yet ([@alliage/webserver](../webserver) and [@alliage/rest-api](../rest-api)):
 
 ```ts
 import { AbstractEventsListener } from '@alliage/events-listener-loader';
-import { PROCESS_EVENTS, PostTerminateEvent } from '@alliage/process-manager';
+import { ADAPTER_EVENTS, AdapterServerStartedEvent } from '@alliage/webserver';
 import { Service } from '@alliage/service-loader';
 
-@Service('my_process_events_listener')
-export default class MyProcessEventsListener extends AbstractEventsListener {
+@Service('my_server_events_listener')
+export default class MyServerEventsListener extends AbstractEventsListener {
   getEventHandlers() {
     return {
-      [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
+      [ADAPTER_EVENTS.SERVER_STARTED]: this.handleServerStarted,
     };
   }
 
-  handlePostTerminate = (event: PostTerminateEvent): void => {
-    process.stdout.write('Test post terminate\n');
+  handleServerStarted = (event: AdapterServerStartedEvent): void => {
+    process.stdout.write('Server started\n');
   };
 }
 ```
@@ -152,4 +154,4 @@ The following initialization events are not available for listening:
 - `InitEvent` (`INIT_EVENTS.INIT`)
 - `PostInitEvent` (`INIT_EVENTS.POST_INIT`)
 
-`PostRunEvent` can be listened to, but it is not reached in an application that runs a process with [@alliage/process-manager](../process-manager): that module ends the command as soon as the process is terminated, so that the exit code reflects its result. To act when the application stops, listen to `PROCESS_EVENTS.POST_TERMINATE`, as in the example above.
+`PostRunEvent` can be listened to, but it is not reached in an application that runs a process with [@alliage/process-manager](../process-manager): that module ends the command as soon as the process is terminated, so that the exit code reflects its result. To act when the application stops, listen to `PostTerminateEvent`, as in the examples above.

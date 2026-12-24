@@ -28,20 +28,22 @@ export class TypeScriptTask extends AbstractTask {
 
   async run({ projectPath }: Params) {
     const tscPath = await getBinaryPath('tsc');
-    const beforeRunEvent = new BeforeRunEvent(
-      tscPath,
-      projectPath,
-      new ShellTask(this.eventManager),
-      `${tscPath} -p ${projectPath}`,
+    const beforeRunEvent = await this.eventManager.emit(
+      new BeforeRunEvent({
+        tscPath,
+        projectPath,
+        shellTask: new ShellTask(this.eventManager),
+        command: `${tscPath} -p ${projectPath}`,
+      }),
     );
-
-    await this.eventManager.emit(beforeRunEvent.getType(), beforeRunEvent);
     const shellTask = beforeRunEvent.getShellTask();
     const cmd = beforeRunEvent.getCommand();
 
     await shellTask.run({ cmd });
 
-    await this.eventManager.emit(...AfterRunEvent.getParams(tscPath, projectPath, shellTask, cmd));
+    await this.eventManager.emit(
+      new AfterRunEvent({ tscPath, projectPath, shellTask, command: cmd }),
+    );
   }
 }
 
