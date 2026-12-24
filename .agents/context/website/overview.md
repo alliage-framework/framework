@@ -1,6 +1,6 @@
 ---
 name: website-overview
-description: 'The Docusaurus website: the learning path (start, concepts, tutorials) and the rules its pages follow, where pages and the sidebar live, the build constraints (broken links, Docusaurus version), and how it is deployed to alliage-framework.github.io.'
+description: 'The Docusaurus website: the learning path (start, concepts, tutorials) and the rules its pages follow, where pages and the sidebar live, the theme (design tokens, fonts, home page), the build constraints (broken links, Docusaurus version), and how it is deployed to alliage-framework.github.io.'
 ---
 
 # Website
@@ -22,9 +22,9 @@ website/
     tutorial-module/         # write and distribute a module
   sidebars.ts              # the order of the pages — a page absent from it is not in the menu
   src/pages/index.tsx      # home page; src/components/HomepageFeatures
-  src/css/custom.css       # theme
-  static/img/              # logos, illustrations
-  docusaurus.config.ts
+  src/css/custom.css       # theme: design tokens, then every component
+  static/img/              # logos
+  docusaurus.config.ts     # navbar, footer, fonts, colours of the code blocks
 ```
 
 The website is the **narrative** documentation; the reference for each
@@ -76,6 +76,51 @@ and the greeting application of the CLI tutorial (`MainProcess`,
 
 `TUTORIAL.md` and `TUTORIAL_REST_API.md` at the root of `website/` are
 standalone Markdown files outside `docs/`. They are not part of the site.
+
+## Theme
+
+The look is the classic Docusaurus theme restyled with CSS: **no component is
+swizzled** and no dependency was added for it. Swizzle only when CSS cannot do
+it, and write it here when you do.
+
+- **Tokens first.** `src/css/custom.css` starts with the design tokens
+  (`--al-*`): steel greys, copper, radii, the colours of each admonition type,
+  with the light values in `:root` and the dark ones in `[data-theme='dark']`.
+  The Infima variables (`--ifm-*`) are then mapped onto them, and every
+  component rule below uses a token. Change a colour in the tokens, never in a
+  rule; a new colour needs both a light and a dark value.
+- **Copper has two tokens.** `--al-copper` (`#b8895c`, the brand colour) only
+  reaches 3:1 on white: it is for borders, dots and markers. Text and links
+  use `--al-copper-text`, which passes 4.5:1 in both modes.
+- **Fonts** are loaded from Google Fonts by `stylesheets` in
+  `docusaurus.config.ts`: Inter (text), Space Grotesk (headings) and JetBrains
+  Mono (code). The monospace font was chosen because its box-drawing
+  characters keep the text diagrams aligned: check a diagram page
+  (`concepts/lifecycle`) before replacing it.
+- **Code blocks** get their colours from the two `prismTheme(...)` palettes of
+  `docusaurus.config.ts`, because Prism writes them inline. Their
+  `background` must equal `--al-code-bg`. A code block never wraps: a diagram
+  of about 55 characters fits the content column on a desktop and scrolls on a
+  phone, and tables do the same.
+- **The sidebar is styled from its structure.** A category that cannot be
+  collapsed and has no page of its own (`Start here`, `Understand Alliage`) is
+  shown as a section label; a category that opens is shown as an item. Nothing
+  in `sidebars.ts` says which is which, so changing `collapsible` or `link`
+  there changes the look.
+- **The home page** (`src/pages/index.tsx`, `src/components/HomepageFeatures`)
+  has its own CSS modules, which only read the tokens. Its code window and its
+  closing band stay dark in both modes (`--al-ink-*`), so the window is
+  coloured by hand rather than by Prism. It shows `src/processes/main.ts` of
+  the `standard` template and the commands of
+  `getting-started/first-application.md`: when the template or that page
+  changes, change the window too. The home page keeps the three stages of the
+  learning path (start, understand, practice).
+- **The navbar** has two items written for the theme: the `beta` pill (an
+  `html` item) and the GitHub link, an icon in the navbar and a labelled link
+  in the mobile menu (`.navbar-github`).
+- Check a change of the theme in light and dark mode, and at a phone width.
+  The colour mode follows the system (`respectPrefersColorScheme`), then the
+  reader's choice.
 
 ## Building
 

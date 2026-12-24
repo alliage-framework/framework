@@ -94,7 +94,7 @@ The documentation website.
 
 | Doc | Summary |
 |---|---|
-| [website/overview.md](/.agents/context/website/overview.md) | The Docusaurus website: the learning path (start, concepts, tutorials) and the rules its pages follow, where pages and the sidebar live, the build constraints (broken links, Docusaurus version), and how it is deployed to alliage-framework.github.io. |
+| [website/overview.md](/.agents/context/website/overview.md) | The Docusaurus website: the learning path (start, concepts, tutorials) and the rules its pages follow, where pages and the sidebar live, the theme (design tokens, fonts, home page), the build constraints (broken links, Docusaurus version), and how it is deployed to alliage-framework.github.io. |
 
 ## Skills
 
