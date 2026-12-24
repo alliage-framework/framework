@@ -42,6 +42,14 @@ A directory with the test, the application's files, and
 `<scenarioRoot>` is the scenario directory, `<projectRoot>` the `projectPath`
 option, which defaults to the **current directory**.
 
+The entries written for `alliageModules` hold `module` and `deps` only: **no
+`envs`**, so a module limited to `development` by its manifest is loaded in
+every environment of a sandbox. They are merged into an `alliage-modules.json`
+that `copyFiles` brought, if any. That file is the way to give a scenario what
+`alliageModules` cannot express: a module of the application registered by
+its path (`"module": "./src/modules/AppModule.ts"`), or an entry with `envs`.
+`integration-tests/core/application-scenario` does both.
+
 ## What init() does
 
 1. creates `<sandboxPath>/<random>/` — `./.alliage-sandboxes/` by default,

@@ -1,6 +1,13 @@
 {
   "command": "tsx",
-  "copyFiles": ["<scenarioRoot>/src", "<scenarioRoot>/config", "<scenarioRoot>/package.json"],
+  "copyFiles": [
+    "<scenarioRoot>/src",
+    "<scenarioRoot>/config",
+    "<scenarioRoot>/package.json",
+    "<scenarioRoot>/local-module",
+    "<scenarioRoot>/local-bundle",
+    "<scenarioRoot>/invalid-module"
+  ],
   "linkModules": {
     "@alliage/di": "<projectRoot>/packages/di",
     "@alliage/lifecycle": "<projectRoot>/packages/lifecycle",

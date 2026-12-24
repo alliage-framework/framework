@@ -1,3 +1,4 @@
+import fs from "fs";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 import { Sandbox } from "@alliage/sandbox";
@@ -209,6 +210,210 @@ describe("Main scenario", () => {
           vary: "Origin",
         })
       );
+    });
+
+    it("should not answer the preflight requests of an origin that is not allowed", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .options("/api/hello/John", {
+          headers: {
+            "Access-Control-Request-Method": "POST",
+            Origin: "http://unknown.com",
+          },
+        });
+
+      expect(res.headers).not.toHaveProperty("access-control-allow-origin");
+    });
+
+    it("should only add the CORS headers for an allowed origin", async () => {
+      const client = webserverSandbox.getClient();
+      const allowed = await client.get("/api/items/1", {
+        headers: { Origin: "http://acme.com" },
+      });
+      const unknown = await client.get("/api/items/1", {
+        headers: { Origin: "http://unknown.com" },
+      });
+
+      expect(allowed.headers["access-control-allow-origin"]).toEqual(
+        "http://acme.com"
+      );
+      expect(unknown.headers).not.toHaveProperty("access-control-allow-origin");
+    });
+
+    it("should convert what comes from the URL and only return what the contract declares", async () => {
+      const client = webserverSandbox.getClient();
+
+      expect((await client.get("/api/items/1")).data).toEqual({
+        id: 1,
+        name: "First item",
+      });
+      expect((await client.get("/api/items/1?uppercase=true")).data).toEqual({
+        id: 1,
+        name: "FIRST ITEM",
+      });
+    });
+
+    it("should answer with the status code of the contract", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .post("/api/items", { name: "Second item" });
+
+      expect(res.status).toEqual(201);
+      expect(res.data).toEqual({ id: 2, name: "Second item" });
+    });
+
+    it("should answer with the HTTP error thrown by the action", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .get("/api/items/2", { validateStatus: () => true });
+
+      expect(res.status).toEqual(404);
+      expect(res.data).toEqual({ message: "Item 2 not found" });
+    });
+
+    it("should hide the errors that are not HTTP errors", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .get("/api/failing-item", { validateStatus: () => true });
+
+      expect(res.status).toEqual(500);
+      expect(res.data).toEqual({ message: "Internal error" });
+    });
+
+    it("should return an error when the body is not valid JSON", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .post("/api/items", '{"name": ', {
+          headers: { "Content-Type": "application/json" },
+          // Sent as it is: axios would turn it into a valid JSON string
+          transformRequest: [(data) => data],
+          validateStatus: () => true,
+        });
+
+      expect(res.status).toEqual(400);
+      expect(res.data).toEqual({ message: "Invalid JSON" });
+    });
+
+    it("should not validate the request of a contract that opts out", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .put("/api/items/abc?unknown=1", { name: 42 });
+
+      expect(res.status).toEqual(200);
+      expect(res.data).toEqual({
+        received: {
+          params: { id: "abc" },
+          query: { unknown: "1" },
+          body: { name: 42 },
+        },
+      });
+    });
+
+    it("should not validate the response of a contract that opts out", async () => {
+      const res = await webserverSandbox.getClient().get("/api/unchecked-item");
+
+      expect(res.data).toEqual({
+        id: 3,
+        name: "Unchecked item",
+        secret: "sent anyway",
+      });
+    });
+
+    it("should replace an invalid response by an error without its details", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .get("/api/broken-item", { validateStatus: () => true });
+
+      expect(res.status).toEqual(500);
+      expect(res.data).toEqual({ message: "Internal error" });
+    });
+
+    it("should leave the routes that implement no contract to the webserver", async () => {
+      const res = await webserverSandbox.getClient().get("/health");
+
+      expect(res.status).toEqual(200);
+      expect(res.data).toEqual({ status: "ok" });
+    });
+
+    it("should answer with a 404 when no route matches", async () => {
+      const res = await webserverSandbox
+        .getClient()
+        .get("/api/unknown", { validateStatus: () => true });
+
+      expect(res.status).toEqual(404);
+      expect(res.data).toEqual("Not found");
+    });
+  });
+
+  describe("Rest API with another configuration", () => {
+    const strictWebserverSandbox = new WebserverSandbox(sandbox);
+
+    beforeAll(async () => {
+      const configPath = `${sandbox.getPath()}/config/rest-api.yaml`;
+      fs.writeFileSync(
+        configPath,
+        fs
+          .readFileSync(configPath)
+          .toString()
+          .replace("enable: true\n  path: /api/specs", "enable: false\n  path: /api/specs")
+          .replace("returnErrors: false", "returnErrors: true")
+          .replace("statusCode: 500", "statusCode: 502")
+      );
+      try {
+        await strictWebserverSandbox.start({ environment: "development" });
+      } catch (e) {
+        console.error(e);
+        throw e;
+      }
+    }, 8000);
+
+    afterAll(async () => {
+      await strictWebserverSandbox.stop();
+    });
+
+    it("should return the errors of an invalid response with the configured status code", async () => {
+      const res = await strictWebserverSandbox
+        .getClient()
+        .get("/api/broken-item", { validateStatus: () => true });
+
+      expect(res.status).toEqual(502);
+      expect(res.data).toEqual([
+        {
+          errors: [
+            {
+              code: "invalid_type",
+              expected: "number",
+              message: "Invalid input: expected number, received string",
+              path: ["id"],
+            },
+          ],
+          source: "body",
+        },
+      ]);
+    });
+
+    it("should give the details of an error in the development environment", async () => {
+      const res = await strictWebserverSandbox
+        .getClient()
+        .get("/api/failing-item", { validateStatus: () => true });
+
+      expect(res.status).toEqual(500);
+      expect(res.data).toEqual({
+        message: "Internal error",
+        debug: {
+          name: "Error",
+          message: "The database is down",
+          stack: expect.stringContaining("ItemsController"),
+        },
+      });
+    });
+
+    it("should not serve the OpenAPI specification when it is disabled", async () => {
+      const res = await strictWebserverSandbox
+        .getClient()
+        .get("/api/specs/schema.json", { validateStatus: () => true });
+
+      expect(res.status).toEqual(404);
     });
   });
 });

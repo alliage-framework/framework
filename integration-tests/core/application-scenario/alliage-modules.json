@@ -1,0 +1,28 @@
+{
+  "app-module": {
+    "module": "./src/modules/AppModule.ts",
+    "deps": [
+      "base-module",
+      "@alliage/lifecycle",
+      "@alliage/di",
+      "@alliage/config-loader",
+      "@alliage/service-loader"
+    ],
+    "envs": []
+  },
+  "base-module": {
+    "module": "./src/modules/BaseModule.ts",
+    "deps": [],
+    "envs": []
+  },
+  "dev-module": {
+    "module": "./src/modules/DevModule.ts",
+    "deps": [],
+    "envs": ["development"]
+  },
+  "@alliage/builder": {
+    "module": "@alliage/builder",
+    "deps": ["@alliage/config-loader", "@alliage/di", "@alliage/lifecycle", "@alliage/module-installer"],
+    "envs": ["development"]
+  }
+}

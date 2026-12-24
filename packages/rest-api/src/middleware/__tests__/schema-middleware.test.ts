@@ -38,18 +38,17 @@ vi.mock("path", () => ({
 }));
 
 function createDummyResponse() {
-  const writableStream = new Writable({
-    write(chunk, encoding, callback) {
-      callback();
-    },
-  });
   const response = {
     setStatus: vi.fn().mockImplementation(() => response),
     setBody: vi.fn().mockImplementation(() => response),
     setHeader: vi.fn().mockImplementation(() => response),
     end: vi.fn().mockImplementation(() => response),
     isClosed: vi.fn().mockReturnValue(false),
-    getWritableStream: vi.fn().mockReturnValue(writableStream),
+    // A new stream each time, as for a request: "pipeline" ends the one it writes to, and
+    // piping to an ended stream is an error from Node.js 24
+    getWritableStream: vi.fn().mockImplementation(
+      () => new Writable({ write: (_chunk, _encoding, callback) => callback() }),
+    ),
   } as unknown as AbstractResponse;
   return response;
 }

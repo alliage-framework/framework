@@ -1,0 +1,5 @@
+greeting: "$(APP_GREETING?Hello)"
+port: "$(APP_PORT:number?8080)"
+debug: "$(APP_DEBUG:boolean?false)"
+tags: "$(APP_TAGS:array?a, b)"
+extra: '$(APP_EXTRA:json?{"level":1})'

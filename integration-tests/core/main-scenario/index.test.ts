@@ -4,6 +4,8 @@ import { createHash } from 'crypto';
 import { Sandbox } from '@alliage/sandbox';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
+import { execute } from '../../helpers.js';
+
 const HASH = createHash('md5')
   .update(
     JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../packages/lifecycle/package.json')).toString()).version,
@@ -22,6 +24,12 @@ describe('Main scenario', () => {
   afterAll(async () => {
     await sandbox.clear();
   });
+
+  const readFile = (file: string) => fs.readFileSync(`${sandbox.getPath()}/${file}`).toString();
+  const readModules = () => JSON.parse(readFile('alliage-modules.json'));
+  const writeModules = (modules: object) =>
+    fs.writeFileSync(`${sandbox.getPath()}/alliage-modules.json`, JSON.stringify(modules));
+  const install = (...args: string[]) => execute(sandbox, 'install', [...args, '--env=development']);
 
   it('should install correctly all the modules by updating the alliage-modules.json and copying the configuration files', async () => {
     const modules = [
@@ -214,26 +222,117 @@ tasks:
     expect(childProcess.exitCode).toEqual(1);
   });
 
+  it('should generate the types of the installed modules', () => {
+    const types = readFile('alliage-modules.d.ts');
+
+    for (const module of Object.keys(readModules())) {
+      expect(types).toMatch(new RegExp(`^import type Module\\d from '${module}';$`, 'm'));
+    }
+    expect(types).toMatch(/^ {2}interface ServiceRegistry extends ServicesOf<Module0>, .*ServicesOf<Module9> \{\}$/m);
+    expect(types).toMatch(/^ {2}interface ParameterRegistry extends ParametersOf<Module0>, .*ParametersOf<Module9> \{\}$/m);
+  });
+
+  it('should not install again a module whose version did not change', async () => {
+    const modules = readModules();
+    writeModules({ ...modules, '@alliage/builder': { ...modules['@alliage/builder'], envs: [] } });
+
+    const { stdout } = await install('@alliage/builder');
+
+    expect(stdout).toEqual('');
+    expect(readModules()['@alliage/builder'].envs).toEqual([]);
+  });
+
+  it('should install again a module whose registration is outdated', async () => {
+    const modules = readModules();
+    writeModules({
+      ...modules,
+      '@alliage/builder': { ...modules['@alliage/builder'], envs: [], hash: 'outdated' },
+    });
+
+    await install('@alliage/builder');
+
+    expect(readModules()['@alliage/builder']).toEqual(
+      expect.objectContaining({ envs: ['development'], hash: HASH }),
+    );
+  });
+
+  it('should ignore a package that is not an Alliage module', async () => {
+    const modules = readModules();
+
+    const { stdout, stderr } = await install('@alliage/framework');
+    expect(stdout).toEqual('');
+    expect(stderr).toEqual('');
+
+    // A package that can't be resolved is not a failure either, but it is said
+    const unresolved = await install('not-a-package');
+    expect(unresolved.stderr).toEqual('"not-a-package" can\'t be resolved: nothing was installed.\n');
+    expect(unresolved.exitCode).toBe(0);
+
+    expect(readModules()).toEqual(modules);
+  });
+
+  it('should reject an invalid manifest', async () => {
+    const { stderr, exitCode } = await install('./invalid-module');
+
+    expect(stderr).toContain("ManifestValidationError: Invalid manifest in: './invalid-module'");
+    expect(stderr).toContain('Invalid option: expected one of "compound"|"module"');
+    expect(stderr).toContain('Unrecognized key: "unknownProcedure"');
+    expect(readModules()).not.toHaveProperty('invalid-module');
+    expect(exitCode).toBe(1);
+  });
+
+  it('should reject an unknown installation phase', async () => {
+    const { stderr, exitCode } = await install('./local-module', 'dependencies,unknown');
+
+    expect(stderr).toContain(
+      'Unknown installation phase: "unknown". Available phases: dependencies, procedures, registration',
+    );
+    expect(exitCode).toBe(1);
+  });
+
+  it('should only run the requested installation phases', async () => {
+    const { stdout } = await install('./local-module', 'procedures');
+
+    // The "copyFiles" procedure, and the one the application adds
+    expect(stdout).toMatch(/^Copy .*\/local-module\/base-files\/local\.txt -> config\/local-module\.txt\n$/);
+    expect(readFile('config/local-module.txt')).toEqual('Copied from the local module\n');
+    expect(readFile('note.txt')).toEqual('Written by an installation procedure of the application');
+    expect(readModules()).not.toHaveProperty('local-module');
+  });
+
+  it('should install the dependencies of a compound without registering it', async () => {
+    await install('./local-bundle');
+
+    const modules = readModules();
+    expect(modules).not.toHaveProperty('local-bundle');
+    expect(modules['local-module']).toEqual({
+      module: './local-module',
+      deps: ['@alliage/lifecycle'],
+      envs: ['development'],
+      hash: createHash('md5').update('1.0.0').digest('hex'),
+    });
+    // A module registered by its path can't be imported by TypeScript as it is
+    expect(readFile('alliage-modules.d.ts')).not.toContain('local-module');
+  });
+
+  it('should only load a module in the environments of its manifest', async () => {
+    const development = await execute(sandbox, 'run', ['dummy-process', 'test', '--env=development']);
+    const production = await execute(sandbox, 'run', ['dummy-process', 'test']);
+
+    expect(development.stdout).toMatch(/^Local module loaded\nTest pre execute\n/);
+    expect(production.stdout).toMatch(/^Test pre execute\n/);
+  });
+
   // Last: the entry it adds cannot be imported, which the development environment would do
   it('should run in production without its development-only modules installed', async () => {
-    const modulesFile = `${sandbox.getPath()}/alliage-modules.json`;
-    fs.writeFileSync(
-      modulesFile,
-      JSON.stringify({
-        ...JSON.parse(fs.readFileSync(modulesFile).toString()),
-        'not-installed': { module: 'not-installed', deps: [], envs: ['development'] },
-      }),
-    );
-
-    const { waitCompletion, process: childProcess } = sandbox.run(['dummy-process', 'test']);
-
-    let output = '';
-    childProcess.stdout.on('data', (chunk) => {
-      output += chunk;
+    writeModules({
+      ...readModules(),
+      'not-installed': { module: 'not-installed', deps: [], envs: ['development'] },
     });
-    await waitCompletion();
 
-    expect(output).toContain('Hello Alliage Core ! - test - production\n');
-    expect(childProcess.exitCode).toEqual(0);
+    const { stdout, exitCode } = await execute(sandbox, 'run', ['dummy-process', 'test']);
+
+    expect(stdout).toContain('Hello Alliage Core ! - test - production\n');
+    expect(exitCode).toEqual(0);
   });
 });

@@ -8,7 +8,7 @@ export default class UpperCaseMiddleware extends AbstractMiddleware {
   apply(context: Context) {
     const response = context.getResponse();
     const body = response.getBody();
-    if (body) {
+    if (body && typeof body === 'object') {
       const newBody = Object.entries(body).reduce(
         (acc, [key, value]) => ({
           ...acc,

@@ -1,0 +1,530 @@
+import * as fs from 'fs';
+import { Sandbox } from '@alliage/sandbox';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+
+import { execute, traces, withFile } from '../../helpers.js';
+
+// What the application traces before the script's own events, in production
+const INITIALIZATION = (script: string) => [
+  `base-module kernel init (context: ${script.toUpperCase()}, env: production, main script: true)`,
+  `base-module kernel ${script} (script: ${script}, base_module: initialized, set: FrozenContainerError)`,
+  'app-module registerServices (env: production)',
+  '@lifecycle/INIT_EVENTS/PRE_INIT',
+  '@configuration-loader/CONFIG_EVENTS/PRE_LOAD',
+  '@configuration-loader/CONFIG_EVENTS/POST_LOAD',
+  '@service-loader/SERVICE_LOADER_EVENTS/BEFORE_ALL',
+  '@service-loader/SERVICE_LOADER_EVENTS/AFTER_ALL',
+  '@lifecycle/INIT_EVENTS/INIT',
+  `@lifecycle/INIT_EVENTS/POST_INIT (context: ${script.toUpperCase()})`,
+];
+
+describe('Application scenario', () => {
+  const sandbox = new Sandbox({
+    scenarioPath: __dirname,
+  });
+
+  beforeAll(async () => {
+    await sandbox.init();
+  });
+
+  afterAll(async () => {
+    await sandbox.clear();
+  });
+
+  const run = (args: string[], env?: Record<string, string>) => execute(sandbox, 'run', args, env);
+  const build = (args: string[], env?: Record<string, string>) =>
+    execute(sandbox, 'build', args, env);
+  const inspect = async (args: string[] = [], env?: Record<string, string>) =>
+    JSON.parse((await run(['inspect', ...args], env)).stdout);
+  const replaceFile = (file: string, content: string | null, callback: () => Promise<void>) =>
+    withFile(sandbox, file, content, callback);
+  const exists = (file: string) => fs.existsSync(`${sandbox.getPath()}/${file}`);
+  const readFile = (file: string) => fs.readFileSync(`${sandbox.getPath()}/${file}`).toString();
+
+  describe('Modules and lifecycle', () => {
+    it('should load the modules in dependency order and emit the events of a run in order', async () => {
+      const { stdout, exitCode } = await run(['exit', 'success'], { APP_TRACE: '1' });
+
+      // "base-module" is listed after "app-module", which depends on it
+      expect(traces(stdout)).toEqual([
+        ...INITIALIZATION('run'),
+        '@lifecycle/RUN_EVENTS/PRE_RUN (registerService: FrozenError)',
+        '@lifecycle/RUN_EVENTS/RUN',
+        '@process-manager/PROCESS_EVENT/PRE_CONFIGURE (process: exit)',
+        '@process-manager/PROCESS_EVENT/POST_CONFIGURE (process: exit)',
+        '@process-manager/PROCESS_EVENT/PRE_EXECUTE (process: exit)',
+        '@process-manager/PROCESS_EVENT/PRE_TERMINATE (process: exit)',
+        // The process manager exits once the process is terminated: POST_RUN is never reached
+        '@process-manager/PROCESS_EVENT/POST_TERMINATE (process: exit)',
+      ]);
+      expect(exitCode).toBe(0);
+    });
+
+    it('should emit the events of an installation in order', async () => {
+      const { stdout } = await execute(sandbox, 'install', ['not-a-package'], { APP_TRACE: '1' });
+
+      expect(traces(stdout)).toEqual([
+        ...INITIALIZATION('install'),
+        '@lifecycle/INSTALL_EVENTS/PRE_INSTALL',
+        '@lifecycle/INSTALL_EVENTS/INSTALL',
+        '@lifecycle/INSTALL_EVENTS/POST_INSTALL',
+      ]);
+    });
+
+    it('should only load a module in the environments it is limited to', async () => {
+      const production = await run(['exit', 'success'], { APP_TRACE: '1' });
+      const development = await run(['exit', 'success', '--env=development'], { APP_TRACE: '1' });
+
+      expect(traces(production.stdout)).not.toContain('dev-module kernel init');
+      expect(traces(development.stdout).slice(0, 3)).toEqual([
+        'base-module kernel init (context: RUN, env: development, main script: true)',
+        'dev-module kernel init',
+        'base-module kernel run (script: run, base_module: initialized, set: FrozenContainerError)',
+      ]);
+    });
+
+    it('should refuse modules that depend on each other', async () => {
+      const modules = JSON.parse(readFile('alliage-modules.json'));
+      modules['base-module'].deps = ['app-module'];
+
+      await replaceFile('alliage-modules.json', JSON.stringify(modules), async () => {
+        const { stdout, stderr, exitCode } = await run(['exit', 'success']);
+
+        expect(stderr).toContain('CircularReferenceError: Circular reference on app-module');
+        expect(stdout).toEqual('');
+        expect(exitCode).toBe(1);
+      });
+    });
+
+    it('should refuse a dependency that is not registered', async () => {
+      const modules = JSON.parse(readFile('alliage-modules.json'));
+      modules['base-module'].deps = ['ghost-module'];
+
+      await replaceFile('alliage-modules.json', JSON.stringify(modules), async () => {
+        const { stdout, stderr, exitCode } = await run(['exit', 'success']);
+
+        expect(stderr).toContain('UnknownModuleError: Unknown module "ghost-module".');
+        expect(stdout).toEqual('');
+        expect(exitCode).toBe(1);
+      });
+    });
+  });
+
+  describe('Configuration', () => {
+    it('should load the configuration files with the defaults of their placeholders and schemas', async () => {
+      const { app, parameters, nestedValue, listLength } = await inspect();
+
+      expect(app).toEqual({
+        greeting: 'Hello',
+        port: 8080,
+        debug: false,
+        tags: ['a', 'b'],
+        extra: { level: 1 },
+        // Not in the file: the default of the schema
+        retries: 3,
+      });
+      // "addedByAppModule" comes from a listener of the POST_FILE_PARSE event
+      expect(parameters).toEqual({ nested: { value: 42 }, list: ['one', 'two'], addedByAppModule: true });
+      expect(nestedValue).toEqual(42);
+      expect(listLength).toEqual(2);
+    });
+
+    it('should inject the environment variables with the type of their placeholder', async () => {
+      const { app } = await inspect([], {
+        APP_GREETING: 'Bonjour',
+        APP_PORT: '3000',
+        APP_DEBUG: 'true',
+        APP_TAGS: 'x,y , z',
+        APP_EXTRA: '{"a":[1,2]}',
+      });
+
+      expect(app).toEqual({
+        greeting: 'Bonjour',
+        port: 3000,
+        debug: true,
+        tags: ['x', 'y', 'z'],
+        extra: { a: [1, 2] },
+        retries: 3,
+      });
+    });
+
+    it('should reject a configuration that does not match its schema', async () => {
+      await replaceFile(
+        'config/app.yaml',
+        'greeting: Hello\nport: "8080"\ndebug: false\ntags: []\nextra: {}\nunknown: true\n',
+        async () => {
+          const { stdout, stderr, exitCode } = await run(['inspect']);
+
+          expect(stderr).toMatch(
+            /^ConfigurationSchemaValidationError: The configuration schema is invalid in '.*\/config\/app\.yaml'$/m,
+          );
+          expect(stderr).toContain('Invalid input: expected number, received string');
+          expect(stderr).toContain('Unrecognized key: "unknown"');
+          expect(stdout).toEqual('');
+          expect(exitCode).toBe(1);
+        },
+      );
+    });
+
+    it('should reject a missing configuration file', async () => {
+      await replaceFile('config/app.yaml', null, async () => {
+        const { stdout, stderr, exitCode } = await run(['inspect']);
+
+        expect(stderr).toMatch(
+          /^Error: Can't find the following configuration file: .*\/config\/app\.yaml$/m,
+        );
+        expect(stdout).toEqual('');
+        expect(exitCode).toBe(1);
+      });
+    });
+
+    it('should reject a placeholder with an unknown type', async () => {
+      await replaceFile('config/app.yaml', 'greeting: "$(APP_GREETING:nope)"\n', async () => {
+        const { stderr, exitCode } = await run(['inspect']);
+
+        expect(stderr).toMatch(
+          /^WrongEnvVariableTypeError: Wrong 'nope' env variable type at 'greeting' in '.*\/config\/app\.yaml'$/m,
+        );
+        expect(exitCode).toBe(1);
+      });
+    });
+
+    it('should reject an environment variable that can not be converted', async () => {
+      const { stdout, stderr, exitCode } = await run(['inspect'], { APP_EXTRA: '{oops' });
+
+      expect(stderr).toMatch(
+        /^UnprocessableEnvVariableError: Failed to process env variable at 'extra' in '.*\/config\/app\.yaml':$/m,
+      );
+      expect(stdout).toEqual('');
+      expect(exitCode).toBe(1);
+    });
+  });
+
+  describe('Services', () => {
+    it('should inject services by name, by class and all the instances of a class', async () => {
+      const result = await inspect();
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          // A service of the module, built from a parameter
+          greeting: 'Hello Alliage',
+          greeterIsShared: true,
+          greeterInstances: 1,
+          // Services of the application, found by the class they extend
+          plugins: ['alpha', 'beta'],
+          environment: 'production',
+        }),
+      );
+    });
+
+    it('should only instantiate a service when it is needed, once', async () => {
+      const result = await inspect();
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          lazyInstancesBefore: 0,
+          lazyInstancesAfter: 1,
+          lazyIsShared: true,
+        }),
+      );
+    });
+
+    it('should not import the files matching the "exclude" patterns', async () => {
+      await replaceFile('config/services.yaml', "basePath: 'src'\npaths:\n  - 'services/**/*'\n", async () => {
+        const { stdout, stderr } = await run(['inspect']);
+
+        expect(stderr).toContain(
+          'A file matching "exclude" in config/services.yaml must not be imported',
+        );
+        expect(stdout).toEqual('');
+      });
+    });
+
+    it('should reject a service depending on an unknown service', async () => {
+      await replaceFile(
+        'src/services/processes/OrphanProcess.ts',
+        `import { service } from '@alliage/di';
+import { AbstractProcess } from '@alliage/process-manager';
+import { Service } from '@alliage/service-loader';
+
+@Service('orphan_process', [service('missing')])
+export default class OrphanProcess extends AbstractProcess {
+  constructor(_missing: unknown) {
+    super();
+  }
+
+  getName() {
+    return 'orphan';
+  }
+
+  async execute() {
+    return true;
+  }
+}
+`,
+        async () => {
+          const { stdout, stderr, exitCode } = await run(['inspect']);
+
+          expect(stderr).toContain('UnknownServiceError: The service "missing" does not exist');
+          expect(stdout).toEqual('');
+          expect(exitCode).toBe(1);
+        },
+      );
+    });
+
+    it('should reject an events listener of the initialization events', async () => {
+      await replaceFile(
+        'src/services/listeners/InitEventsListener.ts',
+        `import { AbstractEventsListener } from '@alliage/events-listener-loader';
+import { INIT_EVENTS } from '@alliage/lifecycle';
+import { Service } from '@alliage/service-loader';
+
+@Service('init_events_listener')
+export default class InitEventsListener extends AbstractEventsListener {
+  getEventHandlers() {
+    return { [INIT_EVENTS.INIT]: () => {} };
+  }
+}
+`,
+        async () => {
+          const { stdout, stderr, exitCode } = await run(['inspect']);
+
+          expect(stderr).toContain(
+            "Events listener can't listen to events happening during the initialization phase",
+          );
+          expect(stdout).toEqual('');
+          expect(exitCode).toBe(1);
+        },
+      );
+    });
+  });
+
+  describe('Processes', () => {
+    it('should parse the arguments and the options of a process', async () => {
+      const { stdout } = await run(['args', 'bob', '5', '--loud', '--suffix=?', '--env=development']);
+
+      expect(JSON.parse(stdout)).toEqual({
+        name: 'bob',
+        count: 5,
+        loud: true,
+        suffix: '?',
+        env: 'development',
+        process: 'args',
+        script: 'run',
+      });
+    });
+
+    it('should use the defaults of the arguments and the options', async () => {
+      const { stdout } = await run(['args', 'bob']);
+
+      expect(JSON.parse(stdout)).toEqual(
+        expect.objectContaining({ name: 'bob', count: 2, loud: false, suffix: '!', env: 'production' }),
+      );
+    });
+
+    it('should display the help of the process when a required argument is missing', async () => {
+      const { stdout, stderr, exitCode } = await run(['args']);
+
+      expect(stderr).toContain('Prints its arguments');
+      expect(stderr).toMatch(/name +A required argument +\[string\]/);
+      expect(stderr).toMatch(/count +An optional argument +\[number\] \[default: 2\]/);
+      expect(stderr).toMatch(/--loud +A flag +\[boolean\] \[default: false\]/);
+      expect(stdout).toEqual('');
+      expect(exitCode).toBe(1);
+    });
+
+    it.each([
+      ['no process is given', []],
+      ['the process does not exist', ['unknown']],
+    ])('should display the available processes when %s', async (_case, args) => {
+      const { stdout, stderr, exitCode } = await run(args);
+
+      expect(stderr).toContain('Runs a process');
+      for (const name of ['args', 'exit', 'inspect', 'replaced', 'substitute']) {
+        expect(stderr).toContain(`"${name}"`);
+      }
+      expect(stdout).toEqual('');
+      expect(exitCode).toBe(1);
+    });
+
+    it.each([
+      ['success', 'SUCCESS_SHUTDOWN', 0],
+      ['failure', 'FAILURE_SHUTDOWN', 1],
+    ])('should exit according to the result of the process (%s)', async (mode, signal, code) => {
+      const { stdout, stderr, exitCode } = await run(['exit', mode]);
+
+      expect(stdout).toEqual(`terminate: @process-manager/SIGNAL/${signal}\n`);
+      expect(stderr).toEqual('');
+      expect(exitCode).toBe(code);
+    });
+
+    it.each([
+      ['throw', 'UNHANDLED_REJECTION', 'thrown by execute'],
+      ['uncaught', 'UNCAUGHT_EXCEPTION', 'thrown later'],
+      ['rejection', 'UNHANDLED_REJECTION', 'rejected later'],
+    ])('should terminate the process and fail on an error (%s)', async (mode, signal, message) => {
+      const { stdout, stderr, exitCode } = await run(['exit', mode]);
+
+      expect(stdout).toEqual(`terminate: @process-manager/SIGNAL/${signal} (${message})\n`);
+      // Displayed by the error handler
+      expect(stderr).toMatch(new RegExp(`^Error: ${message}\\nstack trace:\\nError: ${message}\\n`));
+      expect(exitCode).toBe(1);
+    });
+
+    it.each(['SIGTERM', 'SIGINT'] as const)(
+      'should terminate a long-running process on %s',
+      async (signal) => {
+        const { process: child } = sandbox.run(['exit', 'wait']);
+        let stdout = '';
+
+        // The process writes its own id once it is waiting: the signal goes straight to it
+        await new Promise<void>((resolve) => {
+          child.stdout!.on('data', (chunk) => {
+            stdout += chunk;
+            const pid = /^waiting (\d+)$/m.exec(stdout)?.[1];
+            if (pid) {
+              process.kill(Number(pid), signal);
+              resolve();
+            }
+          });
+        });
+        await new Promise((resolve) => {
+          child.on('close', resolve);
+        });
+
+        expect(stdout).toMatch(new RegExp(`\\nterminate: @process-manager/SIGNAL/${signal}\\n$`));
+        expect(child.exitCode).toBe(0);
+      },
+    );
+
+    it('should run the process a listener of PRE_EXECUTE puts in place of the requested one', async () => {
+      const { stdout, exitCode } = await run(['replaced'], { APP_TRACE: '1' });
+
+      expect(stdout).toContain('substitute process executed\n');
+      expect(stdout).not.toContain('replaced process executed');
+      expect(traces(stdout).slice(-3)).toEqual([
+        '@process-manager/PROCESS_EVENT/PRE_EXECUTE (process: replaced)',
+        '@process-manager/PROCESS_EVENT/PRE_TERMINATE (process: substitute)',
+        '@process-manager/PROCESS_EVENT/POST_TERMINATE (process: substitute)',
+      ]);
+      expect(exitCode).toBe(0);
+    });
+  });
+
+  describe('Build', () => {
+    it('should not build outside the environments the builder is limited to', async () => {
+      const { stdout, stderr } = await build([], { APP_TRACE: '1' });
+
+      expect(traces(stdout)).toEqual([
+        ...INITIALIZATION('build'),
+        '@lifecycle/BUILD_EVENTS/PRE_BUILD',
+        '@lifecycle/BUILD_EVENTS/BUILD',
+        '@lifecycle/BUILD_EVENTS/POST_BUILD',
+      ]);
+      expect(stdout).not.toContain('Running task');
+      expect(stderr).toEqual('');
+      expect(exists('build')).toBe(false);
+    });
+
+    it('should run the tasks in order, with the environment injected in their parameters', async () => {
+      const { stdout, stderr, exitCode } = await build(['--env=development'], { APP_TRACE: '1' });
+
+      const lines = stdout.trimEnd().split('\n');
+      expect(lines.slice(lines.indexOf('[trace] @lifecycle/BUILD_EVENTS/PRE_BUILD'))).toEqual([
+        '[trace] @lifecycle/BUILD_EVENTS/PRE_BUILD',
+        '[trace] @lifecycle/BUILD_EVENTS/BUILD',
+        '[trace] @builder/BUILDER_EVENTS/BEFORE_ALL_TASKS',
+        '[trace] @builder/BUILDER_EVENTS/BEFORE_TASK (task: write-file)',
+        'Running task: Write the marker...',
+        '[trace] @builder/BUILDER_EVENTS/AFTER_TASK',
+        '[trace] @builder/BUILDER_EVENTS/BEFORE_TASK (task: shell)',
+        'Running task: List the build directory...',
+        '[trace] @builder/tasks/SHELL_TASK/EVENTS/BEFORE_RUN (command: ls build/development > build/listing.txt)',
+        '[trace] @builder/tasks/SHELL_TASK/EVENTS/SUCCESS',
+        '[trace] @builder/BUILDER_EVENTS/AFTER_TASK',
+        '[trace] @builder/BUILDER_EVENTS/AFTER_ALL_TASKS',
+        '[trace] @lifecycle/BUILD_EVENTS/POST_BUILD',
+      ]);
+      expect(stderr).toEqual('');
+      expect(exitCode).toBe(0);
+      // Written by a task of the application, then listed by the shell task
+      expect(readFile('build/development/marker.txt')).toEqual('built for development');
+      expect(readFile('build/listing.txt')).toEqual('marker.txt\n');
+    });
+
+    it('should use what the listeners of the writable events changed', async () => {
+      const { stdout } = await build(['--env=development'], { APP_BUILD_SUFFIX: ' (changed)' });
+
+      expect(stdout).toEqual(
+        'Running task: Write the marker (changed)...\nRunning task: List the build directory (changed)...\n',
+      );
+      expect(readFile('build/listing.txt')).toEqual('marker.txt\nchanged\n');
+    });
+
+    it('should reject an unknown task', async () => {
+      await replaceFile(
+        'config/builder.yaml',
+        'tasks:\n  - name: unknown\n    description: Unknown\n    params: {}\n',
+        async () => {
+          const { stdout, stderr, exitCode } = await build(['--env=development']);
+
+          expect(stderr).toMatch(
+            /^UnknownTaskError: Unknown build task "unknown"\. Available build tasks: \[.*"write-file".*\]$/m,
+          );
+          expect(stdout).toEqual('');
+          expect(exitCode).toBe(1);
+        },
+      );
+    });
+
+    it('should reject parameters that do not match the schema of the task', async () => {
+      await replaceFile(
+        'config/builder.yaml',
+        'tasks:\n  - name: write-file\n    description: Invalid\n    params:\n      path: 12\n',
+        async () => {
+          const { stdout, stderr, exitCode } = await build(['--env=development']);
+
+          expect(stderr).toContain(
+            'TaskParamsValidationError: Invalid params for write-file build task',
+          );
+          expect(stderr).toContain('Invalid input: expected string, received number');
+          expect(stdout).toEqual('');
+          expect(exitCode).toBe(1);
+        },
+      );
+    });
+
+    it('should stop at the first task that fails', async () => {
+      await replaceFile(
+        'config/builder.yaml',
+        `tasks:
+  - name: shell
+    description: Fail
+    params:
+      cmd: 'echo output; echo problem >&2; exit 3'
+  - name: write-file
+    description: Never run
+    params:
+      path: never.txt
+      content: never
+`,
+        async () => {
+          const { stdout, stderr, exitCode } = await build(['--env=development'], { APP_TRACE: '1' });
+
+          expect(stdout).toContain('Running task: Fail...\n');
+          expect(stdout).not.toContain('Never run');
+          expect(traces(stdout).slice(-2)).toEqual([
+            '@builder/tasks/SHELL_TASK/EVENTS/BEFORE_RUN (command: echo output; echo problem >&2; exit 3)',
+            '@builder/tasks/SHELL_TASK/EVENTS/ERROR',
+          ]);
+          // The error carries what the command wrote
+          expect(stderr).toMatch(/^CommandError: Command failed: echo output; echo problem >&2; exit 3$/m);
+          expect(stderr).toMatch(/^stdout:\noutput\n/m);
+          expect(stderr).toMatch(/^stderr:\nproblem\n/m);
+          expect(exists('never.txt')).toBe(false);
+          expect(exitCode).toBe(1);
+        },
+      );
+    });
+  });
+});
