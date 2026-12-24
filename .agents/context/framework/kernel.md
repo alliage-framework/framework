@@ -53,8 +53,9 @@ Before any of this, the script **imports every module** listed in
 A `Map` handed to every handler, seeded by the script (`is_main_script`). It
 exists so that modules can share things **before** any dependency injection
 exists: `@alliage/di` puts the `service_container` in it during `init`, and
-everything else goes through that. After `init` it is frozen — `set`, `delete`
-and `clear` throw `FrozenContainerError`.
+everything else goes through that. It only has `get` and `set`: nothing needs
+to remove an entry. After `init` it is frozen — `set` throws
+`FrozenContainerError`.
 
 `is_main_script` is `true` for the script started from the command line and
 `false` for the nested install scripts the module installer runs; the error

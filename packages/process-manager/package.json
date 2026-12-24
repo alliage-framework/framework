@@ -51,7 +51,6 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
-    "@alliage/service-loader": "workspace:^",
-    "json-schema-to-ts": "^3.1.1"
+    "@alliage/service-loader": "workspace:^"
   }
 }

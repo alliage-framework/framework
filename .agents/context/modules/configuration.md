@@ -79,8 +79,8 @@ Also required, or installing the module leaves the application broken:
 Schemas use `z.strictObject`: a typo in a key fails at startup instead of
 being ignored. `z.looseObject` is for the configurations that are open by
 design: `parameters`, `webserver`, `webserver-express`, and
-`rest-api-openapi-specs`, whose schema is
-[generated](/.agents/context/web/rest-api.md#the-generated-openapi-schema).
+`rest-api-openapi-specs`
+([its schema](/.agents/context/web/rest-api.md#the-schema-of-the-base-specs)).
 Validation errors are a `ConfigurationSchemaValidationError` naming the file,
 with the Zod issues (`code`, `path`, `message`) in `errors`.
 

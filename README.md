@@ -35,9 +35,6 @@ version when publishing. Shared settings live in `tsconfig.base.json`, `eslint.c
 `.prettierrc` and `vitest.config.ts`; each package only has a `tsconfig.build.json`, a
 `tsconfig.json` and a `vitest.config.ts`.
 
-`@alliage/rest-api` needs a generated OpenAPI schema that is not committed. Generate it once with
-`pnpm --filter @alliage/rest-api download-openapi-schema` before building that package.
-
 Conventions, architecture notes and pitfalls for contributors, human or AI, start at
 [`AGENTS.md`](AGENTS.md): it links to single-topic docs in [`.agents/context`](.agents/context/README.md)
 and to step-by-step procedures in `.agents/skills`.

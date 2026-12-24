@@ -29,16 +29,4 @@ export class PrimitiveContainer {
     this.container.set(name, value);
     return this;
   }
-
-  delete(name: string) {
-    this.throwIfFrozen();
-    this.container.delete(name);
-    return this;
-  }
-
-  clear() {
-    this.throwIfFrozen();
-    this.container.clear();
-    return this;
-  }
 }

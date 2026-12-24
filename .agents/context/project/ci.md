@@ -18,14 +18,12 @@ All in `.github/workflows/`.
 
 1. `pnpm install --frozen-lockfile` — a dependency change without its
    `pnpm-lock.yaml` change fails here.
-2. `pnpm --filter @alliage/rest-api download-openapi-schema` — the schema is
-   not committed ([why](/.agents/context/web/rest-api.md#the-generated-openapi-schema)).
-3. `pnpm docs:check`, `pnpm lint`, `pnpm build`.
-4. `pnpm test:unit` — which fails under 100% coverage
+2. `pnpm docs:check`, `pnpm lint`, `pnpm build`.
+3. `pnpm test:unit` — which fails under 100% coverage
    ([testing](/.agents/context/project/testing.md#unit-tests)) — then the
    coverage upload to Codecov (`fail_ci_if_error` is off, so a missing token
    does not fail the job).
-5. `pnpm test:integration`, then `pnpm test:dists`.
+4. `pnpm test:integration`, then `pnpm test:dists`.
 
 It runs everything on every push rather than only what a change affects: the
 whole job takes a few minutes, and the integration and template tests cross

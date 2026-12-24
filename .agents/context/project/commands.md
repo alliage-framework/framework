@@ -12,13 +12,8 @@ a `--filter` says otherwise.
 ## Setup
 
 ```bash
-pnpm install                                              # every workspace package, website included
-pnpm --filter @alliage/rest-api download-openapi-schema   # once; see below
+pnpm install   # every workspace package, website included
 ```
-
-`@alliage/rest-api` does not build without a generated, uncommitted schema:
-[why](/.agents/context/web/rest-api.md#the-generated-openapi-schema). The
-download needs network access to `spec.openapis.org`.
 
 ## Checks
 

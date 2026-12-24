@@ -8,7 +8,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['packages/*/src/**/*.ts'],
-      exclude: ['**/__tests__/**', '**/__mocks__/**', 'packages/rest-api/src/generated/**'],
+      exclude: ['**/__tests__/**', '**/__mocks__/**'],
       // Every package is fully covered: keep it that way
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
     },
