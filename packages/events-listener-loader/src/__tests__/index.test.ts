@@ -1,7 +1,14 @@
 import { Arguments, INITIALIZATION_CONTEXT } from '@alliage/framework';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
-import { EventManager, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
+import {
+  EventManager,
+  INIT_EVENTS,
+  PostInitEvent,
+  PostRunEvent,
+  PreInitEvent,
+  on,
+} from '@alliage/lifecycle';
 import { ServiceContainer } from '@alliage/di';
 
 import EventsListenerLoaderModule from '..';
@@ -13,9 +20,9 @@ describe('events-listener-loader', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to the INIT_EVENTS.POST_INIT event', () => {
-        expect(module.getEventHandlers()).toEqual({
-          [INIT_EVENTS.POST_INIT]: module.handlePostInit,
-        });
+        expect(module.getEventHandlers()).toEqual([
+          { type: INIT_EVENTS.POST_INIT, listener: module.handlePostInit },
+        ]);
       });
     });
 
@@ -64,23 +71,59 @@ describe('events-listener-loader', () => {
         event3Handler() {}
       }
 
+      class EL4 extends AbstractEventsListener {
+        binding = on(PostRunEvent, () => {});
+
+        getEventHandlers() {
+          return [this.binding];
+        }
+      }
+
+      class EL5 extends AbstractEventsListener {
+        getEventHandlers() {
+          return [on(PreInitEvent, () => {})];
+        }
+      }
+
       serviceContainer.registerService('el1', EL1);
       serviceContainer.registerService('el2', EL2);
 
-      const event = new LifeCycleInitEvent(INIT_EVENTS.POST_INIT, {
+      const payload = {
         context: INITIALIZATION_CONTEXT.RUN,
         args: Arguments.create(),
         env: 'test',
         serviceContainer,
-      });
+      };
+      const event = new PostInitEvent(payload);
 
       it('should listen to all events defined in events handlers', async () => {
         await module.handlePostInit(event);
 
-        expect(onMock).toHaveBeenCalledTimes(3);
-        expect(onMock).toHaveBeenCalledWith('event1', EL1.prototype.event1Handler);
-        expect(onMock).toHaveBeenCalledWith('event2-1', EL2.prototype.event21Handler);
-        expect(onMock).toHaveBeenCalledWith('event2-2', EL2.prototype.event22Handler);
+        expect(onMock.mock.calls).toEqual([
+          [{ type: 'event1', listener: EL1.prototype.event1Handler }],
+          [{ type: 'event2-1', listener: EL2.prototype.event21Handler }],
+          [{ type: 'event2-2', listener: EL2.prototype.event22Handler }],
+        ]);
+      });
+
+      it('should listen to the bindings of an events listener', async () => {
+        const container = new ServiceContainer();
+        container.addService('event_manager', eventManager);
+        container.registerService('el4', EL4);
+
+        await module.handlePostInit(new PostInitEvent({ ...payload, serviceContainer: container }));
+
+        expect(onMock.mock.calls).toEqual([[container.getInstanceOf(EL4).binding]]);
+      });
+
+      it('should throw an error if the bindings of an events listener subscribe to INIT_EVENTS', () => {
+        const container = new ServiceContainer();
+        container.addService('event_manager', eventManager);
+        container.registerService('el5', EL5);
+
+        expect(() =>
+          module.handlePostInit(new PostInitEvent({ ...payload, serviceContainer: container })),
+        ).toThrow("Events listener can't listen to events happening during the initialization phase");
       });
 
       it('should throw an error if events listener subscribe to INIT_EVENTS', async () => {

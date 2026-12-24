@@ -1,5 +1,6 @@
 import { EventManager } from '../event-manager';
-import { describe, it, expect } from 'vitest';
+import { defineEvent, on } from '../events';
+import { describe, it, expect, vi } from 'vitest';
 
 const createDummyListener = (name: string, delay: number) => async (list: string[]): Promise<void> => {
   await new Promise<void>((resolve) => {
@@ -47,5 +48,65 @@ describe('lifecycle/event-manager', () => {
         expect(list1).toEqual(['listener1', 'listener5']);
       });
     });
+
+    describe('#on / #emit with events', () => {
+      class FirstEvent extends defineEvent<{ calls: string[] }>()('@dummy/EVENTS/FIRST') {}
+      class SecondEvent extends defineEvent<{ calls: string[] }>()('@dummy/EVENTS/SECOND') {}
+
+      it('should call the listeners of the class of the event, in the right order', async () => {
+        const eventManager = new EventManager();
+        eventManager.on(FirstEvent, async (event) => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 10);
+          });
+          event.getCalls().push('listener1');
+        });
+        eventManager.on(SecondEvent, (event) => {
+          event.getCalls().push('other');
+        });
+        eventManager.on(FirstEvent, (event) => {
+          event.getCalls().push('listener2');
+        });
+
+        const event = new FirstEvent({ calls: [] });
+        await eventManager.emit(event);
+
+        expect(event.getCalls()).toEqual(['listener1', 'listener2']);
+      });
+
+      it('should return the event once the listeners have been called', async () => {
+        const eventManager = new EventManager();
+        const event = new FirstEvent({ calls: [] });
+
+        expect(await eventManager.emit(event)).toBe(event);
+      });
+
+      it('should subscribe a binding', async () => {
+        const eventManager = new EventManager();
+        eventManager.on(on(FirstEvent, (event) => void event.getCalls().push('bound')));
+
+        expect((await eventManager.emit(new FirstEvent({ calls: [] }))).getCalls()).toEqual([
+          'bound',
+        ]);
+      });
+
+      it('should allow to unsubscribe', async () => {
+        const eventManager = new EventManager();
+        const unsubscribe = eventManager.on(FirstEvent, (event) => void event.getCalls().push('x'));
+        unsubscribe();
+
+        expect((await eventManager.emit(new FirstEvent({ calls: [] }))).getCalls()).toEqual([]);
+      });
+
+      it('should call the listeners subscribed with the name of the event', async () => {
+        const eventManager = new EventManager();
+        const listener = vi.fn();
+        eventManager.on(FirstEvent.type, listener);
+
+        const event = await eventManager.emit(new FirstEvent({ calls: [] }));
+
+        expect(listener).toHaveBeenCalledWith(event);
+      });
+    });
   });
-}); 
+});

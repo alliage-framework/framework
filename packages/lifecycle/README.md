@@ -123,350 +123,157 @@ serviceContainer.registerService('my_service', MyService, [instanceOf(EventManag
 
 In the TypeScript code of an application, `service('event_manager')` works as well and is typed as `EventManager` ([typed names](../di#typed-names)); a module refers to it by its class, as above.
 
-The EventManager's API is similar to `EventEmitter` but allows for async listeners that execute sequentially. It offers these key methods:
+The EventManager's API is similar to `EventEmitter` but allows for async listeners that execute sequentially. An event is an object, and its class is what you subscribe with:
 
-- `on(eventType: string, listener: (...args: any[]) => void | Promise<void>)`: Subscribes to an event and returns an unsubscribe function
-- `emit(eventType: string, ...args: any[])`: Emits an event with the provided arguments
+- `on(EventClass, listener)`: Subscribes a listener to a class of events and returns an unsubscribe function. The listener receives the event, typed from the class
+- `on(binding)`: Subscribes a binding created by the [`on()` helper](#abstractlifecycleawaremodule)
+- `emit(event)`: Calls the listeners of the event one after the other, then returns the event
 
-#### AbstractEvent
+```ts
+import { EventManager, PreRunEvent } from '@alliage/lifecycle';
 
-While you can send any data when emitting events, it's recommended to use the `AbstractEvent` class to structure your event payloads.
-
-Here's an example:
-
-**JavaScript**
-```js
-import { AbstractEvent } from '@alliage/lifecycle';
-
-// Define event types
-const LOGIN_EVENTS = {
-  USER_LOGGED_IN: 'LOGIN_EVENTS/USER_LOGGED_IN',
-};
-
-// Create a custom event class
-class LoginUserLoggedEvent extends AbstractEvent {
-  constructor(userId) {
-    super(
-      LOGIN_EVENTS.USER_LOGGED_IN, // Event type
-      { userId }                   // Event payload
-    );
-  }
-
-  // Helper method for payload access
-  getUserId() {
-    return this.getPayload().userId;
-  }
-}
-
-// Usage
-const userLoggedEvent = new LoginUserLoggedEvent(42);
-
-console.log(userLoggedEvent.getType());   // "LOGIN_EVENTS/USER_LOGGED_IN"
-console.log(userLoggedEvent.getUserId()); // 42
-
-// Emit the event using EventManager
-eventManager.emit(userLoggedEvent.getType(), userLoggedEvent);
+const unsubscribe = eventManager.on(PreRunEvent, (event) => {
+  console.log(event.getEnv()); // `event` is a PreRunEvent
+});
 ```
+
+A listener written for another event does not compile, and neither does anything that is not a class of events.
+
+#### Defining an event
+
+An event is declared once, as a class created by `defineEvent`: its name, its payload and what a listener may change.
 
 **TypeScript**
 ```ts
-import { AbstractEvent } from '@alliage/lifecycle';
+import { defineEvent } from '@alliage/lifecycle';
 
-// Define event types
-const LOGIN_EVENTS = {
-  USER_LOGGED_IN: 'LOGIN_EVENTS/USER_LOGGED_IN',
-};
-
-// Define payload interface
-interface LoginUserLoggedPayload {
-  userId: number;
-}
-
-// Create a custom event class
-class LoginUserLoggedEvent extends AbstractEvent<LoginUserLoggedPayload> {
-  constructor(userId: number) {
-    super(
-      LOGIN_EVENTS.USER_LOGGED_IN, // Event type
-      { userId }                   // Event payload
-    );
-  }
-
-  // Helper method for payload access
-  getUserId(): number {
-    return this.getPayload().userId;
-  }
-}
-
-// Usage
-const userLoggedEvent = new LoginUserLoggedEvent(42);
-
-console.log(userLoggedEvent.getType());   // "LOGIN_EVENTS/USER_LOGGED_IN"
-console.log(userLoggedEvent.getUserId()); // 42
-
-// Emit the event using EventManager
-eventManager.emit(userLoggedEvent.getType(), userLoggedEvent);
-```
-
-#### AbstractWritableEvent
-
-By convention, `AbstractEvent` payloads are read-only. When you need to allow event listeners to modify parts of your payload, use `AbstractWritableEvent`.
-
-This class creates a writable copy of your payload that can be exposed through getters and setters:
-
-**JavaScript**
-```js
-import { AbstractWritableEvent } from '@alliage/lifecycle';
-
-const CHECKOUT_EVENTS = {
-  COMPUTE_FINAL_PRICE: 'CHECKOUT_EVENTS/COMPUTE_FINAL_PRICE',
-};
-
-class CheckoutComputeFinalPriceEvent extends AbstractWritableEvent {
-  constructor(price, vatNumber, countryCode) {
-    super(
-      CHECKOUT_EVENTS.COMPUTE_FINAL_PRICE, // Event type
-      { price, vatNumber, countryCode }    // Event payload
-    );
-  }
-
-  // Read-only properties use getPayload()
-  getVatNumber() {
-    return this.getPayload().vatNumber;
-  }
-
-  getCountryCode() {
-    return this.getPayload().countryCode;
-  }
-
-  // Writable properties use getWritablePayload()
-  getPrice() {
-    return this.getWritablePayload().price;
-  }
-
-  // Setter method for modifying price
-  setPrice(price) {
-    this.getWritablePayload().price = price;
-    return this;
-  }
-}
-
-// Usage
-const computeFinalPriceEvent = new CheckoutComputeFinalPriceEvent(42, 'FR01000000158', 'FR');
-
-console.log(computeFinalPriceEvent.getPrice()); // 42
-computeFinalPriceEvent.setPrice(38);
-console.log(computeFinalPriceEvent.getPrice()); // 38
-```
-
-**TypeScript**
-```ts
-import { AbstractWritableEvent } from '@alliage/lifecycle';
-
-const CHECKOUT_EVENTS = {
-  COMPUTE_FINAL_PRICE: 'CHECKOUT_EVENTS/COMPUTE_FINAL_PRICE',
-};
-
-interface CheckoutComputeFinalPricePayload {
+// The payload is given first, the name and the options next
+export class CheckoutComputeFinalPriceEvent extends defineEvent<{
   price: number;
   vatNumber: string;
   countryCode: string;
-}
-
-class CheckoutComputeFinalPriceEvent extends AbstractWritableEvent<CheckoutComputeFinalPricePayload> {
-  constructor(price: number, vatNumber: string, countryCode: string) {
-    super(
-      CHECKOUT_EVENTS.COMPUTE_FINAL_PRICE, // Event type
-      { price, vatNumber, countryCode }    // Event payload
-    );
-  }
-
-  // Read-only properties use getPayload()
-  getVatNumber(): string {
-    return this.getPayload().vatNumber;
-  }
-
-  getCountryCode(): string {
-    return this.getPayload().countryCode;
-  }
-
-  // Writable properties use getWritablePayload()
-  getPrice(): number {
-    return this.getWritablePayload().price;
-  }
-
-  // Setter method for modifying price
-  setPrice(price: number): this {
-    this.getWritablePayload().price = price;
-    return this;
-  }
-}
-
-// Usage
-const computeFinalPriceEvent = new CheckoutComputeFinalPriceEvent(42, 'FR01000000158', 'FR');
-
-console.log(computeFinalPriceEvent.getPrice()); // 42
-computeFinalPriceEvent.setPrice(38);
-console.log(computeFinalPriceEvent.getPrice()); // 38
+}>()('@checkout/CHECKOUT_EVENTS/COMPUTE_FINAL_PRICE', { writable: ['price'] }) {}
 ```
+
+**JavaScript**
+```js
+import { defineEvent } from '@alliage/lifecycle';
+
+export class CheckoutComputeFinalPriceEvent extends defineEvent()(
+  '@checkout/CHECKOUT_EVENTS/COMPUTE_FINAL_PRICE',
+  { writable: ['price'] },
+) {}
+```
+
+The class gets:
+
+- a constructor taking the payload: `new CheckoutComputeFinalPriceEvent({ price, vatNumber, countryCode })`
+- one getter per field of the payload: `getPrice()`, `getVatNumber()`, `getCountryCode()`
+- one chainable setter per field listed in `writable`: `setPrice(price)`. The other fields are read-only
+- `getType()` and the static `type`, which both return the name of the event
+
+Options:
+
+| Option     | Description                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `writable` | The fields a listener may replace. Each one gets a setter                                                                                      |
+| `frozen`   | The fields whose value must not be changed in place (an array, an object): their getter returns it frozen, and typed as read-only                |
+
+The fields of the payload cannot be optional: declare `field: string | undefined` rather than `field?: string`. The class is an ordinary one, so it can have methods of its own next to the generated accessors.
+
+The name is what the event is emitted under. Prefix it with the name of your module or application (`@checkout/…`) so that it cannot collide with another one, and never change it once it is published.
+
+#### Emitting an event
+
+Give the event to `emit()`. For an event with writable fields, read the values back from the event it returns: that is how a listener changes what your code does next.
+
+```ts
+const event = await eventManager.emit(
+  new CheckoutComputeFinalPriceEvent({ price: 42, vatNumber: 'FR01000000158', countryCode: 'FR' }),
+);
+
+const finalPrice = event.getPrice(); // 38 if a listener called event.setPrice(38)
+```
+
+#### Subscribing by name (deprecated)
+
+Before events had a class of their own, they were subscribed and emitted by name. This still works, without any type checking, and will be removed in a future version:
+
+- `on(eventType: string, listener)` and `emit(eventType: string, ...args)` on the EventManager
+- a map of handlers by event name returned by `getEventHandlers()`: `{ [RUN_EVENTS.RUN]: this.handleRun }`
+- the `AbstractEvent` and `AbstractWritableEvent` classes extended by hand, and their `getParams()` static method
+
+The events of a module that does not provide a class per event yet can only be listened to this way.
 
 ### Events
 
 This module provides its own set of events triggered during different phases of the [Alliage script lifecycle](https://github.com/alliage-framework/framework#how-does-it-work-).
 
-All event-related functionality is available in the `@alliage/lifecycle` module.
+Each event has its own class, which extends the class of its phase. A handler can therefore take the event of one class (`PreRunEvent`) or any event of the phase (`LifeCycleRunEvent`).
 
-#### Types
+```ts
+import { PreInitEvent, PreRunEvent, LifeCycleRunEvent } from '@alliage/lifecycle';
 
-##### Init
+eventManager.on(PreInitEvent, (event) => console.log('Pre init event', event.getContext()));
+
+const logRun = (event: LifeCycleRunEvent) => console.log(event.getType());
+eventManager.on(PreRunEvent, logRun);
+```
+
+#### Init
 
 Init events are triggered before any other events:
 
-**JavaScript**
-```js
-import { INIT_EVENTS } from '@alliage/lifecycle';
+| Class           | Name                    | Description               |
+| --------------- | ----------------------- | ------------------------- |
+| `PreInitEvent`  | `INIT_EVENTS.PRE_INIT`  | Before the initialization |
+| `InitEvent`     | `INIT_EVENTS.INIT`      | Initialization            |
+| `PostInitEvent` | `INIT_EVENTS.POST_INIT` | After initialization      |
 
-// Event listeners
-eventManager.on(INIT_EVENTS.PRE_INIT, (event) => console.log('Pre init event', event));
-eventManager.on(INIT_EVENTS.INIT, (event) => console.log('Init event', event));
-eventManager.on(INIT_EVENTS.POST_INIT, (event) => console.log('Post init event', event));
-```
-
-**TypeScript**
-```ts
-import { INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
-
-// Event listeners
-eventManager.on(INIT_EVENTS.PRE_INIT, (event: LifeCycleInitEvent) => console.log('Pre init event', event));
-eventManager.on(INIT_EVENTS.INIT, (event: LifeCycleInitEvent) => console.log('Init event', event));
-eventManager.on(INIT_EVENTS.POST_INIT, (event: LifeCycleInitEvent) => console.log('Post init event', event));
-```
-
-| Type                    | Event object                              | Description               |
-| ----------------------- | ----------------------------------------- | ------------------------- |
-| `INIT_EVENTS.PRE_INIT`  | [LifeCycleInitEvent](#lifecycleinitevent) | Before the initialization |
-| `INIT_EVENTS.INIT`      | [LifeCycleInitEvent](#lifecycleinitevent) | Initialization            |
-| `INIT_EVENTS.POST_INIT` | [LifeCycleInitEvent](#lifecycleinitevent) | After initialization      |
-
-##### Install
-
-Install events are triggered during the install script:
-
-**JavaScript**
-```js
-import { INSTALL_EVENTS } from '@alliage/lifecycle';
-
-// Event listeners
-eventManager.on(INSTALL_EVENTS.PRE_INSTALL, (event) => console.log('Pre install event', event));
-eventManager.on(INSTALL_EVENTS.INSTALL, (event) => console.log('Install event', event));
-eventManager.on(INSTALL_EVENTS.POST_INSTALL, (event) => console.log('Post install event', event));
-```
-
-**TypeScript**
-```ts
-import { INSTALL_EVENTS, LifeCycleInstallEvent } from '@alliage/lifecycle';
-
-// Event listeners
-eventManager.on(INSTALL_EVENTS.PRE_INSTALL, (event: LifeCycleInstallEvent) => console.log('Pre install event', event));
-eventManager.on(INSTALL_EVENTS.INSTALL, (event: LifeCycleInstallEvent) => console.log('Install event', event));
-eventManager.on(INSTALL_EVENTS.POST_INSTALL, (event: LifeCycleInstallEvent) => console.log('Post install event', event));
-```
-
-| Type                          | Event object                                    | Description               |
-| ----------------------------- | ----------------------------------------------- | ------------------------- |
-| `INSTALL_EVENTS.PRE_INSTALL`  | [LifeCycleInstallEvent](#lifecycleinstallevent) | Before the install script |
-| `INSTALL_EVENTS.INSTALL`      | [LifeCycleInstallEvent](#lifecycleinstallevent) | During install script     |
-| `INSTALL_EVENTS.POST_INSTALL` | [LifeCycleInstallEvent](#lifecycleinstallevent) | After the install script  |
-
-##### Build
-
-Build events are triggered during the build script:
-
-**JavaScript**
-```js
-import { BUILD_EVENTS } from '@alliage/lifecycle';
-
-// Event listeners
-eventManager.on(BUILD_EVENTS.PRE_BUILD, (event) => console.log('Pre build event', event));
-eventManager.on(BUILD_EVENTS.BUILD, (event) => console.log('Build event', event));
-eventManager.on(BUILD_EVENTS.POST_BUILD, (event) => console.log('Post build event', event));
-```
-
-**TypeScript**
-```ts
-import { BUILD_EVENTS, LifeCycleBuildEvent } from '@alliage/lifecycle';
-
-// Event listeners
-eventManager.on(BUILD_EVENTS.PRE_BUILD, (event: LifeCycleBuildEvent) => console.log('Pre build event', event));
-eventManager.on(BUILD_EVENTS.BUILD, (event: LifeCycleBuildEvent) => console.log('Build event', event));
-eventManager.on(BUILD_EVENTS.POST_BUILD, (event: LifeCycleBuildEvent) => console.log('Post build event', event));
-```
-
-| Type                      | Event object                                | Description         |
-| ------------------------- | ------------------------------------------- | ------------------- |
-| `BUILD_EVENTS.PRE_BUILD`  | [LifeCycleBuildEvent](#lifecyclebuildevent) | Before build script |
-| `BUILD_EVENTS.BUILD`      | [LifeCycleBuildEvent](#lifecyclebuildevent) | During build script |
-| `BUILD_EVENTS.POST_BUILD` | [LifeCycleBuildEvent](#lifecyclebuildevent) | After build script  |
-
-##### Run
-
-Run events are triggered during the run script:
-
-**JavaScript**
-```js
-import { RUN_EVENTS } from '@alliage/lifecycle';
-
-// Event listeners
-eventManager.on(RUN_EVENTS.PRE_RUN, (event) => console.log('Pre run event', event));
-eventManager.on(RUN_EVENTS.RUN, (event) => console.log('Run event', event));
-eventManager.on(RUN_EVENTS.POST_RUN, (event) => console.log('Post run event', event));
-```
-
-**TypeScript**
-```ts
-import { RUN_EVENTS, LifeCycleRunEvent } from '@alliage/lifecycle';
-
-// Event listeners
-eventManager.on(RUN_EVENTS.PRE_RUN, (event: LifeCycleRunEvent) => console.log('Pre run event', event));
-eventManager.on(RUN_EVENTS.RUN, (event: LifeCycleRunEvent) => console.log('Run event', event));
-eventManager.on(RUN_EVENTS.POST_RUN, (event: LifeCycleRunEvent) => console.log('Post run event', event));
-```
-
-| Type                  | Event object                            | Description       |
-| --------------------- | --------------------------------------- | ----------------- |
-| `RUN_EVENTS.PRE_RUN`  | [LifeCycleRunEvent](#lifecyclerunevent) | Before run script |
-| `RUN_EVENTS.RUN`      | [LifeCycleRunEvent](#lifecyclerunevent) | During run script |
-| `RUN_EVENTS.POST_RUN` | [LifeCycleRunEvent](#lifecyclerunevent) | After run script  |
-
-#### Classes
-
-##### LifeCycleInitEvent
-
-This is the event object received in any `INIT_EVENTS` listener.
-
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
-- `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
-- `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
-
-##### LifeCycleInstallEvent
-
-This is the event object received in any `INSTALL_EVENTS` listener.
+They extend `LifeCycleInitEvent`:
 
 - `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
 - `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
 - `getContext(): INITIALIZATION_CONTEXT`: Returns the initialization context (`INITIALIZATION_CONTEXT.INSTALL`, `INITIALIZATION_CONTEXT.BUILD`, or `INITIALIZATION_CONTEXT.RUN`)
 
-##### LifeCycleBuildEvent
+#### Install
 
-This is the event object received in any `BUILD_EVENTS` listener.
+Install events are triggered during the install script:
 
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
-- `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
-- `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
+| Class              | Name                          | Description               |
+| ------------------ | ----------------------------- | ------------------------- |
+| `PreInstallEvent`  | `INSTALL_EVENTS.PRE_INSTALL`  | Before the install script |
+| `InstallEvent`     | `INSTALL_EVENTS.INSTALL`      | During install script     |
+| `PostInstallEvent` | `INSTALL_EVENTS.POST_INSTALL` | After the install script  |
 
-##### LifeCycleRunEvent
+They extend `LifeCycleInstallEvent`.
 
-This is the event object received in any `RUN_EVENTS` listener.
+#### Build
+
+Build events are triggered during the build script:
+
+| Class            | Name                      | Description         |
+| ---------------- | ------------------------- | ------------------- |
+| `PreBuildEvent`  | `BUILD_EVENTS.PRE_BUILD`  | Before build script |
+| `BuildEvent`     | `BUILD_EVENTS.BUILD`      | During build script |
+| `PostBuildEvent` | `BUILD_EVENTS.POST_BUILD` | After build script  |
+
+They extend `LifeCycleBuildEvent`.
+
+#### Run
+
+Run events are triggered during the run script:
+
+| Class          | Name                  | Description       |
+| -------------- | --------------------- | ----------------- |
+| `PreRunEvent`  | `RUN_EVENTS.PRE_RUN`  | Before run script |
+| `RunEvent`     | `RUN_EVENTS.RUN`      | During run script |
+| `PostRunEvent` | `RUN_EVENTS.POST_RUN` | After run script  |
+
+They extend `LifeCycleRunEvent`.
+
+`LifeCycleInstallEvent`, `LifeCycleBuildEvent` and `LifeCycleRunEvent` have the same methods:
 
 - `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
@@ -479,22 +286,22 @@ The `AbstractLifecycleAwareModule` extends `AbstractModule` to simplify listenin
 You can use it instead of `AbstractModule` when creating your modules by implementing:
 
 - `provides` _(optional)_: The list of what the module brings to the application, each described once as a value: its services ([`defineService`](../di#defineservicename-string-constructor-class-dependencies-dependency)) and its configurations. The services are registered for you before `registerServices()` is called, the configuration files are loaded, and the applications that install the module get their names typed from this list ([typed names](../di#typed-names))
-- `getEventHandlers()`: Returns event listeners mapped to event types
+- `getEventHandlers()`: Returns the list of the events the module listens to, each bound to its handler with `on(EventClass, handler)`. The handler receives the event of the class, so one written for another event does not compile
 - `registerServices(serviceContainer: ServiceContainer, env: string)` _(optional)_: Registers services or sets parameters in the service container, for what cannot be listed in `provides` (a service that depends on the environment, for example). What is registered here has no typed name in the applications
 
 **JavaScript**
 ```js
-import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, InitEvent, RunEvent, on } from '@alliage/lifecycle';
 import { defineService } from '@alliage/di';
 import { MyService } from './MyService.js';
 
 export default class MyModule extends AbstractLifeCycleAwareModule {
   // Subscribe to events
   getEventHandlers() {
-    return {
-      [INIT_EVENTS.INIT]: this.handleInit,
-      [RUN_EVENTS.RUN]: this.handleRun,
-    };
+    return [
+      on(InitEvent, this.handleInit),
+      on(RunEvent, this.handleRun),
+    ];
   }
 
   // Register services
@@ -512,27 +319,27 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
 
 **TypeScript**
 ```ts
-import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS, LifeCycleInitEvent, LifeCycleRunEvent } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, InitEvent, RunEvent, on } from '@alliage/lifecycle';
 import { defineService } from '@alliage/di';
 import { MyService } from './MyService.js';
 
 export default class MyModule extends AbstractLifeCycleAwareModule {
   // Subscribe to events
   getEventHandlers() {
-    return {
-      [INIT_EVENTS.INIT]: this.handleInit,
-      [RUN_EVENTS.RUN]: this.handleRun,
-    };
+    return [
+      on(InitEvent, this.handleInit),
+      on(RunEvent, this.handleRun),
+    ];
   }
 
   // Register services
   provides = [defineService('my_service', MyService)];
 
-  handleInit = (event: LifeCycleInitEvent): void => {
+  handleInit = (event: InitEvent): void => {
     // Handle initialization
   };
 
-  handleRun = (event: LifeCycleRunEvent): void => {
+  handleRun = (event: RunEvent): void => {
     // Handle run
   };
 }

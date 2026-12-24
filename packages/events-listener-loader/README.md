@@ -64,25 +64,24 @@ To create an event listener, you need to:
 ```js
 // my-events-listener.js
 import { AbstractEventsListener } from '@alliage/events-listener-loader';
-import { RUN_EVENTS } from '@alliage/lifecycle';
-import { PROCESS_EVENTS } from '@alliage/process-manager';
+import { on, PreRunEvent, PostBuildEvent } from '@alliage/lifecycle';
 import { Service } from '@alliage/service-loader';
 
 class MyEventsListener extends AbstractEventsListener {
   getEventHandlers() {
-    return {
-      [RUN_EVENTS.PRE_RUN]: this.handlePreRun,
-      [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
-    };
+    return [
+      on(PreRunEvent, this.handlePreRun),
+      on(PostBuildEvent, this.handlePostBuild),
+    ];
   }
 
-  handlePreRun() {
-    process.stdout.write('Test pre run\n');
-  }
+  handlePreRun = (event) => {
+    process.stdout.write(`Test pre run (${event.getEnv()})\n`);
+  };
 
-  handlePostTerminate() {
-    process.stdout.write('Test post terminate\n');
-  }
+  handlePostBuild = () => {
+    process.stdout.write('Test post build\n');
+  };
 }
 
 export default Service('my_events_listener')(MyEventsListener);
@@ -91,43 +90,66 @@ export default Service('my_events_listener')(MyEventsListener);
 ### TypeScript Example
 
 ```ts
-import { AbstractEventsListener, EventHandlers } from '@alliage/events-listener-loader';
-import { RUN_EVENTS, AbstractEvent } from '@alliage/lifecycle';
-import { PROCESS_EVENTS } from '@alliage/process-manager';
+import { AbstractEventsListener } from '@alliage/events-listener-loader';
+import { on, PreRunEvent, PostBuildEvent } from '@alliage/lifecycle';
 import { Service } from '@alliage/service-loader';
 
 @Service('my_events_listener')
 export default class MyEventsListener extends AbstractEventsListener {
-  getEventHandlers(): EventHandlers {
+  getEventHandlers() {
+    return [
+      on(PreRunEvent, this.handlePreRun),
+      // The event is inferred from the class
+      on(PostBuildEvent, (event) => {
+        process.stdout.write(`Test post build (${event.getEnv()})\n`);
+      }),
+    ];
+  }
+
+  handlePreRun = (event: PreRunEvent): void => {
+    process.stdout.write(`Test pre run (${event.getEnv()})\n`);
+  };
+}
+```
+
+The `getEventHandlers()` method returns a list of bindings, each created with `on(EventClass, handler)`:
+- `EventClass` is the class of the event you want to listen to
+- `handler` is the function to call when that event occurs. It receives the event, typed from the class: a handler written for another event does not compile
+
+Each handler can be synchronous or asynchronous. Write the handlers as arrow function properties (as above) when they use `this`.
+
+### Listening by event name (deprecated)
+
+`getEventHandlers()` can still return an object whose keys are event names and whose values are the handlers. Nothing is type-checked in this form, and it will be removed in a future version. It is the only way to listen to the events of a module that does not provide a class per event yet:
+
+```ts
+import { AbstractEventsListener } from '@alliage/events-listener-loader';
+import { PROCESS_EVENTS, PostTerminateEvent } from '@alliage/process-manager';
+import { Service } from '@alliage/service-loader';
+
+@Service('my_process_events_listener')
+export default class MyProcessEventsListener extends AbstractEventsListener {
+  getEventHandlers() {
     return {
-      [RUN_EVENTS.PRE_RUN]: this.handlePreRun,
       [PROCESS_EVENTS.POST_TERMINATE]: this.handlePostTerminate,
     };
   }
 
-  handlePreRun(): void {
-    process.stdout.write('Test pre run\n');
-  }
-
-  handlePostTerminate(): void {
+  handlePostTerminate = (event: PostTerminateEvent): void => {
     process.stdout.write('Test post terminate\n');
-  }
+  };
 }
 ```
 
-The `getEventHandlers()` method should return an object where:
-- Keys are the event names you want to listen for
-- Values are the handler functions to call when those events occur
-
-Each handler function receives the event object as a parameter and can be synchronous or asynchronous.
+A listener returns one form or the other, not a mix of both.
 
 ## Limitations
 
 Since event listeners are loaded during the application's initialization phase, you cannot listen to events that occur during this phase. Attempting to listen to initialization events will throw an error.
 
 The following initialization events are not available for listening:
-- `INIT_EVENTS.PRE_INIT`
-- `INIT_EVENTS.INIT`
-- `INIT_EVENTS.POST_INIT`
+- `PreInitEvent` (`INIT_EVENTS.PRE_INIT`)
+- `InitEvent` (`INIT_EVENTS.INIT`)
+- `PostInitEvent` (`INIT_EVENTS.POST_INIT`)
 
-`RUN_EVENTS.POST_RUN` can be listened to, but it is not reached in an application that runs a process with [@alliage/process-manager](../process-manager): that module ends the command as soon as the process is terminated, so that the exit code reflects its result. To act when the application stops, listen to `PROCESS_EVENTS.POST_TERMINATE`, as in the examples above.
+`PostRunEvent` can be listened to, but it is not reached in an application that runs a process with [@alliage/process-manager](../process-manager): that module ends the command as soon as the process is terminated, so that the exit code reflects its result. To act when the application stops, listen to `PROCESS_EVENTS.POST_TERMINATE`, as in the example above.

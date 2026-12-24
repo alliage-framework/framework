@@ -68,6 +68,8 @@ describe('Application scenario', () => {
         '@lifecycle/INSTALL_EVENTS/PRE_INSTALL',
         '@lifecycle/INSTALL_EVENTS/INSTALL',
         '@lifecycle/INSTALL_EVENTS/POST_INSTALL',
+        // An events listener bound to the class of the event
+        '@lifecycle/INSTALL_EVENTS/POST_INSTALL (events listener, env: production)',
       ]);
     });
 

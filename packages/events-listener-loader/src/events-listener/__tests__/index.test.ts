@@ -9,7 +9,7 @@ describe('events-listener-loader/events-listener', () => {
 
     describe('#getEventHandlers', () => {
       it('should not listen to any events by default', () => {
-        expect(eventsListener.getEventHandlers()).toEqual({});
+        expect(eventsListener.getEventHandlers()).toEqual([]);
       });
     });
   });

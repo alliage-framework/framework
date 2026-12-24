@@ -8,11 +8,19 @@ import {
 import { defineService, ServiceContainer } from '@alliage/di';
 
 import {
-  LifeCycleInitEvent,
   LifeCycleEventPayload,
-  LifeCycleInstallEvent,
-  LifeCycleBuildEvent,
-  LifeCycleRunEvent,
+  PreInitEvent,
+  InitEvent,
+  PostInitEvent,
+  PreInstallEvent,
+  InstallEvent,
+  PostInstallEvent,
+  PreBuildEvent,
+  BuildEvent,
+  PostBuildEvent,
+  PreRunEvent,
+  RunEvent,
+  PostRunEvent,
 } from './events.js';
 import { EventManager } from './event-manager.js';
 
@@ -45,13 +53,9 @@ export default class LifecyleModule extends AbstractModule {
   };
 
   private async emitInitEvents(context: INITIALIZATION_CONTEXT, payload: LifeCycleEventPayload) {
-    const eventParamsCreator = LifeCycleInitEvent.getParamsCreator({
-      ...payload,
-      context,
-    });
-    await this.eventManager.emit(...eventParamsCreator.createPreInit());
-    await this.eventManager.emit(...eventParamsCreator.createInit());
-    await this.eventManager.emit(...eventParamsCreator.createPostInit());
+    await this.eventManager.emit(new PreInitEvent({ ...payload, context }));
+    await this.eventManager.emit(new InitEvent({ ...payload, context }));
+    await this.eventManager.emit(new PostInitEvent({ ...payload, context }));
     this.serviceContainer.freeze();
   }
 
@@ -67,30 +71,27 @@ export default class LifecyleModule extends AbstractModule {
     const payload = this.buildEventPayload(args, env);
     await this.emitInitEvents(INITIALIZATION_CONTEXT.INSTALL, payload);
 
-    const eventParamsCreator = LifeCycleInstallEvent.getParamsCreator(payload);
-    await this.eventManager.emit(...eventParamsCreator.createPreInstall());
-    await this.eventManager.emit(...eventParamsCreator.createInstall());
-    await this.eventManager.emit(...eventParamsCreator.createPostInstall());
+    await this.eventManager.emit(new PreInstallEvent(payload));
+    await this.eventManager.emit(new InstallEvent(payload));
+    await this.eventManager.emit(new PostInstallEvent(payload));
   };
 
   onBuild = async (args: Arguments, env: string) => {
     const payload = this.buildEventPayload(args, env);
     await this.emitInitEvents(INITIALIZATION_CONTEXT.BUILD, payload);
 
-    const eventParamsCreator = LifeCycleBuildEvent.getParamsCreator(payload);
-    await this.eventManager.emit(...eventParamsCreator.createPreBuild());
-    await this.eventManager.emit(...eventParamsCreator.createBuild());
-    await this.eventManager.emit(...eventParamsCreator.createPostBuild());
+    await this.eventManager.emit(new PreBuildEvent(payload));
+    await this.eventManager.emit(new BuildEvent(payload));
+    await this.eventManager.emit(new PostBuildEvent(payload));
   };
 
   onRun = async (args: Arguments, env: string) => {
     const payload = this.buildEventPayload(args, env);
     await this.emitInitEvents(INITIALIZATION_CONTEXT.RUN, payload);
 
-    const eventParamsCreator = LifeCycleRunEvent.getParamsCreator(payload);
-    await this.eventManager.emit(...eventParamsCreator.createPreRun());
-    await this.eventManager.emit(...eventParamsCreator.createRun());
-    await this.eventManager.emit(...eventParamsCreator.createPostRun());
+    await this.eventManager.emit(new PreRunEvent(payload));
+    await this.eventManager.emit(new RunEvent(payload));
+    await this.eventManager.emit(new PostRunEvent(payload));
   };
 }
 
