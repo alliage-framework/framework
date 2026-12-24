@@ -49,6 +49,66 @@ describe('lifecycle/event-manager', () => {
       });
     });
 
+    describe('unsubscribing', () => {
+      const createListeners = (eventManager: EventManager, names: string[], calls: string[]) =>
+        names.map((name) => eventManager.on('event', () => void calls.push(name)));
+
+      it('should remove each listener, whatever was unsubscribed before', async () => {
+        const eventManager = new EventManager();
+        const calls: string[] = [];
+        const [unsubscribeA, unsubscribeB] = createListeners(eventManager, ['A', 'B', 'C'], calls);
+
+        unsubscribeA();
+        unsubscribeB();
+        await eventManager.emit('event');
+
+        expect(calls).toEqual(['C']);
+      });
+
+      it('should not remove anything else when called twice', async () => {
+        const eventManager = new EventManager();
+        const calls: string[] = [];
+        const [unsubscribeA] = createListeners(eventManager, ['A', 'B'], calls);
+
+        unsubscribeA();
+        unsubscribeA();
+        await eventManager.emit('event');
+
+        expect(calls).toEqual(['B']);
+      });
+
+      it('should only remove its own subscription of a listener subscribed twice', async () => {
+        const eventManager = new EventManager();
+        const calls: string[] = [];
+        const listener = () => void calls.push('twice');
+
+        eventManager.on('event', listener);
+        eventManager.on('event', () => void calls.push('between'));
+        const unsubscribeSecond = eventManager.on('event', listener);
+
+        unsubscribeSecond();
+        unsubscribeSecond();
+        await eventManager.emit('event');
+
+        expect(calls).toEqual(['twice', 'between']);
+      });
+
+      it('should still call the other listeners when one unsubscribes itself while called', async () => {
+        const eventManager = new EventManager();
+        const calls: string[] = [];
+        const unsubscribeOnce = eventManager.on('event', () => {
+          calls.push('once');
+          unsubscribeOnce();
+        });
+        createListeners(eventManager, ['A', 'B'], calls);
+
+        await eventManager.emit('event');
+        await eventManager.emit('event');
+
+        expect(calls).toEqual(['once', 'A', 'B', 'A', 'B']);
+      });
+    });
+
     describe('#on / #emit with events', () => {
       class FirstEvent extends defineEvent<{ calls: string[] }>()('@dummy/EVENTS/FIRST') {}
       class SecondEvent extends defineEvent<{ calls: string[] }>()('@dummy/EVENTS/SECOND') {}

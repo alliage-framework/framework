@@ -21,9 +21,16 @@ export class EventManager {
     const type = typeof target === 'string' ? target : target.type;
     const listeners = this.events[type] ?? [];
     this.events[type] = listeners;
-    const index = listeners.push(listener ?? ((target as EventBinding).listener as AnyListener)) - 1;
+    const subscribed = listener ?? ((target as EventBinding).listener as AnyListener);
+    // One function per subscription: what is removed is this subscription, wherever the others
+    // have moved it to, and not another subscription of the same listener
+    const subscription: AnyListener = (...args) => subscribed(...args);
+    listeners.push(subscription);
     return () => {
-      listeners.splice(index, 1);
+      const index = listeners.indexOf(subscription);
+      if (index !== -1) {
+        listeners.splice(index, 1);
+      }
     };
   }
 
@@ -40,7 +47,8 @@ export class EventManager {
   async emit(target: AbstractEvent<unknown> | string, ...args: unknown[]): Promise<unknown> {
     const [type, params] =
       typeof target === 'string' ? [target, args] : [target.getType() as string, [target]];
-    for (const listener of this.events[type] ?? []) {
+    // A copy: a listener that unsubscribes while it is called must not make the next one skipped
+    for (const listener of [...(this.events[type] ?? [])]) {
       await listener(...params);
     }
     return typeof target === 'string' ? undefined : target;
