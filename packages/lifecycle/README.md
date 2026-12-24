@@ -125,7 +125,7 @@ In the TypeScript code of an application, `service('event_manager')` works as we
 
 The EventManager's API is similar to `EventEmitter` but allows for async listeners that execute sequentially. An event is an object, and its class is what you subscribe with:
 
-- `on(EventClass, listener)`: Subscribes a listener to a class of events and returns an unsubscribe function. The listener receives the event, typed from the class
+- `on(EventClass, listener)`: Subscribes a listener to a class of events and returns an unsubscribe function. The listener receives the event, typed from the class. The unsubscribe function can be called from a listener: the listeners of the event being emitted are all still called, and the change applies from the next emission
 - `on(binding)`: Subscribes a binding created by the [`on()` helper](#abstractlifecycleawaremodule)
 - `emit(event)`: Calls the listeners of the event one after the other, then returns the event
 

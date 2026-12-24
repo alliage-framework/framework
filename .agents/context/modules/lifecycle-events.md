@@ -18,6 +18,13 @@ order, then returns the event. Since modules are loaded in dependency order, a
 module's listeners run after those of the modules it depends on. A listener
 that throws stops the emission.
 
+Unsubscribing removes that one subscription and nothing else, however many
+times the function is called and whatever was unsubscribed before: each
+subscription is stored as a function of its own, never found by a position
+remembered at subscription. `emit` goes through a copy of the listeners, so a
+listener may unsubscribe (itself included) while it is called: the emission
+under way still calls everything that was subscribed when it started.
+
 Nothing maps names to types: the listener is typed from the class it is
 subscribed with (`EventListener<InstanceType<C>>`), so there is no registry to
 fill, no `declare module` block and no generated file, unlike the names of the
