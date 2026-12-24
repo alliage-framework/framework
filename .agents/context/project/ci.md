@@ -45,6 +45,18 @@ repository is covered by its pushes; one from a fork is not.
 The Release workflow pushes a commit and tags to the branch with the workflow's
 own token; branch protection on `beta` must allow it.
 
+Two rules for these files:
+
+- **Actions are pinned to an exact version** (`uses: actions/checkout@v4.4.0`),
+  not to a major one (`@v4`), which moves with every release of the action:
+  these jobs hold the npm token, a token that can push, and the website's
+  deploy key, so what runs in them changes when this repository says so. A
+  version tag is readable but can still be moved by the action's owner; a
+  commit SHA is the stricter choice if that ever matters more.
+- **A secret is given to the step that needs it** (`env` of the step), never
+  to the whole job: installing the dependencies runs code from outside the
+  repository.
+
 ## Related
 
 - [project/releasing.md](/.agents/context/project/releasing.md)
