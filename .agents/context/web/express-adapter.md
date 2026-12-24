@@ -32,8 +32,7 @@ behaviour:
 4. a handler answering `404 Not found` and emitting `NOT_FOUND` when no route
    matched;
 5. the `POST_CONTROLLER` middlewares;
-6. a last handler that ends the response, emits `POST_REQUEST` and forgets the
-   request.
+6. a last handler that ends the response and emits `POST_REQUEST`.
 
 Things that are easy to break:
 
