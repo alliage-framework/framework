@@ -22,13 +22,16 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
 
    | The test is about | Suite |
    |---|---|
-   | core modules together | `integration-tests/core` |
+   | installing modules | `integration-tests/core`, `main-scenario` |
+   | the framework or core modules at run or build time | `integration-tests/core`, `application-scenario` |
    | `webserver` / `webserver-express` | `integration-tests/web` |
    | `rest-api` or `typescript` alone | the package's own `integration-tests/` |
    | another single package | create `packages/<name>/integration-tests/`, copying the layout and `vitest.config.ts` of `packages/typescript/integration-tests`, and add a `test:integration` script to the package |
 
-2. **Extend a scenario or add one.** Prefer adding a case to the existing
-   `main-scenario` — each scenario costs an application start. A new scenario
+2. **Extend a scenario or add one.** Prefer adding a case to an existing
+   scenario — a new one is another application to keep working. A test that
+   needs another configuration, or a file that breaks the application, writes
+   it in the sandbox for its own duration with `withFile()`. A new scenario
    is a sibling directory containing `index.test.ts`,
    `alliage-sandbox-config.json`, `src/`, `config/` and a minimal
    `package.json` with `"type": "module"`.
@@ -40,7 +43,11 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
      installing them; their config files must then be in the scenario's
      `config/`;
    - `linkModules` only for an in-package suite linking the package itself
-     (`"@alliage/<name>": "<projectRoot>"`).
+     (`"@alliage/<name>": "<projectRoot>"`);
+   - for a module of the application itself, or one limited to some
+     environments, an `alliage-modules.json` in the scenario, listed in
+     `copyFiles`
+     ([why](/.agents/context/sandbox/sandbox.md#a-scenario)).
 4. **Dependencies.** Every module the scenario loads or imports must be a
    `devDependency` (`workspace:^`) of the suite's `package.json` — the package
    itself for an in-package suite — plus any third-party library the scenario
@@ -48,20 +55,29 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
 5. **Write the test.**
 
    ```ts
+   import { execute } from '../../helpers.js'; // integration-tests/helpers.ts
+
    const sandbox = new Sandbox({ scenarioPath: __dirname });
    beforeAll(() => sandbox.init());
    afterAll(() => sandbox.clear());
 
    it('runs the process', async () => {
-     let output = '';
-     const { process: child, waitCompletion } = sandbox.run(['main', '--env=development']);
-     child.stdout!.on('data', (data) => (output += data));
-     await waitCompletion();
-     expect(output).toEqual('Hello\n');
+     const { stdout, exitCode } = await execute(sandbox, 'run', ['main', '--env=development']);
+     expect(stdout).toEqual('Hello\n');
+     expect(exitCode).toBe(0);
    });
    ```
 
-   - `waitCompletion()` never rejects: assert on output, files or exit code.
+   - `execute()` never rejects: assert on output, files or exit code. Use
+     `sandbox.run()` directly only for a process the test must talk to while
+     it runs; then wait for its `close` event, and send signals to the pid
+     the application writes
+     ([traps](/.agents/context/project/testing.md#integration-tests)).
+   - To assert on an order, make the scenario write it: the `trace()` helper
+     of `integration-tests/core/application-scenario` and `traces()`.
+   - A defect the scenario runs into is fixed or listed, never pinned by an
+     assertion
+     ([why](/.agents/context/project/testing.md#what-they-deliberately-do-not-assert)).
    - Always `clear()` in `afterAll`, or links stay in `node_modules`.
    - Output assertions must not depend on colors or on the machine (paths,
      loopback address form, ports — let `WebserverSandbox` pick the port).

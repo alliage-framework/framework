@@ -1,0 +1,11 @@
+{
+  "name": "invalid-module",
+  "version": "1.0.0",
+  "alliageManifest": {
+    "type": "plugin",
+    "dependencies": [],
+    "installationProcedures": {
+      "unknownProcedure": true
+    }
+  }
+}

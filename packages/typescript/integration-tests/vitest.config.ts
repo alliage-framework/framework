@@ -7,5 +7,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/.alliage-sandboxes/**'],
     environment: 'node',
     globals: true,
+    // A test starts the application or the compiler, sometimes both
+    testTimeout: 20000,
   },
 });

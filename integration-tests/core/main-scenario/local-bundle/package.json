@@ -1,0 +1,8 @@
+{
+  "name": "local-bundle",
+  "version": "1.0.0",
+  "alliageManifest": {
+    "type": "compound",
+    "dependencies": ["./local-module"]
+  }
+}

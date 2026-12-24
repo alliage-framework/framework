@@ -19,6 +19,7 @@
     "@alliage/parameters-loader": "workspace:^",
     "@alliage/process-manager": "workspace:^",
     "@alliage/sandbox": "workspace:^",
-    "@alliage/service-loader": "workspace:^"
+    "@alliage/service-loader": "workspace:^",
+    "zod": "^4.6.7"
   }
 }

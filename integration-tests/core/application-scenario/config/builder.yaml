@@ -1,0 +1,10 @@
+tasks:
+  - name: write-file
+    description: Write the marker
+    params:
+      path: 'build/{ENV}/marker.txt'
+      content: 'built for {ENV}'
+  - name: shell
+    description: List the build directory
+    params:
+      cmd: 'ls build/{ENV} > build/listing.txt'
