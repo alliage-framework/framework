@@ -61,3 +61,5 @@ export class ShellTask extends AbstractTask<typeof paramsSchema> {
     });
   }
 }
+
+export * from './events.js';

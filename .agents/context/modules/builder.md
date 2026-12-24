@@ -44,7 +44,7 @@ name is an `UnknownTaskError` listing the available ones. `BEFORE_ALL_TASKS`
 Tasks run sequentially and a failing one stops the build.
 
 Built-in: `shell` (`params.cmd`), which also emits `BEFORE_RUN`, `SUCCESS` and
-`ERROR` events. Other modules contribute tasks by registering a service:
+`ERROR` events (`BUILDER_SHELL_TASK_EVENTS`, exported with their classes). Other modules contribute tasks by registering a service:
 `typescript` ([typescript](/.agents/context/modules/typescript.md)).
 
 ## Parameters
