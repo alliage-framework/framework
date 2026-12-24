@@ -8,6 +8,10 @@ sidebar_position: 10
 
 **The solution**: Create your own events that other services can listen to, making your services as extensible as the framework itself.
 
+:::info[The concept behind this step]
+[Events](../concepts/events.md#emitting-your-own-events) explains what makes a good event, and when to prefer an event to a dependency.
+:::
+
 ## Understanding custom event design
 
 We'll modify the MessageFactory to emit events when it creates messages. This allows other services to react to message creation without the MessageFactory needing to know about them.

@@ -8,6 +8,10 @@ sidebar_position: 7
 
 **How Alliage helps**: When your code uses dependency injection properly, testing becomes natural because you can easily provide test doubles.
 
+:::info[The concept behind this step]
+[Testing](../concepts/testing.md#unit-tests) explains why Alliage classes need no framework to be tested.
+:::
+
 ## Testing business logic in isolation
 
 Let's create a unit test for our MessageFactory. Create `src/services/__tests__/message-factory.test.ts`:

@@ -7,6 +7,10 @@ title: 'Integrating with an API'
 
 Create a dedicated service to fetch real meal data from TheMealDB API and integrate it with dependency injection.
 
+:::info[The concept behind this step]
+This step relies on [services](../concepts/services.md) and on [configuration](../concepts/configuration.md).
+:::
+
 ## Update configuration
 
 First, add the external API URL to your application configuration:

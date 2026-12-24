@@ -8,6 +8,10 @@ sidebar_position: 11
 
 **The solution**: Writable events that allow controlled modification of data as it passes through the system.
 
+:::info[The concept behind this step]
+[Events](../concepts/events.md#events-that-can-be-changed) explains how a listener changes what the emitter does next.
+:::
+
 ## Understanding writable events
 
 Writable events let listeners modify the event payload before it returns to the original caller. This creates a pipeline where multiple services can transform data in sequence.

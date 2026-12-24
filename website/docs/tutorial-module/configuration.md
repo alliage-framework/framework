@@ -6,6 +6,10 @@ sidebar_position: 3
 
 In this section, we'll add configuration capabilities to our module. This will allow users to customize MongoDB connection settings in their Alliage applications.
 
+:::info[The concept behind this step]
+[Configuration](../concepts/configuration.md) shows the same mechanism from the point of view of an application, and [Modules](../concepts/modules.md#adding-a-module) what happens when a module is installed.
+:::
+
 ## Installing dependencies
 
 First, let's install the required dependencies:
@@ -126,8 +130,7 @@ The `alliageManifest` section in `package.json` is a crucial part of any Alliage
     ],
     "installationProcedures": {
       "copyFiles": [
-        "base-files/config.yaml",
-        "config/mongodb.yaml"
+        ["base-files/config.yaml", "config/mongodb.yaml"]
       ]
     }
   }
@@ -147,10 +150,11 @@ The `alliageManifest` section in `package.json` is a crucial part of any Alliage
      - `@alliage/di`: For dependency injection capabilities
      - `@alliage/lifecycle`: For lifecycle event handling
      - `@alliage/config-loader`: For configuration management
+   - A module goes in this list as soon as yours uses its services, listens to its events or needs its configuration loaded. We will add one more in the next section.
 
 3. **`installationProcedures`**
    - Defines actions to perform when your module is installed
-   - The `copyFiles` array specifies files to copy into the user's project
+   - The `copyFiles` array lists the files to copy into the user's project, as `[from, to]` pairs
    - Files are copied from your module's package to the user's project structure
    - In our example:
      - `base-files/config.yaml` → `config/mongodb.yaml`: Provides default configuration

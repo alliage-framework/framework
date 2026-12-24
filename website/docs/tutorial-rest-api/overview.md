@@ -31,6 +31,10 @@ This tutorial demonstrates **real-world Alliage development** including:
 - **📖 Documentation generation** - Automatic OpenAPI specs from your contracts
 - **⚙️ Configuration management** - Environment-based configuration for different contexts
 
+## Before you start
+
+This tutorial builds on the ideas of the [CLI tutorial](../tutorial/overview.md) (services, configuration, testing) and adds the web layer. [Web applications](../concepts/web.md) explains the modules involved; reading it first will make every step of this tutorial predictable.
+
 ## Prerequisites
 
 - **Node.js 22+** installed

@@ -19,10 +19,10 @@ In this tutorial, we will:
 ## Prerequisites
 
 Before starting this tutorial, make sure you have:
-- Node.js installed (version 16 or higher)
+- Node.js installed (version 22 or higher)
 - Basic understanding of TypeScript
 - MongoDB installed locally or Docker to run MongoDB in a container
-- Basic understanding of the Alliage framework concepts
+- The Alliage concepts, in particular [Modules](../concepts/modules.md), [Scripts and the lifecycle](../concepts/lifecycle.md) and [Services and dependency injection](../concepts/services.md): a module is written with the same pieces as an application, seen from the other side
 
 ## Project structure
 

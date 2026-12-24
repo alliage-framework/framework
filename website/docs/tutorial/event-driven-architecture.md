@@ -8,6 +8,10 @@ sidebar_position: 9
 
 **The solution**: Event-driven architecture that allows you to add features without modifying existing code.
 
+:::info[The concept behind this step]
+[Events](../concepts/events.md) explains the event manager, how listeners are called and which events exist.
+:::
+
 ## Understanding Alliage's event system
 
 Alliage provides a built-in event system where services can listen to events without being directly coupled to the services that emit them. This allows for clean separation of concerns.

@@ -7,6 +7,10 @@ title: 'Input validation'
 
 Add input validation to ensure your API only accepts valid data with clear, structured error messages.
 
+:::info[The concept behind this step]
+Validation comes from the **contract** of the endpoint: see [Web applications](../concepts/web.md#rest-apis-contracts).
+:::
+
 ## Understanding Alliage validation
 
 Alliage REST API **validates every request against the contract** of its endpoint. This means:

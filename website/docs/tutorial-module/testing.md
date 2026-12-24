@@ -6,6 +6,10 @@ sidebar_position: 5
 
 In this section, we'll set up integration tests to ensure our module works correctly in a real Alliage application environment.
 
+:::info[The concept behind this step]
+[Testing](../concepts/testing.md#integration-tests) explains what the sandbox is and what a scenario contains.
+:::
+
 ## Test structure overview
 
 Our test setup consists of three main parts:
@@ -18,7 +22,7 @@ Our test setup consists of three main parts:
 First, install the required testing dependencies:
 
 ```bash
-npm install --save-dev @alliage/process-manager @alliage/sandbox @alliage/service-loader @types/node tsx vitest
+npm install --save-dev @alliage/sandbox @alliage/service-loader @types/node tsx vitest
 ```
 
 Add a test script to your `package.json`:
