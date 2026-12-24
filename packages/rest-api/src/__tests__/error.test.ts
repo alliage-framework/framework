@@ -14,16 +14,5 @@ describe("error", () => {
         message: "Internal error",
       });
     });
-
-    describe("#getData", () => {
-      it("should return the error data", () => {
-        expect(error.getData()).toEqual({
-          code: 500,
-          payload: {
-            message: "Internal error",
-          },
-        });
-      });
-    });
   });
 });

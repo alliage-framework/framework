@@ -30,8 +30,7 @@
     "fs-extra": "^11.3.0"
   },
   "devDependencies": {
-    "@types/fs-extra": "^11.0.4",
-    "glob": "^11.0.1"
+    "@types/fs-extra": "^11.0.4"
   },
   "bugs": {
     "url": "https://github.com/alliage-framework/framework/issues"

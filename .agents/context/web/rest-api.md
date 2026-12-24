@@ -1,6 +1,6 @@
 ---
 name: web-rest-api
-description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, the uncommitted generated schema.'
+description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, the schema of the base specs.'
 ---
 
 # REST API
@@ -110,18 +110,16 @@ in a generator error.
 A path with parameters needs a `params` schema declaring all of them as
 required, or the generation throws: OpenAPI has no optional path parameter.
 
-## The generated OpenAPI schema
+## The schema of the base specs
 
-`src/generated/schemas/v3.1.ts` — the OpenAPI 3.1 meta-schema as a Zod schema
-and its type, used to validate `rest-api-openapi-specs.yaml` — is **not
-committed**. `pnpm --filter @alliage/rest-api download-openapi-schema`
-downloads the JSON schema from `spec.openapis.org`, converts it with
-`quicktype --lang typescript-zod`, then turns every `z.object` into
-`z.looseObject`: a `z.object` would strip the specification extensions
-(`x-…`) from the document. Without it the package
-neither builds nor passes its tests, and nothing builds it automatically; CI
-runs the command before building. Never edit or commit these files, and keep
-the directory out of lint and coverage.
+`src/config/openapi-specs.ts` validates `rest-api-openapi-specs.yaml` with a
+hand-maintained Zod schema of the OpenAPI 3.1 document. It only describes what
+an application writes by hand (`info`, `servers`, `tags`, `security`, path
+items); what the contracts generate is left open (`z.any()`). Every object is a
+`z.looseObject`: a `z.object` would strip the specification extensions (`x-…`)
+from the document. It used to be downloaded from `spec.openapis.org` and
+converted with `quicktype` before each build; the result was 120 lines that
+never changed, so it is now plain source and the package builds offline.
 
 ## Tests
 

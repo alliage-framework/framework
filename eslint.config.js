@@ -15,8 +15,6 @@ export default defineConfig([
       // Not part of the workspace yet
       'dists/**',
       'website/**',
-      // Generated code
-      'packages/rest-api/src/generated/**',
     ],
   },
   { files: ['**/*.{js,mjs,cjs,ts}'], plugins: { js }, extends: ['js/recommended'] },

@@ -75,8 +75,8 @@ it buries the change in the diff.
 One `eslint.config.js` at the root. Test files (`**/__tests__/**`,
 `**/integration-tests/**`) have `no-explicit-any`, `no-unsafe-function-type`,
 `no-require-imports` and `prefer-const` turned off, because the former `core`
-and `web` repositories never linted their tests. Not linted at all: `dists/`,
-`website/` and `packages/rest-api/src/generated/`. Unused variables are allowed
+and `web` repositories never linted their tests. Not linted at all: `dists/`
+and `website/`. Unused variables are allowed
 when prefixed with `_`. In `packages/rest-api`, importing `@orpc/*` is an error
 outside `src/engine/orpc/`
 ([why](/.agents/context/web/rest-api.md#orpc-stays-behind-an-interface)).

@@ -66,8 +66,6 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Generate the OpenAPI schema of @alliage/rest-api
-        run: pnpm --filter @alliage/rest-api download-openapi-schema
       - name: Compute the release options
         id: options
         run: |

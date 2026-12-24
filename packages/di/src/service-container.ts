@@ -32,9 +32,6 @@ interface Service {
 
 type Parameter = string | number | boolean | Parameter[] | { [key: string]: Parameter };
 
-export class ParameterBag extends Map<string, Parameter> {}
-export class ServiceBag extends Map<string, Service> {}
-
 export class ServiceContainerError extends Error {}
 export class AlreadyRegisteredError extends ServiceContainerError {}
 export class AlreadyExistingParameterError extends ServiceContainerError {}
@@ -53,8 +50,8 @@ export class ServiceContainer {
   private isFrozen: boolean;
 
   constructor() {
-    this.serviceBag = new ServiceBag();
-    this.parameterBag = new ParameterBag();
+    this.serviceBag = new Map();
+    this.parameterBag = new Map();
     this.isFrozen = false;
   }
 

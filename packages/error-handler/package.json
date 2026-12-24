@@ -41,7 +41,6 @@
     "chalk": "^5.4.1"
   },
   "devDependencies": {
-    "@alliage/framework": "workspace:^",
-    "json-schema-to-ts": "^3.1.1"
+    "@alliage/framework": "workspace:^"
   }
 }

@@ -42,7 +42,6 @@
   },
   "devDependencies": {
     "@alliage/framework": "workspace:^",
-    "@types/lodash.get": "^4.4.9",
-    "json-schema-to-ts": "^3.1.1"
+    "@types/lodash.get": "^4.4.9"
   }
 }

@@ -30,8 +30,8 @@ service container and event manager — no kernel is started.
   ([the stale-dist trap](/.agents/context/project/commands.md#the-stale-dist-trap)).
 - `packages/webserver` aliases its own name to `src/index.ts` in its Vitest
   config, because some of its tests import `@alliage/webserver`.
-- `packages/rest-api` tests need `src/generated/`, and none of them is
-  type-checked: the typing of its decorator is verified by the `rest` template
+- None of the `packages/rest-api` tests is type-checked: the typing of its
+  decorator is verified by the `rest` template
   ([rest-api](/.agents/context/web/rest-api.md#tests)).
 - `packages/create-app-cli` tests create a real temporary git repository.
 - **Type-level tests** are `*.test-d.ts` files in `__tests__`: Vitest only

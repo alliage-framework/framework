@@ -26,7 +26,6 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && alliage-config-schemas",
     "clean": "rm -rf dist",
     "test:unit": "vitest run",
-    "download-openapi-schema": "sh scripts/download-openapi-schema.sh",
     "test:integration": "vitest run --config ./integration-tests/vitest.config.ts"
   },
   "alliageManifest": {
@@ -68,7 +67,6 @@
     "@types/swagger-ui-dist": "^3.30.5",
     "express": "^5.1.0",
     "js-yaml": "^4.1.0",
-    "quicktype": "^23.2.6",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
     "zod": "^4.6.7"
@@ -80,9 +78,7 @@
     "@orpc/openapi-client": "1.17.4",
     "@orpc/server": "1.17.4",
     "@orpc/zod": "1.17.4",
-    "@types/send": "^0.17.5",
     "path-to-regexp": "^8.2.0",
-    "send": "^1.2.0",
     "swagger-ui-dist": "^5.24.1"
   },
   "peerDependencies": {

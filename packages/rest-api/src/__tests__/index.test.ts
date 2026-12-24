@@ -591,10 +591,7 @@ describe("rest-api", () => {
             .catch((e) => e);
 
           expect(error).toBeInstanceOf(HttpError);
-          expect((error as HttpError<number, unknown>).getData()).toEqual({
-            code: 400,
-            payload: ERRORS,
-          });
+          expect(error).toMatchObject({ code: 400, payload: ERRORS });
 
           expect(listeners.pre).toHaveBeenCalledTimes(1);
           const invalidEvent: RestAPIInvalidRequestEvent =
@@ -799,10 +796,7 @@ describe("rest-api", () => {
             .catch((e) => e);
 
           expect(error).toBeInstanceOf(HttpError);
-          expect((error as HttpError<number, unknown>).getData()).toEqual({
-            code: 502,
-            payload: ERRORS,
-          });
+          expect(error).toMatchObject({ code: 502, payload: ERRORS });
           expect(listeners.invalid).toHaveBeenCalledTimes(1);
           expect(listeners.post).not.toHaveBeenCalled();
         });
