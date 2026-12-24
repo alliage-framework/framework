@@ -29,7 +29,11 @@ Remember what makes this different from other changes: whatever is in
    - double quotes, as the existing template sources use.
 3. **A module added or removed?** Three places per template:
    `package.json` (`dependencies` for runtime modules, `devDependencies` for
-   the `development`-only ones), `alliage-modules.json` (entry with `module`,
+   the `development`-only ones — unless a runtime module lists it in its
+   `deps`, as with `module-installer`: it is then loaded in production and
+   goes in `dependencies`,
+   [why](/.agents/context/architecture/application-anatomy.md#environments)),
+   `alliage-modules.json` (entry with `module`,
    `deps`, `envs` from the module's manifest, and the MD5 of its version as
    `hash`), `alliage-modules.d.ts` (regenerate it with `generateModulesTypes`
    of the built `@alliage/module-installer`, from the new `alliage-modules.json`),

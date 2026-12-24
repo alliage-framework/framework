@@ -322,4 +322,17 @@ tasks:
     expect(development.stdout).toMatch(/^Local module loaded\nTest pre execute\n/);
     expect(production.stdout).toMatch(/^Test pre execute\n/);
   });
+
+  // Last: the entry it adds cannot be imported, which the development environment would do
+  it('should run in production without its development-only modules installed', async () => {
+    writeModules({
+      ...readModules(),
+      'not-installed': { module: 'not-installed', deps: [], envs: ['development'] },
+    });
+
+    const { stdout, exitCode } = await execute(sandbox, 'run', ['dummy-process', 'test']);
+
+    expect(stdout).toContain('Hello Alliage Core ! - test - production\n');
+    expect(exitCode).toEqual(0);
+  });
 });

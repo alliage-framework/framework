@@ -52,8 +52,20 @@ How the kernel uses the file: [kernel](/.agents/context/framework/kernel.md).
 does three things: filters the modules by `envs`, is passed to every handler,
 and becomes the `environment` container parameter. Modules that only make
 sense while developing declare `"environments": ["development"]` in their
-manifest — `builder`, `module-installer` and `typescript` do, which is why
-they are `devDependencies` in the templates.
+manifest — `builder`, `module-installer` and `typescript` do.
+
+A module the environment excludes is not imported
+([scripts](/.agents/context/framework/scripts.md#how-modules-are-imported)),
+so an application starts in production without `builder` and `typescript`
+installed: they are `devDependencies` in the templates. **`module-installer`
+is still loaded in production**, and is therefore one of their `dependencies`:
+the manifests of `service-loader`, `parameters-loader`, `webserver` and
+`rest-api` list it in their dependencies, and a dependency is loaded whatever
+its `envs`
+([kernel](/.agents/context/framework/kernel.md#ordering-and-environments)).
+As a `devDependency` it survived `npm ci --omit=dev`, being a peer dependency
+of those packages, but not `yarn install --production` (Yarn 1), after which
+the application failed on its import.
 
 ## src vs dist
 

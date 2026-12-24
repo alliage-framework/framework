@@ -283,6 +283,10 @@ You can also configure modules in `alliage-modules.json` to load only in specifi
 - `my-dev-module` loads only in `"development"`.
   If `envs` is omitted or empty, the module loads in all environments.
 
+A module that the current environment excludes is not imported at all, so it does not have to be installed: a module limited to `"development"` can be a `devDependency` and be left out of a production install (`npm ci --omit=dev`, `yarn install --production`).
+
+The exception is a module listed in the `deps` of a module that is loaded: it is loaded too, whatever its own `envs`, and must then be installed.
+
 ### Sharing Data Between Modules: The `PrimitiveContainer`
 
 Modules can share data using the `PrimitiveContainer` (the third argument, `container`, in event handlers). It's a simple key-value store.

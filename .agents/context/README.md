@@ -41,7 +41,7 @@ What lives where, which way dependencies point, how the workspace is wired, and 
 | Doc | Summary |
 |---|---|
 | [framework/kernel.md](/.agents/context/framework/kernel.md) | The Kernel: the four events, how modules are ordered and filtered by environment, what init receives, the primitive container and when it freezes. |
-| [framework/scripts.md](/.agents/context/framework/scripts.md) | alliage-scripts: the three scripts, how modules are imported (resolved from the project root), and the Arguments / CommandBuilder / ArgumentsParser helpers every module uses for its CLI. |
+| [framework/scripts.md](/.agents/context/framework/scripts.md) | alliage-scripts: the three scripts, which modules are imported (those of the environment) and how (resolved from the project root), and the Arguments / CommandBuilder / ArgumentsParser helpers every module uses for its CLI. |
 
 ## Modules
 
