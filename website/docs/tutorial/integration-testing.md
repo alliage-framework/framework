@@ -8,6 +8,10 @@ sidebar_position: 8
 
 **The solution**: Integration tests that run your complete application in a controlled environment.
 
+:::info[The concept behind this step]
+[Testing](../concepts/testing.md#integration-tests) explains what the sandbox is and what a scenario contains.
+:::
+
 ## Understanding Alliage's sandbox testing
 
 Alliage provides a sandbox system that can run your entire application as a separate process for testing. This lets you test exactly what users will experience.

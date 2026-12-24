@@ -7,6 +7,10 @@ title: 'Production & customization'
 
 Learn how to build your API for production, understand the build system, and customize your OpenAPI documentation.
 
+:::info[The concept behind this step]
+[Environments and the build](../concepts/environments-and-build.md) explains the `production` environment, the build tasks and the difference between `src/` and `dist/`.
+:::
+
 ## Building for production
 
 When you're ready to deploy your API, Alliage provides a comprehensive build system that prepares your application for production environments.
@@ -19,12 +23,7 @@ Use the build command to compile and optimize your application:
 yarn alliage:build
 ```
 
-This command:
-- **Compiles TypeScript** to optimized JavaScript
-- **Bundles dependencies** for efficient deployment
-- **Creates a deployable package** in the `dist/` directory
-
-The build process creates a `dist/` folder containing everything needed to run your API in production.
+This command runs the tasks of `config/builder.yaml`. With the default configuration, it compiles your TypeScript sources into JavaScript, in the `dist/` directory, which is what the production environment runs.
 
 ### Understanding the build configuration
 

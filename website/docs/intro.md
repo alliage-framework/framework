@@ -1,60 +1,73 @@
 ---
 sidebar_position: 1
+title: Introduction
 ---
 
 # Introduction
 
-Build applications with **proper dependency injection**, **clean architecture**, and **testing built in from the start**.
+Alliage is a **minimalist**, **modular** and **unopinionated** Node.js framework.
 
-## Why Alliage?
+Those three words are easy to write on a home page. This documentation is here to show what they mean in practice, one idea at a time, until you can look at any Alliage application and know exactly what is going on inside it.
 
-Alliage makes **good practices feel natural** instead of burdensome. Get **dependency injection**, **clean architecture**, and **comprehensive testing** as the default approach to development.
+## Alliage in one minute
 
-🎯 **Simple to learn** - No overwhelming patterns or complex setup  
-🏗️ **Clean by design** - Maintainable code becomes automatic  
-🧪 **Testing built-in** - Every piece is independent and easily testable  
-💉 **DI made easy** - All the benefits, none of the complexity  
+Most frameworks come with a set of features and let you configure them. Alliage starts from the other end:
 
-## Step-by-step tutorials
+- **The framework itself does almost nothing.** It reads a list of modules, loads them in the right order and tells them what is happening: *we are installing*, *we are building*, *we are running*.
+- **Every feature is a module.** Dependency injection, configuration files, command-line processes, the web server, the REST layer: each one is a package you choose to add, and could replace.
+- **An application is a list of modules, plus your code and your configuration.** Nothing else is hidden anywhere.
 
-We've designed two tutorials to guide you through building real-world applications with Alliage. We recommend starting with the CLI application to learn the fundamentals, then moving on to the REST API tutorial to build a more complex web service.
+*Alliage* is the French word for *alloy*: a material that gets its properties from what you blend into it.
 
-### 1. Build a CLI application
-
-In this first tutorial, you'll learn the core concepts of the Alliage framework by creating a command-line tool from scratch. You'll cover essentials like dependency injection, configuration, and testing.
-
-```bash
-npx @alliage/create-app-cli@beta standard my-cli-app
+```text
+┌──────────────────────────────────────────────────┐
+│  YOUR APPLICATION                                │
+│  src/      your services, processes, routes      │
+│  config/   one YAML file per module              │
+├──────────────────────────────────────────────────┤
+│  THE MODULES YOU PICKED                          │
+│  di · lifecycle · config-loader · process-       │
+│  manager · webserver · rest-api · yours …        │
+├──────────────────────────────────────────────────┤
+│  THE FRAMEWORK                                   │
+│  a kernel: loads the modules, sends them events  │
+└──────────────────────────────────────────────────┘
 ```
 
-**[Start the CLI tutorial →](/docs/tutorial/overview)**
+You will rarely think about the bottom layer. But knowing that it is this thin explains everything above it, which is why the documentation starts there.
 
-### 2. Create a REST API
+## How to read this documentation
 
-Once you're comfortable with the basics, this tutorial will show you how to build a complete REST API. You'll integrate with external services, handle validation, and implement business logic.
+The pages are meant to be read in order. Each one relies only on the ones before it, and the **Next** button at the bottom of every page follows the path.
 
-```bash
-npx @alliage/create-app-cli@beta rest my-api
-```
+| Stage | What you do | Time |
+|---|---|---|
+| **1. Start here** | Create an application and run it, to have something real in front of you. | 10 minutes |
+| **2. Understand Alliage** | Read the concepts, from the philosophy to the web layer. Each page explains one idea, shows it in the application you created, and tells you what to remember. | About an hour |
+| **3. Practice** | Build a complete command-line application, then a REST API, step by step. | A few hours |
+| **4. Go further** | Write your own module, and extend the framework like its authors do. | An hour |
 
-**[Start the REST API tutorial →](/docs/tutorial-rest-api/overview)**
+In a hurry? Here are the shortcuts:
 
----
+| You want to… | Go to |
+|---|---|
+| See some code running right now | [Your first application](./getting-started/first-application.md) |
+| Understand the design before writing anything | [The philosophy](./concepts/philosophy.md) |
+| Learn by building a command-line tool | [Tutorial: build a CLI application](./tutorial/overview.md) |
+| Learn by building a web API | [Tutorial: build a REST API](./tutorial-rest-api/overview.md) |
+| Package a feature for other applications | [Tutorial: create a module](./tutorial-module/overview.md) |
+| Look up a word | [The glossary](./concepts/big-picture.md#glossary) |
 
-## What you'll master
+## What you need
 
-Both tutorials teach core Alliage concepts:
+- **Node.js 22** or higher, and `git` (the application generator uses it)
+- Basic knowledge of **TypeScript** and of classes
+- A terminal
 
-- **🔧 Dependency injection** - Service registration, configuration, and testing
-- **🏛️ Clean architecture** - Separation of concerns and service layers  
-- **🧪 Testing strategies** - Unit and integration testing with mocks
-- **⚙️ Configuration** - Environment-based, type-safe configuration
-- **🎭 Extensibility** - Event-driven, modular design
+No prior experience with dependency injection or event-driven design is needed: both are explained from scratch.
 
-## Framework capabilities
+## Where the reference lives
 
-Alliage supports: **CLI applications**, **REST APIs**, **web applications**, **microservices**, **background jobs**, and **hybrid applications**.
+This website is the *narrative*: it explains why things are the way they are and how they fit together. The exhaustive list of options, events and services of each module is in the `README` of its package, in the [repository](https://github.com/alliage-framework/framework/tree/beta/packages). The concept pages link to the relevant ones.
 
----
-
-**Ready to build something? Pick a tutorial and let's go! 🚀**
+Ready? Let's create an application.

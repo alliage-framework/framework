@@ -47,8 +47,10 @@ Remember what makes this different from other changes: whatever is in
    `integration-tests/main-scenario`. They ship to users as examples.
 6. **README of the template** and `dists/README.md` when the commands or the
    feature list change.
-7. **Tutorials.** The website tutorials start from these templates; check
-   the setup page of each tutorial under `website/docs/` and the steps that show the changed file.
+7. **Website.** The first application page, the concept pages and the
+   tutorials start from these templates and quote their files; check
+   `website/docs/getting-started/`, the setup page of each tutorial and the
+   pages that show the changed file (`grep -rn "<file name>" website/docs`).
 8. **Docs.** The [templates](/.agents/context/distribution/templates.md) leaf
    if the set of templates or what they contain changed, then
    [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md).

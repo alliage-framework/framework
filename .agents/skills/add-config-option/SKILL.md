@@ -69,7 +69,7 @@ An option is public API: once published, applications have it in their
    type and a typo are rejected. The integration scenarios are what loads
    real files through the schemas.
 8. **User documentation.** The configuration section of the package README;
-   the website tutorials that show this file
+   the website concept pages and tutorials that show this file
    (`grep -rn "<name>.yaml" website/docs`).
 9. **Docs.** The module's leaf if it describes the configuration, then
    [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md).

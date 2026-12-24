@@ -8,6 +8,10 @@ sidebar_position: 2
 
 **How Alliage helps**: The CLI generates a complete project structure with sensible defaults.
 
+:::info[The concept behind this step]
+If you have followed [Your first application](../getting-started/first-application.md), you already have this project: skim this step and move on. [Modules](../concepts/modules.md) explains what `alliage-modules.json` contains.
+:::
+
 ## Creating your project
 
 Let's start by creating a new Alliage application:

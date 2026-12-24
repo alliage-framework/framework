@@ -7,6 +7,10 @@ title: 'Project setup'
 
 Initialize your Alliage REST API project and understand the generated architecture.
 
+:::info[The concept behind this step]
+[Web applications](../concepts/web.md) explains the three modules behind this template: the web server, its Express adapter and the REST layer.
+:::
+
 ## Create your project
 
 Start by generating a new Alliage REST API project using the CLI:

@@ -7,6 +7,10 @@ title: 'Creating a controller'
 
 Replace the default endpoint with our meal pairing functionality and understand how contracts and controllers work together.
 
+:::info[The concept behind this step]
+[Web applications](../concepts/web.md#rest-apis-contracts) explains what a contract is and what you get from it.
+:::
+
 ## Remove the default endpoint
 
 Start by removing the generated example files:

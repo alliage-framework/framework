@@ -36,8 +36,8 @@ Read first: [agent docs](/.agents/context/project/agent-docs.md).
 6. **AGENTS.md** only changes when a top-level rule or the doc map itself
    changes. Keep it short.
 7. **User documentation.** If the public behaviour of a package moved, its
-   `README.md` changes too, and the website tutorials and templates that use
-   it ([public API](/.agents/context/project/conventions.md#public-api)).
+   `README.md` changes too, and the website concept pages, tutorials and
+   templates that use it ([public API](/.agents/context/project/conventions.md#public-api)).
 8. **Check:**
 
    ```bash

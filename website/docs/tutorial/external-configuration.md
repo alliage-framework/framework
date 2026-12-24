@@ -8,6 +8,10 @@ sidebar_position: 6
 
 **The solution**: Move configuration to external files that can be changed independently of the application code.
 
+:::info[The concept behind this step]
+[Configuration](../concepts/configuration.md) explains how the files of `config/` are loaded, validated and injected.
+:::
+
 ## Setting up the configuration file
 
 First, let's move our messages to the configuration file. Update `config/parameters.yaml`:

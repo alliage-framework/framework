@@ -13,6 +13,11 @@ You now have a solid foundation for building robust and scalable APIs. To deepen
 -   **[Alliage Webserver](https://github.com/alliage-framework/framework/tree/beta/packages/webserver)**: Discover advanced features of the webserver abstraction, such as routing, middleware, and handling requests and responses.
 -   **[Alliage REST API](https://github.com/alliage-framework/framework/tree/beta/packages/rest-api)**: Uncover advanced functionalities of the REST API package, like custom error handling, security schemes, and more detailed OpenAPI customization.
 
+Two more places to go from here:
+
+-   **[Create an Alliage module](../tutorial-module/overview.md)**: package a feature so that several applications can install it.
+-   **[The big picture](../concepts/big-picture.md)**: all the concepts on one page, with a glossary.
+
 Thank you for following this tutorial. We're excited to see what you build with Alliage!
 
 **Happy building! 🎉** 

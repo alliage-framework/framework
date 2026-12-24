@@ -147,4 +147,10 @@ npm login
 npm publish
 ```
 
-Your module is now published and ready to be used in Alliage applications! 
+Your module is now published and ready to be used in Alliage applications!
+
+## What you built
+
+An application registers your module with `alliage-scripts install`, gets a validated configuration file, and can inject a ready-to-use MongoDB service. You used exactly the mechanisms the official modules use: a [manifest](../concepts/modules.md#adding-a-module), a [lifecycle-aware module class](../concepts/lifecycle.md#modules-that-follow-the-lifecycle), a [configuration definition](../concepts/configuration.md) and a [service](../concepts/services.md).
+
+To make your module extensible in turn, emit [events](../concepts/events.md#emitting-your-own-events) around what it does. [The big picture](../concepts/big-picture.md) sums up how all of this fits together.

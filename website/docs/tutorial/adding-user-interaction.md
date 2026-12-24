@@ -8,6 +8,10 @@ sidebar_position: 4
 
 **How Alliage helps**: Built-in argument parsing with type safety and validation.
 
+:::info[The concept behind this step]
+[Processes](../concepts/processes.md#arguments) explains how a process declares and receives its arguments.
+:::
+
 ## Adding the necessary imports
 
 First, let's add the necessary imports. These provide access to Alliage's CLI argument parsing features:

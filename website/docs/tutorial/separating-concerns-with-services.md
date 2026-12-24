@@ -8,6 +8,10 @@ sidebar_position: 5
 
 **The solution**: Extract business logic into separate services that can be injected as dependencies.
 
+:::info[The concept behind this step]
+This step is your first use of **dependency injection**. [Services and dependency injection](../concepts/services.md) explains what the container does and why dependencies are declared.
+:::
+
 ## Creating the message factory service
 
 Let's create a dedicated service for message creation. This will handle the business logic separately from the CLI concerns.
@@ -98,12 +102,12 @@ async execute(args: Arguments) {
 
 ## Enabling service discovery
 
-Add one line to `config/services.yaml` to tell Alliage where to find your services:
+Alliage only looks for services in the folders listed in `config/services.yaml`. Check that yours lists `services/**/*` (the `standard` template already does):
 
 ```yaml title="config/services.yaml"
 basePath: "$(ALLIAGE_TS_SERVICES_BASEPATH?dist)"
 paths:
-  - "services/**/*"     # This line enables automatic discovery of services
+  - "services/**/*"     # Enables the discovery of the classes of src/services
   - "processes/**/*"
 ```
 

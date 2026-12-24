@@ -6,6 +6,10 @@ sidebar_position: 2
 
 Let's start by creating our project structure and installing the necessary dependencies.
 
+:::info[The concept behind this step]
+[Modules](../concepts/modules.md) explains what a module is, and [Scripts and the lifecycle](../concepts/lifecycle.md#modules-that-follow-the-lifecycle) the base class used here.
+:::
+
 ## Creating the project directory
 
 First, create a new directory for your module and navigate into it:

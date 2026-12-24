@@ -7,6 +7,10 @@ title: 'Integration testing'
 
 Create integration tests that verify your complete API flow using mock servers and Alliage's testing sandbox.
 
+:::info[The concept behind this step]
+[Testing](../concepts/testing.md#testing-a-web-application) explains how the sandbox starts a real web server for a test.
+:::
+
 ## Make configuration environment-aware
 
 First, update your configuration to support environment variables, enabling different URLs for testing:

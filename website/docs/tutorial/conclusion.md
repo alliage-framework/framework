@@ -16,6 +16,18 @@ You started with a simple "Hello, World!" and ended up with a multilingual greet
 
 You've learned not just a framework, but architectural patterns that are valuable in any modern software project.
 
+## What you practised
+
+Every step was the application of one idea. If one of them still feels blurry, its concept page is the place to go back to:
+
+- processes: [Processes](../concepts/processes.md)
+- services and their dependencies: [Services and dependency injection](../concepts/services.md)
+- `config/parameters.yaml`: [Configuration](../concepts/configuration.md)
+- listeners, custom and writable events: [Events](../concepts/events.md)
+- unit tests and the sandbox: [Testing](../concepts/testing.md)
+
+[The big picture](../concepts/big-picture.md) ties them together and has a few questions to check yourself.
+
 ## Framework ecosystem
 
 Discover the Alliage modules that made this possible:

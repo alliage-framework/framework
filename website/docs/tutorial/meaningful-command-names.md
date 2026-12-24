@@ -8,6 +8,10 @@ sidebar_position: 3
 
 **The solution**: Alliage makes it easy to give commands descriptive names.
 
+:::info[The concept behind this step]
+A command is a **process**. [Processes](../concepts/processes.md) explains what a process is and why its name matters.
+:::
+
 ## Renaming the command
 
 Let's give our command a more descriptive name. We only need to change the return value of the `getName()` method:

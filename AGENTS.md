@@ -51,7 +51,7 @@ Before you consider any task finished:
 1. **Find what the change makes untrue or incomplete:** the owning leaf in
    `.agents/context/`, any skill whose steps it changes, this file, and — when
    a package's public behaviour moved — its `README.md`, the templates in
-   `dists/` and the tutorials in `website/docs/`.
+   `dists/` and the concept pages and tutorials in `website/docs/`.
    `grep -rln "<symbol, path or concept>" .agents AGENTS.md` finds the first three.
 2. **Update them in the same change**, with the reason, not just the what.
    Delete claims the change made false. A new mechanism with no leaf gets a
@@ -103,7 +103,7 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
   dependencies; nothing checks it.
 - **Event, service, config, process and task names are public API.** Never
   rename one; a change to a module's surface also updates its README, the
-  templates and the tutorials.
+  templates and the website (concept pages and tutorials).
 - **ESM: relative imports end in `.js`.** `create-app-cli` (CommonJS) is the
   only exception.
 - **Standard decorators only** — never enable `experimentalDecorators` in this

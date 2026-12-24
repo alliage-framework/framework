@@ -49,7 +49,7 @@ A module's public surface is more than its exported classes:
 
 Renaming any of them is a breaking change even though TypeScript stays green.
 When one changes, the packages built on it, the templates in `dists/` and the
-website tutorials change in the same pull request.
+website concept pages and tutorials change in the same pull request.
 
 ## Dependencies
 
