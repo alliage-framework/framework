@@ -278,13 +278,13 @@ export default class OrphanProcess extends AbstractProcess {
       await replaceFile(
         'src/services/listeners/InitEventsListener.ts',
         `import { AbstractEventsListener } from '@alliage/events-listener-loader';
-import { INIT_EVENTS } from '@alliage/lifecycle';
+import { InitEvent, on } from '@alliage/lifecycle';
 import { Service } from '@alliage/service-loader';
 
 @Service('init_events_listener')
 export default class InitEventsListener extends AbstractEventsListener {
   getEventHandlers() {
-    return { [INIT_EVENTS.INIT]: () => {} };
+    return [on(InitEvent, () => {})];
   }
 }
 `,
@@ -293,6 +293,33 @@ export default class InitEventsListener extends AbstractEventsListener {
 
           expect(stderr).toContain(
             "Events listener can't listen to events happening during the initialization phase",
+          );
+          expect(stdout).toEqual('');
+          expect(exitCode).toBe(1);
+        },
+      );
+    });
+
+    it('should reject an events listener still returning its handlers by event name', async () => {
+      await replaceFile(
+        'src/services/listeners/NamedEventsListener.ts',
+        `import { AbstractEventsListener } from '@alliage/events-listener-loader';
+import { Service } from '@alliage/service-loader';
+
+@Service('named_events_listener')
+export default class NamedEventsListener extends AbstractEventsListener {
+  // What getEventHandlers() returned before the events had a class
+  getEventHandlers(): any {
+    return { '@lifecycle/RUN_EVENTS/PRE_RUN': () => {} };
+  }
+}
+`,
+        async () => {
+          const { stdout, stderr, exitCode } = await run(['inspect']);
+
+          // The class is the one @Service wraps the listener in
+          expect(stderr).toMatch(
+            /NamedEventsListener\w*\.getEventHandlers\(\) must return a list of bindings: \[on\(MyEvent, handler\)\]/,
           );
           expect(stdout).toEqual('');
           expect(exitCode).toBe(1);

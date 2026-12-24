@@ -4,14 +4,13 @@ import { describe, it, expect, afterEach, vi, MockInstance } from 'vitest';
 
 import { INITIALIZATION_CONTEXT, Arguments } from '@alliage/framework';
 
-import { EventManager, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
+import { EventManager, InitEvent } from '@alliage/lifecycle';
 import { ServiceContainer, service } from '@alliage/di';
 
 import ServiceLoaderModule from '..';
 import { config, CONFIG_NAME, Config } from '../config';
 import { Service } from '../decorators';
 import {
-  SERVICE_LOADER_EVENTS,
   ServiceLoaderBeforeAllEvent,
   ServiceLoaderBeforeOneEvent,
   ServiceLoaderAfterOneEvent,
@@ -31,8 +30,8 @@ describe('service-loader', () => {
     });
 
     describe('#getEventHandlers', () => {
-      it('should listen to INIT_EVENTS.POST_INIT events', () => {
-        expect(module.getEventHandlers()).toEqual([{ type: INIT_EVENTS.INIT, listener: module.handleInit }]);
+      it('should listen to @lifecycle/INIT_EVENTS/POST_INIT events', () => {
+        expect(module.getEventHandlers()).toEqual([{ type: '@lifecycle/INIT_EVENTS/INIT', listener: module.handleInit }]);
       });
     });
 
@@ -55,21 +54,21 @@ describe('service-loader', () => {
       const beforeOneHandler = vi.fn();
       const afterOneHandler = vi.fn();
 
-      eventManager.on(SERVICE_LOADER_EVENTS.BEFORE_ALL, beforeAllHandler);
-      eventManager.on(SERVICE_LOADER_EVENTS.AFTER_ALL, afterAllHandler);
-      eventManager.on(SERVICE_LOADER_EVENTS.BEFORE_ONE, beforeOneHandler);
-      eventManager.on(SERVICE_LOADER_EVENTS.AFTER_ONE, afterOneHandler);
+      eventManager.on(ServiceLoaderBeforeAllEvent, beforeAllHandler);
+      eventManager.on(ServiceLoaderAfterAllEvent, afterAllHandler);
+      eventManager.on(ServiceLoaderBeforeOneEvent, beforeOneHandler);
+      eventManager.on(ServiceLoaderAfterOneEvent, afterOneHandler);
 
       afterEach(() => {
         vi.clearAllMocks();
         vi.resetModules();
       });
 
-      const initEvent = new LifeCycleInitEvent(INIT_EVENTS.INIT, {
+      const initEvent = new InitEvent({
         env: 'test',
         context: INITIALIZATION_CONTEXT.RUN,
         serviceContainer,
-        args: Arguments.create(),
+        arguments: Arguments.create(),
       });
 
       it('should load all the services according to the configuration', async () => {

@@ -22,7 +22,6 @@ import {
   AdapterPostRequestEvent,
   AdapterPreControllerEvent,
   AdapterPreRequestEvent,
-  ADAPTER_EVENTS,
   AbstractMiddleware,
   REQUEST_PHASE,
   ServerOptions,
@@ -124,11 +123,11 @@ describe('webserver/adapter', () => {
     const preControllerEventHandler = vi.fn();
     const postControllerEventHandler = vi.fn();
 
-    eventManager.on(ADAPTER_EVENTS.PRE_CONTROLLER, preRequestEventHandler);
-    eventManager.on(ADAPTER_EVENTS.POST_CONTROLLER, postRequestEventHandler);
-    eventManager.on(ADAPTER_EVENTS.NOT_FOUND, notFoundEventHandler);
-    eventManager.on(ADAPTER_EVENTS.PRE_CONTROLLER, preControllerEventHandler);
-    eventManager.on(ADAPTER_EVENTS.POST_CONTROLLER, postControllerEventHandler);
+    eventManager.on(AdapterPreControllerEvent, preRequestEventHandler);
+    eventManager.on(AdapterPostControllerEvent, postRequestEventHandler);
+    eventManager.on(AdapterNotFoundEvent, notFoundEventHandler);
+    eventManager.on(AdapterPreControllerEvent, preControllerEventHandler);
+    eventManager.on(AdapterPostControllerEvent, postControllerEventHandler);
 
     function createAdapter(options: ServerOptions, initialize = true) {
       const a = new ExpressAdapter(

@@ -5,13 +5,12 @@ import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'v
 
 import { Arguments, InstallScript } from '@alliage/framework';
 import { ServiceContainer, instanceOf } from '@alliage/di';
-import { INSTALL_EVENTS, LifeCycleInstallEvent, EventManager } from '@alliage/lifecycle';
+import { EventManager, InstallEvent } from '@alliage/lifecycle';
 
 import ModuleInstallerModule from '..';
 import { PROCEDURE_NAME, FileCopyInstallationProcedure } from '../installation-procedure/file-copy';
 import {
   InstallationPhasesInitEvent,
-  INSTALLATION_EVENTS,
   InstallationPhaseStartEvent,
   InstallationSchemaValidationEvent,
   InstallationPhaseEndEvent,
@@ -51,7 +50,7 @@ describe('module-installer', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to the install event', () => {
-        expect(module.getEventHandlers()).toEqual([{ type: INSTALL_EVENTS.INSTALL, listener: module.handleInstall }]);
+        expect(module.getEventHandlers()).toEqual([{ type: '@lifecycle/INSTALL_EVENTS/INSTALL', listener: module.handleInstall }]);
       });
     });
 
@@ -83,10 +82,10 @@ describe('module-installer', () => {
       const phaseEndHandler = vi.fn();
       let installScriptExecuteMock: MockInstance;
 
-      eventManager.on(INSTALLATION_EVENTS.PHASES_INIT, phasesInitHandler);
-      eventManager.on(INSTALLATION_EVENTS.PHASE_START, phaseStartHandler);
-      eventManager.on(INSTALLATION_EVENTS.SCHEMA_VALIDATION, schemaValidationHandler);
-      eventManager.on(INSTALLATION_EVENTS.PHASE_END, phaseEndHandler);
+      eventManager.on(InstallationPhasesInitEvent, phasesInitHandler);
+      eventManager.on(InstallationPhaseStartEvent, phaseStartHandler);
+      eventManager.on(InstallationSchemaValidationEvent, schemaValidationHandler);
+      eventManager.on(InstallationPhaseEndEvent, phaseEndHandler);
 
       beforeEach(() => {
         installScriptExecuteMock = vi.spyOn(InstallScript.prototype, 'execute');
@@ -255,9 +254,9 @@ describe('module-installer', () => {
             expect(env).toEqual('test');
           });
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-module']),
+          arguments: Arguments.create({}, ['test-module']),
           env: 'test',
         });
 
@@ -336,9 +335,9 @@ describe('module-installer', () => {
           expect(env).toEqual('test');
         });
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer: scWithProcedure,
-          args: Arguments.create({}, ['test-module', 'procedures,registration']),
+          arguments: Arguments.create({}, ['test-module', 'procedures,registration']),
           env: 'test',
         });
 
@@ -404,9 +403,9 @@ describe('module-installer', () => {
         scWithProcedure.registerService('dummy_procedure', DummyInstallationProcedure);
         scWithProcedure.addService('event_manager', eventManager);
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer: scWithProcedure,
-          args: Arguments.create({}, ['test-module', 'procedures,registration']),
+          arguments: Arguments.create({}, ['test-module', 'procedures,registration']),
           env: 'test',
         });
 
@@ -462,9 +461,9 @@ describe('module-installer', () => {
           expect(event.getNextPhases()).toEqual([]);
         });
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-module', 'registration']),
+          arguments: Arguments.create({}, ['test-module', 'registration']),
           env: 'test',
         });
 
@@ -527,9 +526,9 @@ describe('module-installer', () => {
             };
           });
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-module', 'registration']),
+          arguments: Arguments.create({}, ['test-module', 'registration']),
           env: 'test',
         });
 
@@ -563,9 +562,9 @@ describe('module-installer', () => {
             };
           });
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-module']),
+          arguments: Arguments.create({}, ['test-module']),
           env: 'test',
         });
 
@@ -579,9 +578,9 @@ describe('module-installer', () => {
       });
 
       it('should throw an error if the specified phase does not exist', async () => {
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-module', 'unknown-phase']),
+          arguments: Arguments.create({}, ['test-module', 'unknown-phase']),
           env: 'test',
         });
 
@@ -604,7 +603,7 @@ describe('module-installer', () => {
         expect(installScriptExecuteMock).not.toHaveBeenCalled();
       });
 
-      it('should enable to override the current phase through INSTALLATION_EVENTS.PHASE_START the event', async () => {
+      it('should enable to override the current phase through @module-installer/EVENTS/PHASE_START the event', async () => {
         requireMock
           .mockImplementationOnce((moduleName: string) => {
             expect(moduleName).toEqual('/path/to/test-module/package.json');
@@ -637,9 +636,9 @@ describe('module-installer', () => {
         phaseEndHandler.mockImplementationOnce((event: InstallationPhaseEndEvent) => {
           expect(event.getCurrentPhase()).toEqual('dependencies');
         });
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['test-module', 'registration']),
+          arguments: Arguments.create({}, ['test-module', 'registration']),
           env: 'test',
         });
 
@@ -687,9 +686,9 @@ describe('module-installer', () => {
           });
         });
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['./test-module', 'dependencies']),
+          arguments: Arguments.create({}, ['./test-module', 'dependencies']),
           env: 'test',
         });
 
@@ -722,9 +721,9 @@ describe('module-installer', () => {
             };
           });
 
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['already-installed-module']),
+          arguments: Arguments.create({}, ['already-installed-module']),
           env: 'test',
         });
 
@@ -738,9 +737,9 @@ describe('module-installer', () => {
 
       it('should not run anything if the module does not exist, and say so', async () => {
         const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-        const installEvent = new LifeCycleInstallEvent(INSTALL_EVENTS.INSTALL, {
+        const installEvent = new InstallEvent({
           serviceContainer,
-          args: Arguments.create({}, ['not-existing-module']),
+          arguments: Arguments.create({}, ['not-existing-module']),
           env: 'test',
         });
 

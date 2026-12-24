@@ -50,31 +50,33 @@ kernel: init
 
 kernel: run
   │
-  ├─ INIT_EVENTS.PRE_INIT    modules register their services
-  ├─ INIT_EVENTS.INIT        configuration files are loaded,
-  │                          your services are discovered
-  ├─ INIT_EVENTS.POST_INIT   your listeners are subscribed
+  ├─ PreInitEvent    modules register their services
+  ├─ InitEvent       configuration files are loaded,
+  │                  your services are discovered
+  ├─ PostInitEvent   your listeners are subscribed
   │
   │  ─── the service container is now frozen ───
   │
-  ├─ RUN_EVENTS.PRE_RUN
-  ├─ RUN_EVENTS.RUN          your process is executed
-  └─ RUN_EVENTS.POST_RUN
+  ├─ PreRunEvent
+  ├─ RunEvent        your process is executed
+  └─ PostRunEvent
 ```
 
-`install` and `build` follow the same pattern, with `INSTALL_EVENTS` and `BUILD_EVENTS` in place of `RUN_EVENTS`. The three initialization events are identical for every script.
+`install` and `build` follow the same pattern, with `PreInstallEvent`, `InstallEvent`, `PostInstallEvent` and `PreBuildEvent`, `BuildEvent`, `PostBuildEvent` in place of the three run events. The three initialization events are identical for every script.
 
-:::caution[`POST_RUN` and processes]
-`@alliage/process-manager` ends the command as soon as the process it ran has terminated, so that the exit code reflects the result. In an application that runs processes, which is every application created from a template, `RUN_EVENTS.POST_RUN` is therefore never reached. To act when the application stops, listen to `PROCESS_EVENTS.POST_TERMINATE` ([Processes](./processes.md#the-life-of-a-process)).
+Each of these events is a class exported by `@alliage/lifecycle`. The class is what a module refers to when it wants to react to the event, as you will see below.
+
+:::caution[`PostRunEvent` and processes]
+`@alliage/process-manager` ends the command as soon as the process it ran has terminated, so that the exit code reflects the result. In an application that runs processes, which is every application created from a template, `PostRunEvent` is therefore never emitted. To act when the application stops, listen to `PostTerminateEvent` ([Processes](./processes.md#the-life-of-a-process)).
 :::
 
 ### The initialization, step by step
 
-The three `INIT_EVENTS` are the backbone of every Alliage application:
+The three initialization events are the backbone of every Alliage application:
 
-1. **`PRE_INIT` — declare.** Each module registers the services it provides. Nothing is built yet: a registration is only a recipe.
-2. **`INIT` — load.** `@alliage/config-loader` reads and validates the files of `config/`. `@alliage/service-loader` imports your source files and registers the classes marked with `@Service`.
-3. **`POST_INIT` — connect.** Everything is known. `@alliage/events-listener-loader` subscribes your event listeners.
+1. **`PreInitEvent` — declare.** Each module registers the services it provides. Nothing is built yet: a registration is only a recipe.
+2. **`InitEvent` — load.** `@alliage/config-loader` reads and validates the files of `config/`. `@alliage/service-loader` imports your source files and registers the classes marked with `@Service`.
+3. **`PostInitEvent` — connect.** Everything is known. `@alliage/events-listener-loader` subscribes your event listeners.
 
 Then the service container is **frozen**: nothing can be registered any more. From this point on, the set of services and the configuration of the application are fixed, and the real work can begin on stable ground.
 
@@ -89,18 +91,18 @@ Your code does not appear in the diagram by itself. It is always *called by a mo
 | Your code | Is called | By |
 |---|---|---|
 | A service's constructor | The first time something needs the service | `@alliage/di` |
-| A process's `execute()` | On `RUN_EVENTS.RUN` | `@alliage/process-manager` |
-| A build task's `run()` | On `BUILD_EVENTS.BUILD` | `@alliage/builder` |
-| An event listener's handler | Whenever the event is emitted, from `POST_INIT` on | `@alliage/lifecycle` |
+| A process's `execute()` | On `RunEvent` | `@alliage/process-manager` |
+| A build task's `run()` | On `BuildEvent` | `@alliage/builder` |
+| An event listener's handler | Whenever the event is emitted, from `PostInitEvent` on | `@alliage/lifecycle` |
 
-One practical consequence: an event listener of your application is subscribed on `POST_INIT`, so it cannot listen to the initialization events themselves. Reacting to the initialization is the job of a module.
+One practical consequence: an event listener of your application is subscribed on `PostInitEvent`, so it cannot listen to the initialization events themselves. Reacting to the initialization is the job of a module.
 
 ## Modules that follow the lifecycle
 
 Now that you know the lifecycle, here is the base class that real modules extend. Instead of the four kernel events, it gives access to all of the above:
 
 ```typescript
-import { AbstractLifeCycleAwareModule, RUN_EVENTS, LifeCycleRunEvent } from "@alliage/lifecycle";
+import { AbstractLifeCycleAwareModule, PreRunEvent, on } from "@alliage/lifecycle";
 import { defineService } from "@alliage/di";
 
 export default class GreeterModule extends AbstractLifeCycleAwareModule {
@@ -109,24 +111,22 @@ export default class GreeterModule extends AbstractLifeCycleAwareModule {
 
   // The events it reacts to
   getEventHandlers() {
-    return {
-      [RUN_EVENTS.PRE_RUN]: this.handlePreRun,
-    };
+    return [on(PreRunEvent, this.handlePreRun)];
   }
 
-  handlePreRun = async (event: LifeCycleRunEvent) => {
+  handlePreRun = async (event: PreRunEvent) => {
     event.getServiceContainer().getInstanceOf(Greeter).greet();
   };
 }
 ```
 
-Two properties describe a module completely: **`provides`**, what it adds, and **`getEventHandlers()`**, when it acts. Every lifecycle event carries the service container, the command-line arguments and the environment.
+Two properties describe a module completely: **`provides`**, what it adds, and **`getEventHandlers()`**, when it acts: a list in which `on()` binds the class of an event to the method handling it ([Events](./events.md) comes back to it). Every lifecycle event carries the service container, the command-line arguments and the environment.
 
 ## What to remember
 
 - There are **three scripts**: `install`, `build` and `run`. Each one sends `init`, then its own event.
-- `@alliage/lifecycle` refines them into **`PRE_` / main / `POST_`** events on the **event manager**.
-- The **initialization** always runs first: declare (`PRE_INIT`), load (`INIT`), connect (`POST_INIT`), then the container is **frozen**.
+- `@alliage/lifecycle` refines them into **`Pre…` / main / `Post…`** events on the **event manager**, each one a class (`PreRunEvent`, `RunEvent`, `PostRunEvent`).
+- The **initialization** always runs first: declare (`PreInitEvent`), load (`InitEvent`), connect (`PostInitEvent`), then the container is **frozen**.
 - Your code is always called by a module, at a known point of this sequence.
 
 Next: the service container, and how your classes end up in it.

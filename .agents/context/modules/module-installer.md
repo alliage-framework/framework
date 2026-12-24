@@ -5,7 +5,7 @@ description: 'What alliage-scripts install does: the three phases, the version h
 
 # Module installer
 
-`packages/module-installer`. It handles `INSTALL_EVENTS.INSTALL`:
+`packages/module-installer`. It handles `InstallEvent`:
 `alliage-scripts install <package> [phases]` reads the package's
 [`alliageManifest`](/.agents/context/modules/module-anatomy.md#the-manifest)
 and makes the application ready to load it. It is limited to the
@@ -96,9 +96,9 @@ unusual `node_modules` layout.
 
 ## Events
 
-`INSTALLATION_EVENTS`: `PHASES_INIT` (the available and default phases can
-be changed), `PHASE_START`, `SCHEMA_VALIDATION`, `PHASE_END`, plus the file
-copy's own events. See `packages/module-installer/README.md`.
+`InstallationPhasesInitEvent` (the available and default phases can be
+changed), `InstallationPhaseStartEvent`, `InstallationSchemaValidationEvent`,
+`InstallationPhaseEndEvent`, plus the file copy's own events. See `packages/module-installer/README.md`.
 
 `PHASES_INIT` has the value `@module-installer/EVENTS/BEFORE_COPY_ALL`, an
 obvious leftover — and public API like every

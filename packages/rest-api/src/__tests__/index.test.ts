@@ -4,16 +4,11 @@ import fs from "fs";
 
 import yaml from "js-yaml";
 import { allInstancesOf, DEPENDENCY, instanceOf, ServiceContainer } from "@alliage/di";
-import {
-  EventManager,
-  INIT_EVENTS,
-  LifeCycleInitEvent,
-} from "@alliage/lifecycle";
+import { EventManager, PostInitEvent } from "@alliage/lifecycle";
 import {
   AdapterPostControllerEvent,
   AdapterPreControllerEvent,
   AdapterPreRequestEvent,
-  ADAPTER_EVENTS,
   AbstractRequest,
   AbstractResponse,
   Params,
@@ -47,7 +42,6 @@ import {
   RestAPIPostValidateResponseEvent,
   RestAPIPreValidateRequestEvent,
   RestAPIPreValidateResponseEvent,
-  REST_API_EVENTS,
 } from "../events.js";
 import { CORSMiddleware } from "../middleware/cors-middleware.js";
 
@@ -64,14 +58,14 @@ describe("rest-api", () => {
     describe("#getEventHandlers", () => {
       it("should listen to the load, post init, and the webserver events", () => {
         expect(module.getEventHandlers()).toEqual([
-          { type: INIT_EVENTS.POST_INIT, listener: module.handlePostInitEvent },
-          { type: ADAPTER_EVENTS.PRE_REQUEST, listener: module.handlePreRequest },
+          { type: "@lifecycle/INIT_EVENTS/POST_INIT", listener: module.handlePostInitEvent },
+          { type: "@webserver/ADAPTER_EVENTS/PRE_REQUEST", listener: module.handlePreRequest },
           {
-            type: ADAPTER_EVENTS.POST_CONTROLLER,
+            type: "@webserver/ADAPTER_EVENTS/POST_CONTROLLER",
             listener: module.handlePostController,
           },
           {
-            type: ADAPTER_EVENTS.PRE_CONTROLLER,
+            type: "@webserver/ADAPTER_EVENTS/PRE_CONTROLLER",
             listener: module.handlePreController,
           },
         ]);
@@ -262,10 +256,10 @@ describe("rest-api", () => {
         const module = new AlliageRestAPIModule();
 
         module.handlePostInitEvent(
-          new LifeCycleInitEvent(INIT_EVENTS.POST_INIT, {
+          new PostInitEvent({
             serviceContainer,
             env,
-            args: Arguments.create(),
+            arguments: Arguments.create(),
             context: INITIALIZATION_CONTEXT.RUN,
           })
         );
@@ -560,9 +554,9 @@ describe("rest-api", () => {
             invalid: vi.fn(),
             post: vi.fn(),
           };
-          eventManager.on(REST_API_EVENTS.PRE_VALIDATE_REQUEST, listeners.pre);
-          eventManager.on(REST_API_EVENTS.INVALID_REQUEST, listeners.invalid);
-          eventManager.on(REST_API_EVENTS.POST_VALIDATE_REQUEST, listeners.post);
+          eventManager.on(RestAPIPreValidateRequestEvent, listeners.pre);
+          eventManager.on(RestAPIInvalidRequestEvent, listeners.invalid);
+          eventManager.on(RestAPIPostValidateRequestEvent, listeners.post);
           return listeners;
         }
 
@@ -714,9 +708,9 @@ describe("rest-api", () => {
             invalid: vi.fn(),
             post: vi.fn(),
           };
-          eventManager.on(REST_API_EVENTS.PRE_VALIDATE_RESPONSE, listeners.pre);
-          eventManager.on(REST_API_EVENTS.INVALID_RESPONSE, listeners.invalid);
-          eventManager.on(REST_API_EVENTS.POST_VALIDATE_RESPONSE, listeners.post);
+          eventManager.on(RestAPIPreValidateResponseEvent, listeners.pre);
+          eventManager.on(RestAPIInvalidResponseEvent, listeners.invalid);
+          eventManager.on(RestAPIPostValidateResponseEvent, listeners.post);
           return listeners;
         }
 

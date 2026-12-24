@@ -5,14 +5,6 @@ import { describe, it, expect } from 'vitest';
 import {
   AbstractEvent,
   AbstractWritableEvent,
-  LifeCycleInitEvent,
-  INIT_EVENTS,
-  LifeCycleInstallEvent,
-  INSTALL_EVENTS,
-  LifeCycleBuildEvent,
-  BUILD_EVENTS,
-  LifeCycleRunEvent,
-  RUN_EVENTS,
   PreInitEvent,
   InitEvent,
   PostInitEvent,
@@ -64,20 +56,6 @@ describe('lifecycle/events', () => {
         }).toThrow();
       });
     });
-
-    describe('#getParams', () => {
-      it('should return the list of params accepted by the "EventManager.emit()" method', () => {
-        const params = DummyEvent.getParams(DUMMY_EVENTS.EVENT_2, { foo: 'test' });
-
-        expect(params[0]).toEqual(DUMMY_EVENTS.EVENT_2);
-
-        const event = params[1] as DummyEvent;
-
-        expect(event).toBeInstanceOf(DummyEvent);
-        expect(event.getType()).toEqual(DUMMY_EVENTS.EVENT_2);
-        expect(event.getDummyEventPayload()).toEqual({ foo: 'test' });
-      });
-    });
   });
 
   describe('AbstractWritableEvent', () => {
@@ -114,17 +92,16 @@ describe('lifecycle/events', () => {
   describe('lifecycle events', () => {
     const serviceContainer = new ServiceContainer();
     const args = Arguments.create();
-    const payload = { serviceContainer, args, env: 'test' };
+    const payload = { serviceContainer, arguments: args, env: 'test' };
 
     it.each([
-      [PreInitEvent, INIT_EVENTS.PRE_INIT],
-      [InitEvent, INIT_EVENTS.INIT],
-      [PostInitEvent, INIT_EVENTS.POST_INIT],
-    ])('should have one class of LifeCycleInitEvent for %o', (EventClass, type) => {
+      [PreInitEvent, '@lifecycle/INIT_EVENTS/PRE_INIT'],
+      [InitEvent, '@lifecycle/INIT_EVENTS/INIT'],
+      [PostInitEvent, '@lifecycle/INIT_EVENTS/POST_INIT'],
+    ])('should have one class for the init event %o', (EventClass, type) => {
       const event = new EventClass({ ...payload, context: INITIALIZATION_CONTEXT.RUN });
 
       expect(EventClass.type).toEqual(type);
-      expect(event).toBeInstanceOf(LifeCycleInitEvent);
       expect(event.getType()).toEqual(type);
       expect(event.getContext()).toEqual(INITIALIZATION_CONTEXT.RUN);
       expect(event.getServiceContainer()).toBe(serviceContainer);
@@ -133,24 +110,25 @@ describe('lifecycle/events', () => {
     });
 
     it.each([
-      [PreInstallEvent, LifeCycleInstallEvent, INSTALL_EVENTS.PRE_INSTALL],
-      [InstallEvent, LifeCycleInstallEvent, INSTALL_EVENTS.INSTALL],
-      [PostInstallEvent, LifeCycleInstallEvent, INSTALL_EVENTS.POST_INSTALL],
-      [PreBuildEvent, LifeCycleBuildEvent, BUILD_EVENTS.PRE_BUILD],
-      [BuildEvent, LifeCycleBuildEvent, BUILD_EVENTS.BUILD],
-      [PostBuildEvent, LifeCycleBuildEvent, BUILD_EVENTS.POST_BUILD],
-      [PreRunEvent, LifeCycleRunEvent, RUN_EVENTS.PRE_RUN],
-      [RunEvent, LifeCycleRunEvent, RUN_EVENTS.RUN],
-      [PostRunEvent, LifeCycleRunEvent, RUN_EVENTS.POST_RUN],
-    ])('should have one class for %o, of the class of its phase', (EventClass, PhaseClass, type) => {
+      [PreInstallEvent, '@lifecycle/INSTALL_EVENTS/PRE_INSTALL'],
+      [InstallEvent, '@lifecycle/INSTALL_EVENTS/INSTALL'],
+      [PostInstallEvent, '@lifecycle/INSTALL_EVENTS/POST_INSTALL'],
+      [PreBuildEvent, '@lifecycle/BUILD_EVENTS/PRE_BUILD'],
+      [BuildEvent, '@lifecycle/BUILD_EVENTS/BUILD'],
+      [PostBuildEvent, '@lifecycle/BUILD_EVENTS/POST_BUILD'],
+      [PreRunEvent, '@lifecycle/RUN_EVENTS/PRE_RUN'],
+      [RunEvent, '@lifecycle/RUN_EVENTS/RUN'],
+      [PostRunEvent, '@lifecycle/RUN_EVENTS/POST_RUN'],
+    ])('should have one class for the event %o', (EventClass, type) => {
       const event = new EventClass(payload);
 
       expect(EventClass.type).toEqual(type);
-      expect(event).toBeInstanceOf(PhaseClass);
       expect(event.getType()).toEqual(type);
       expect(event.getServiceContainer()).toBe(serviceContainer);
       expect(event.getArguments()).toBe(args);
       expect(event.getEnv()).toEqual('test');
+      // Nothing of a lifecycle event can be replaced by a listener
+      expect(Object.keys(payload).filter((key) => `set${key[0].toUpperCase()}${key.slice(1)}` in event)).toEqual([]);
     });
   });
 
@@ -158,7 +136,7 @@ describe('lifecycle/events', () => {
     it('should bind a listener to the name of a class of events', () => {
       const listener = () => {};
 
-      expect(on(PreRunEvent, listener)).toEqual({ type: RUN_EVENTS.PRE_RUN, listener });
+      expect(on(PreRunEvent, listener)).toEqual({ type: '@lifecycle/RUN_EVENTS/PRE_RUN', listener });
     });
   });
 

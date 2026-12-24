@@ -195,21 +195,17 @@ const event = await eventManager.emit(
 const finalPrice = event.getPrice(); // 38 if a listener called event.setPrice(38)
 ```
 
-#### Subscribing by name (deprecated)
+#### Writing an event class by hand
 
-Before events had a class of their own, they were subscribed and emitted by name. This still works, without any type checking, and will be removed in a future version:
+`defineEvent` is the way to declare an event. A class written by hand works as well, as long as it extends `AbstractEvent` (or `AbstractWritableEvent`, which adds a writable copy of the payload) and has a static `type` holding its name: that is all the EventManager needs.
 
-- `on(eventType: string, listener)` and `emit(eventType: string, ...args)` on the EventManager
-- a map of handlers by event name returned by `getEventHandlers()`: `{ [RUN_EVENTS.RUN]: this.handleRun }`
-- the `AbstractEvent` and `AbstractWritableEvent` classes extended by hand, and their `getParams()` static method
-
-Every Alliage module provides a class per event; only the events of a third-party module that does not can still need this form.
+Events are subscribed and emitted through their class only. A name given as a string to `on()` or `emit()`, or a map of handlers by event name returned by `getEventHandlers()`, is an error.
 
 ### Events
 
 This module provides its own set of events triggered during different phases of the [Alliage script lifecycle](https://github.com/alliage-framework/framework#how-does-it-work-).
 
-Each event has its own class, which extends the class of its phase. A handler can therefore take the event of one class (`PreRunEvent`) or any event of the phase (`LifeCycleRunEvent`).
+Each event has its own class. The events of a phase have the same methods, and a type covers them all (`LifeCycleRunEvent` is `PreRunEvent | RunEvent | PostRunEvent`): a handler can take the event of one class or any event of the phase.
 
 ```ts
 import { PreInitEvent, PreRunEvent, LifeCycleRunEvent } from '@alliage/lifecycle';
@@ -226,11 +222,11 @@ Init events are triggered before any other events:
 
 | Class           | Name                    | Description               |
 | --------------- | ----------------------- | ------------------------- |
-| `PreInitEvent`  | `INIT_EVENTS.PRE_INIT`  | Before the initialization |
-| `InitEvent`     | `INIT_EVENTS.INIT`      | Initialization            |
-| `PostInitEvent` | `INIT_EVENTS.POST_INIT` | After initialization      |
+| `PreInitEvent`  | `@lifecycle/INIT_EVENTS/PRE_INIT`  | Before the initialization |
+| `InitEvent`     | `@lifecycle/INIT_EVENTS/INIT`      | Initialization            |
+| `PostInitEvent` | `@lifecycle/INIT_EVENTS/POST_INIT` | After initialization      |
 
-They extend `LifeCycleInitEvent`:
+They have the same methods, and `LifeCycleInitEvent` is the type of any of them:
 
 - `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
@@ -243,11 +239,11 @@ Install events are triggered during the install script:
 
 | Class              | Name                          | Description               |
 | ------------------ | ----------------------------- | ------------------------- |
-| `PreInstallEvent`  | `INSTALL_EVENTS.PRE_INSTALL`  | Before the install script |
-| `InstallEvent`     | `INSTALL_EVENTS.INSTALL`      | During install script     |
-| `PostInstallEvent` | `INSTALL_EVENTS.POST_INSTALL` | After the install script  |
+| `PreInstallEvent`  | `@lifecycle/INSTALL_EVENTS/PRE_INSTALL`  | Before the install script |
+| `InstallEvent`     | `@lifecycle/INSTALL_EVENTS/INSTALL`      | During install script     |
+| `PostInstallEvent` | `@lifecycle/INSTALL_EVENTS/POST_INSTALL` | After the install script  |
 
-They extend `LifeCycleInstallEvent`.
+`LifeCycleInstallEvent` is the type of any of them.
 
 #### Build
 
@@ -255,11 +251,11 @@ Build events are triggered during the build script:
 
 | Class            | Name                      | Description         |
 | ---------------- | ------------------------- | ------------------- |
-| `PreBuildEvent`  | `BUILD_EVENTS.PRE_BUILD`  | Before build script |
-| `BuildEvent`     | `BUILD_EVENTS.BUILD`      | During build script |
-| `PostBuildEvent` | `BUILD_EVENTS.POST_BUILD` | After build script  |
+| `PreBuildEvent`  | `@lifecycle/BUILD_EVENTS/PRE_BUILD`  | Before build script |
+| `BuildEvent`     | `@lifecycle/BUILD_EVENTS/BUILD`      | During build script |
+| `PostBuildEvent` | `@lifecycle/BUILD_EVENTS/POST_BUILD` | After build script  |
 
-They extend `LifeCycleBuildEvent`.
+`LifeCycleBuildEvent` is the type of any of them.
 
 #### Run
 
@@ -267,13 +263,13 @@ Run events are triggered during the run script:
 
 | Class          | Name                  | Description       |
 | -------------- | --------------------- | ----------------- |
-| `PreRunEvent`  | `RUN_EVENTS.PRE_RUN`  | Before run script |
-| `RunEvent`     | `RUN_EVENTS.RUN`      | During run script |
-| `PostRunEvent` | `RUN_EVENTS.POST_RUN` | After run script  |
+| `PreRunEvent`  | `@lifecycle/RUN_EVENTS/PRE_RUN`  | Before run script |
+| `RunEvent`     | `@lifecycle/RUN_EVENTS/RUN`      | During run script |
+| `PostRunEvent` | `@lifecycle/RUN_EVENTS/POST_RUN` | After run script  |
 
-They extend `LifeCycleRunEvent`.
+`LifeCycleRunEvent` is the type of any of them.
 
-`LifeCycleInstallEvent`, `LifeCycleBuildEvent` and `LifeCycleRunEvent` have the same methods:
+The install, build and run events have the same methods:
 
 - `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
 - `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script

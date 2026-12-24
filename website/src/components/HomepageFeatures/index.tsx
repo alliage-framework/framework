@@ -52,8 +52,8 @@ const FeatureList: FeatureItem[] = [
     specimen: (
       <pre>
         <span>kernel: run</span>
-        <span>{'  ├─ RUN_EVENTS.PRE_RUN   '}<b>← step in here</b></span>
-        <span>{'  └─ RUN_EVENTS.RUN       '}<small>your process</small></span>
+        <span>{'  ├─ PreRunEvent   '}<b>← step in here</b></span>
+        <span>{'  └─ RunEvent      '}<small>your process</small></span>
       </pre>
     ),
     description: (

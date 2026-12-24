@@ -7,7 +7,7 @@ description: 'How an application''s classes become services: config/services.yam
 
 ## service-loader
 
-`packages/service-loader`. On `INIT_EVENTS.INIT` it reads `config/services.yaml`:
+`packages/service-loader`. On `InitEvent` it reads `config/services.yaml`:
 
 ```yaml
 basePath: "$(ALLIAGE_TS_SERVICES_BASEPATH?dist)"
@@ -54,14 +54,14 @@ class it extends, found by
 
 `packages/events-listener-loader`. A service extending `AbstractEventsListener`
 returns `[on(EventClass, handler)]` from `getEventHandlers()`; on
-`INIT_EVENTS.POST_INIT` the module subscribes them all on the event manager
+`PostInitEvent` the module subscribes them all on the event manager
 ([how a handler is typed](/.agents/context/modules/lifecycle-events.md#the-event-manager);
-a map `{ [eventName]: handler }` is
-[still accepted](/.agents/context/modules/lifecycle-events.md#the-name-based-api-being-removed)).
+a map `{ [eventName]: handler }`, the older form, is
+[refused with an explicit error](/.agents/context/modules/lifecycle-events.md#code-still-written-for-event-names)).
 It is how an **application** listens to events without writing a module.
 
-Because subscription happens on `POST_INIT`, a listener declaring an
-`INIT_EVENTS` handler throws at startup (`Events listener can't listen to
+Because subscription happens on `PostInitEvent`, a listener bound to one of
+the three init events throws at startup (`Events listener can't listen to
 events happening during the initialization phase`). Anything that must react
 to initialization has to be a module.
 

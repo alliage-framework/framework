@@ -11,7 +11,6 @@ import { HttpError } from "../../error.js";
 import {
   RestAPIPostErrorEvent,
   RestAPIPreErrorEvent,
-  REST_API_EVENTS,
 } from "../../events.js";
 import { ErrorMiddleware } from "../error-middleware.js";
 
@@ -98,7 +97,7 @@ describe("middleware/error-middleware", () => {
         const error = new HttpError(404, { message: "test" });
 
         eventManager.on(
-          REST_API_EVENTS.PRE_ERROR,
+          RestAPIPreErrorEvent,
           (event: RestAPIPreErrorEvent) => {
             expect(event.getBody()).toEqual({ message: "test" });
             expect(event.getCode()).toBe(404);
@@ -110,7 +109,7 @@ describe("middleware/error-middleware", () => {
         );
 
         eventManager.on(
-          REST_API_EVENTS.POST_ERROR,
+          RestAPIPostErrorEvent,
           (event: RestAPIPostErrorEvent) => {
             expect(event.getBody()).toEqual({ foo: "bar" });
             expect(event.getCode()).toBe(406);

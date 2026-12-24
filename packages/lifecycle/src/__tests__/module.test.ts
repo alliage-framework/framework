@@ -5,14 +5,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { AbstractLifeCycleAwareModule } from '../module';
 import { EventManager } from '../event-manager';
 import {
-  INIT_EVENTS,
-  INSTALL_EVENTS,
-  BUILD_EVENTS,
-  RUN_EVENTS,
-  LifeCycleInitEvent,
-  PreInitEvent,
+  BuildEvent,
+  InitEvent,
+  InstallEvent,
   PreBuildEvent,
-  PostRunEvent,
+  PreInitEvent,
+  RunEvent,
   on,
 } from '../events';
 
@@ -24,15 +22,16 @@ describe('lifecycle/module', () => {
       'registerServices'
     );
 
+    const bindings = [
+      on(InitEvent, fakeEventHandler),
+      on(InstallEvent, fakeEventHandler),
+      on(BuildEvent, fakeEventHandler),
+      on(RunEvent, fakeEventHandler),
+    ];
+
     class LifeCycleAwareModule extends AbstractLifeCycleAwareModule {
       getEventHandlers() {
-        return {
-          [INIT_EVENTS.INIT]: fakeEventHandler,
-          [INSTALL_EVENTS.INSTALL]: fakeEventHandler,
-          [BUILD_EVENTS.BUILD]: fakeEventHandler,
-          [RUN_EVENTS.RUN]: fakeEventHandler,
-          [RUN_EVENTS.POST_RUN]: undefined,
-        };
+        return bindings;
       }
     }
 
@@ -47,6 +46,14 @@ describe('lifecycle/module', () => {
     pc.set('service_container', sc);
     sc.addService('event_manager', eventManagerMock);
 
+    const createPreInitEvent = (serviceContainer: ServiceContainer) =>
+      new PreInitEvent({
+        context: INITIALIZATION_CONTEXT.RUN,
+        env: 'test',
+        serviceContainer,
+        arguments: Arguments.create(),
+      });
+
     describe('#getKernelEventHandlers', () => {
       it('should return the list of kernel event handlers', () => {
         expect(lcaModule.getKernelEventHandlers()).toEqual({
@@ -56,45 +63,45 @@ describe('lifecycle/module', () => {
     });
 
     describe('#onInit', () => {
-      it('should listen to PRE_INIT to register services and listen to events returned by #getEventHandlers', () => {
+      it('should listen to PreInitEvent to register services and subscribe the bindings returned by #getEventHandlers', () => {
         lcaModule.onInit(Arguments.create(), 'test', pc);
         expect(eventManagerMock.on.mock.calls).toEqual([
           [PreInitEvent, expect.anything()],
-          [INIT_EVENTS.INIT, fakeEventHandler],
-          [INSTALL_EVENTS.INSTALL, fakeEventHandler],
-          [BUILD_EVENTS.BUILD, fakeEventHandler],
-          [RUN_EVENTS.RUN, fakeEventHandler],
+          ...bindings.map((binding) => [binding]),
         ]);
 
-        const preInitEvent = new LifeCycleInitEvent(INIT_EVENTS.PRE_INIT, {
-          context: INITIALIZATION_CONTEXT.RUN,
-          env: 'test',
-          serviceContainer: sc,
-          args: Arguments.create(),
-        });
-
-        eventManagerMock.on.mock.calls[0][1](preInitEvent);
+        eventManagerMock.on.mock.calls[0][1](createPreInitEvent(sc));
         expect(registerServicesMock).toHaveBeenCalledTimes(1);
         expect(registerServicesMock).toHaveBeenCalledWith(sc, 'test');
+      });
+
+      it('should refuse a map of handlers by event name', async () => {
+        class MapModule extends AbstractLifeCycleAwareModule {
+          getEventHandlers() {
+            return { '@lifecycle/INIT_EVENTS/INIT': fakeEventHandler };
+          }
+        }
+
+        await expect(new MapModule().onInit(Arguments.create(), 'test', pc)).rejects.toThrow(
+          'MapModule.getEventHandlers() must return a list of bindings: [on(MyEvent, handler)]',
+        );
       });
     });
 
     describe('#provides', () => {
       class DummyService {}
-      const providedEventHandler = () => {};
+      const providedBinding = on(PreBuildEvent, () => {});
+      const ownBinding = on(InitEvent, fakeEventHandler);
 
       class ProvidingModule extends AbstractLifeCycleAwareModule {
-        provides = [
-          defineService('dummy_service', DummyService),
-          { eventHandlers: { [BUILD_EVENTS.PRE_BUILD]: providedEventHandler, unused: undefined } },
-        ];
+        provides = [defineService('dummy_service', DummyService), { eventHandlers: [providedBinding] }];
 
         getEventHandlers() {
-          return { [INIT_EVENTS.INIT]: fakeEventHandler };
+          return [ownBinding];
         }
       }
 
-      it('should register the provided services on PRE_INIT and listen to the provided event handlers', () => {
+      it('should register the provided services on PreInitEvent and subscribe the provided bindings', () => {
         eventManagerMock.on.mockClear();
         const container = new ServiceContainer();
         container.addService('event_manager', eventManagerMock);
@@ -104,18 +111,11 @@ describe('lifecycle/module', () => {
         new ProvidingModule().onInit(Arguments.create(), 'test', primitiveContainer);
         expect(eventManagerMock.on.mock.calls).toEqual([
           [PreInitEvent, expect.anything()],
-          [BUILD_EVENTS.PRE_BUILD, providedEventHandler],
-          [INIT_EVENTS.INIT, fakeEventHandler],
+          [providedBinding],
+          [ownBinding],
         ]);
 
-        eventManagerMock.on.mock.calls[0][1](
-          new LifeCycleInitEvent(INIT_EVENTS.PRE_INIT, {
-            context: INITIALIZATION_CONTEXT.RUN,
-            env: 'test',
-            serviceContainer: container,
-            args: Arguments.create(),
-          }),
-        );
+        eventManagerMock.on.mock.calls[0][1](createPreInitEvent(container));
         expect(container.getInstanceOf(DummyService)).toBeInstanceOf(DummyService);
       });
 
@@ -132,28 +132,6 @@ describe('lifecycle/module', () => {
         const bm = new BasicModule();
 
         expect(bm.getEventHandlers()).toEqual([]);
-      });
-
-      it('should subscribe the bindings it returns, and those of what the module provides', () => {
-        const preBuild = on(PreBuildEvent, () => {});
-        const postRun = on(PostRunEvent, () => {});
-
-        class BindingModule extends AbstractLifeCycleAwareModule {
-          provides = [{ eventHandlers: [preBuild] }];
-
-          getEventHandlers() {
-            return [postRun];
-          }
-        }
-
-        eventManagerMock.on.mockClear();
-        new BindingModule().onInit(Arguments.create(), 'test', pc);
-
-        expect(eventManagerMock.on.mock.calls).toEqual([
-          [PreInitEvent, expect.anything()],
-          [preBuild],
-          [postRun],
-        ]);
       });
     });
   });

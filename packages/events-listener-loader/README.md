@@ -120,38 +120,13 @@ The `getEventHandlers()` method returns a list of bindings, each created with `o
 
 Each handler can be synchronous or asynchronous. Write the handlers as arrow function properties (as above) when they use `this`.
 
-### Listening by event name (deprecated)
-
-`getEventHandlers()` can still return an object whose keys are event names and whose values are the handlers. Nothing is type-checked in this form, and it will be removed in a future version. Every Alliage module provides a class per event, so this form is only needed for the events of a third-party module that does not:
-
-```ts
-import { AbstractEventsListener } from '@alliage/events-listener-loader';
-import { ADAPTER_EVENTS, AdapterServerStartedEvent } from '@alliage/webserver';
-import { Service } from '@alliage/service-loader';
-
-@Service('my_server_events_listener')
-export default class MyServerEventsListener extends AbstractEventsListener {
-  getEventHandlers() {
-    return {
-      [ADAPTER_EVENTS.SERVER_STARTED]: this.handleServerStarted,
-    };
-  }
-
-  handleServerStarted = (event: AdapterServerStartedEvent): void => {
-    process.stdout.write('Server started\n');
-  };
-}
-```
-
-A listener returns one form or the other, not a mix of both.
-
 ## Limitations
 
 Since event listeners are loaded during the application's initialization phase, you cannot listen to events that occur during this phase. Attempting to listen to initialization events will throw an error.
 
 The following initialization events are not available for listening:
-- `PreInitEvent` (`INIT_EVENTS.PRE_INIT`)
-- `InitEvent` (`INIT_EVENTS.INIT`)
-- `PostInitEvent` (`INIT_EVENTS.POST_INIT`)
+- `PreInitEvent`
+- `InitEvent`
+- `PostInitEvent`
 
 `PostRunEvent` can be listened to, but it is not reached in an application that runs a process with [@alliage/process-manager](../process-manager): that module ends the command as soon as the process is terminated, so that the exit code reflects its result. To act when the application stops, listen to `PostTerminateEvent`, as in the examples above.

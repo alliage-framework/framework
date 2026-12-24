@@ -313,20 +313,20 @@ getEventHandlers() {
 }
 ```
 
-The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+The tables below give each class with the name its events are emitted under.
 
 ### Installation Events
 
 | Event class | Name | Description |
 |---|---|---|
-| [InstallationPhasesInitEvent](#installationphasesinitevent) | `INSTALLATION_EVENTS.PHASES_INIT` | Triggered at the beginning of installation, allows defining available and default phases |
-| [InstallationSchemaValidationEvent](#installationschemavalidationevent) | `INSTALLATION_EVENTS.SCHEMA_VALIDATION` | Triggered before manifest validation |
-| [InstallationPhaseStartEvent](#installationphasestartevent) | `INSTALLATION_EVENTS.PHASE_START` | Triggered before an installation phase |
-| [InstallationPhaseEndEvent](#installationphaseendevent) | `INSTALLATION_EVENTS.PHASE_END` | Triggered after an installation phase |
+| [InstallationPhasesInitEvent](#installationphasesinitevent) | `@module-installer/EVENTS/BEFORE_COPY_ALL` | Triggered at the beginning of installation, allows defining available and default phases |
+| [InstallationSchemaValidationEvent](#installationschemavalidationevent) | `@module-installer/EVENTS/SCHEMA_VALIDATION` | Triggered before manifest validation |
+| [InstallationPhaseStartEvent](#installationphasestartevent) | `@module-installer/EVENTS/PHASE_START` | Triggered before an installation phase |
+| [InstallationPhaseEndEvent](#installationphaseendevent) | `@module-installer/EVENTS/PHASE_END` | Triggered after an installation phase |
 
 #### InstallationPhasesInitEvent
 
-This event is triggered during `INSTALLATION_EVENTS.PHASES_INIT` and provides:
+This event provides:
 
 - `getAvailablePhases(): string[]`: Returns available installation phases
 - `getDefaultPhases(): string[]`: Returns default phases (used when not explicitly defined in install script arguments)
@@ -336,7 +336,7 @@ This event is triggered during `INSTALLATION_EVENTS.PHASES_INIT` and provides:
 
 #### InstallationSchemaValidationEvent
 
-This event is triggered during `INSTALLATION_EVENTS.SCHEMA_VALIDATION` and provides:
+This event provides:
 
 - `getModuleName(): string`: Returns the name of the module being installed
 - `getCurrentPhase(): string`: Returns the installation phase about to execute
@@ -348,7 +348,7 @@ This event is triggered during `INSTALLATION_EVENTS.SCHEMA_VALIDATION` and provi
 
 #### InstallationPhaseStartEvent
 
-This event is triggered during `INSTALLATION_EVENTS.PHASE_START` and provides:
+This event provides:
 
 - `getModuleName(): string`: Returns the name of the module being installed
 - `getModulePath(): string`: Returns the path of the module being installed
@@ -363,7 +363,7 @@ This event is triggered during `INSTALLATION_EVENTS.PHASE_START` and provides:
 
 #### InstallationPhaseEndEvent
 
-This event is triggered during `INSTALLATION_EVENTS.PHASE_END` and provides:
+This event provides:
 
 - `getModuleName(): string`: Returns the name of the module being installed
 - `getModulePath(): string`: Returns the path of the module being installed
@@ -378,14 +378,14 @@ This event is triggered during `INSTALLATION_EVENTS.PHASE_END` and provides:
 
 | Event class | Name | Description |
 |---|---|---|
-| [FileCopyBeforeCopyAllEvent](#filecopybeforecopyallevent) | `FILE_COPY_EVENTS.BEFORE_COPY_ALL` | Triggered before the file copy procedure executes |
-| [FileCopyAfterCopyAllEvent](#filecopyaftercopyallevent) | `FILE_COPY_EVENTS.AFTER_COPY_ALL` | Triggered after the file copy procedure completes |
-| [FileCopyBeforeCopyFileEvent](#filecopybeforecopyfileevent) | `FILE_COPY_EVENTS.BEFORE_COPY_FILE` | Triggered before a specific file is copied |
-| [FileCopyAfterCopyFileEvent](#filecopyaftercopyfileevent) | `FILE_COPY_EVENTS.AFTER_COPY_FILE` | Triggered after a specific file is copied |
+| [FileCopyBeforeCopyAllEvent](#filecopybeforecopyallevent) | `@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/BEFORE_COPY_ALL` | Triggered before the file copy procedure executes |
+| [FileCopyAfterCopyAllEvent](#filecopyaftercopyallevent) | `@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/AFTER_COPY_ALL` | Triggered after the file copy procedure completes |
+| [FileCopyBeforeCopyFileEvent](#filecopybeforecopyfileevent) | `@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/BEFORE_COPY_FILE` | Triggered before a specific file is copied |
+| [FileCopyAfterCopyFileEvent](#filecopyaftercopyfileevent) | `@module-installer/INSTALLATION_PROCEDURE/FILE_COPY/EVENTS/AFTER_COPY_FILE` | Triggered after a specific file is copied |
 
 #### FileCopyBeforeCopyAllEvent
 
-This event is triggered during `FILE_COPY_EVENTS.BEFORE_COPY_ALL` and provides:
+This event provides:
 
 - `getModulePath(): string`: Returns the path of the module being installed
 - `getFilesToCopy(): [string, string][]`: Returns the list of files to copy
@@ -394,14 +394,14 @@ This event is triggered during `FILE_COPY_EVENTS.BEFORE_COPY_ALL` and provides:
 
 #### FileCopyAfterCopyAllEvent
 
-This event is triggered during `FILE_COPY_EVENTS.AFTER_COPY_ALL` and provides:
+This event provides:
 
 - `getModulePath(): string`: Returns the path of the module being installed
 - `getCopiedFiles(): [string, string][]`: Returns the list of files that were copied
 
 #### FileCopyBeforeCopyFileEvent
 
-This event is triggered during `FILE_COPY_EVENTS.BEFORE_COPY_FILE` and provides:
+This event provides:
 
 - `getModulePath(): string`: Returns the path of the module being installed
 - `getSourceFile(): string`: Returns the absolute path of the source file
@@ -411,7 +411,7 @@ This event is triggered during `FILE_COPY_EVENTS.BEFORE_COPY_FILE` and provides:
 
 #### FileCopyAfterCopyFileEvent
 
-This event is triggered during `FILE_COPY_EVENTS.AFTER_COPY_FILE` and provides:
+This event provides:
 
 - `getModulePath(): string`: Returns the path of the module being installed
 - `getSourceFile(): string`: Returns the absolute path of the source file

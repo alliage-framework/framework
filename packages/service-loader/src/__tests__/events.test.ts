@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  SERVICE_LOADER_EVENTS,
   ServiceLoaderBeforeAllEvent,
   ServiceLoaderAfterAllEvent,
   ServiceLoaderBeforeOneEvent,
@@ -15,28 +14,28 @@ describe('service-loader/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       ServiceLoaderBeforeAllEvent,
-      SERVICE_LOADER_EVENTS.BEFORE_ALL,
+      '@service-loader/SERVICE_LOADER_EVENTS/BEFORE_ALL',
       { basePath: '/src', paths: ['services/**/*'], exclude: ['**/*.test.js'] },
       ['paths', 'exclude'],
       ['paths', 'exclude'],
     ],
     [
       ServiceLoaderAfterAllEvent,
-      SERVICE_LOADER_EVENTS.AFTER_ALL,
+      '@service-loader/SERVICE_LOADER_EVENTS/AFTER_ALL',
       { basePath: '/src', paths: ['services/**/*'], exclude: ['**/*.test.js'] },
       [],
       ['paths', 'exclude'],
     ],
     [
       ServiceLoaderBeforeOneEvent,
-      SERVICE_LOADER_EVENTS.BEFORE_ONE,
+      '@service-loader/SERVICE_LOADER_EVENTS/BEFORE_ONE',
       { modulePath: '/src/dummy.js', name: 'dummy', constructor: DummyService, dependencies: [] },
       ['constructor', 'dependencies'],
       ['dependencies'],
     ],
     [
       ServiceLoaderAfterOneEvent,
-      SERVICE_LOADER_EVENTS.AFTER_ONE,
+      '@service-loader/SERVICE_LOADER_EVENTS/AFTER_ONE',
       { modulePath: '/src/dummy.js', name: 'dummy', constructor: DummyService, dependencies: [] },
       [],
       ['dependencies'],

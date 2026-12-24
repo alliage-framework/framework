@@ -2,16 +2,6 @@ import { CommandBuilder, Arguments } from '@alliage/framework';
 import { defineEvent } from '@alliage/lifecycle';
 import { AbstractProcess, SIGNAL, SignalPayload } from './process.js';
 
-export enum PROCESS_EVENTS {
-  PRE_CONFIGURE = '@process-manager/PROCESS_EVENT/PRE_CONFIGURE',
-  POST_CONFIGURE = '@process-manager/PROCESS_EVENT/POST_CONFIGURE',
-
-  PRE_EXECUTE = '@process-manager/PROCESS_EVENT/PRE_EXECUTE',
-
-  PRE_TERMINATE = '@process-manager/PROCESS_EVENT/PRE_TERMINATE',
-  POST_TERMINATE = '@process-manager/PROCESS_EVENT/POST_TERMINATE',
-}
-
 export interface ConfigureEventPayload {
   process: AbstractProcess;
   config: CommandBuilder;
@@ -19,11 +9,11 @@ export interface ConfigureEventPayload {
 }
 
 export class PreConfigureEvent extends defineEvent<ConfigureEventPayload>()(
-  PROCESS_EVENTS.PRE_CONFIGURE,
+  '@process-manager/PROCESS_EVENT/PRE_CONFIGURE',
 ) {}
 
 export class PostConfigureEvent extends defineEvent<ConfigureEventPayload>()(
-  PROCESS_EVENTS.POST_CONFIGURE,
+  '@process-manager/PROCESS_EVENT/POST_CONFIGURE',
 ) {}
 
 export interface ExecuteEventPayload {
@@ -33,7 +23,7 @@ export interface ExecuteEventPayload {
 }
 
 export class PreExecuteEvent extends defineEvent<ExecuteEventPayload>()(
-  PROCESS_EVENTS.PRE_EXECUTE,
+  '@process-manager/PROCESS_EVENT/PRE_EXECUTE',
   { writable: ['process'] },
 ) {}
 
@@ -46,9 +36,9 @@ export interface TerminateEventPayload {
 }
 
 export class PreTerminateEvent extends defineEvent<TerminateEventPayload>()(
-  PROCESS_EVENTS.PRE_TERMINATE,
+  '@process-manager/PROCESS_EVENT/PRE_TERMINATE',
 ) {}
 
 export class PostTerminateEvent extends defineEvent<TerminateEventPayload>()(
-  PROCESS_EVENTS.POST_TERMINATE,
+  '@process-manager/PROCESS_EVENT/POST_TERMINATE',
 ) {}

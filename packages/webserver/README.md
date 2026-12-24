@@ -342,14 +342,14 @@ These events are emitted by adapters during request processing. Each has its own
 
 | Event class | Name | Description |
 |---|---|---|
-| [AdapterPreRequestEvent](#adapterprerequestevent) | `ADAPTER_EVENTS.PRE_REQUEST` | Triggered before processing a request |
-| [AdapterPreControllerEvent](#adapterprecontrollerevent) | `ADAPTER_EVENTS.PRE_CONTROLLER` | Triggered before executing a controller action |
-| [AdapterPostControllerEvent](#adapterpostcontrollerevent) | `ADAPTER_EVENTS.POST_CONTROLLER` | Triggered after executing a controller action |
-| [AdapterPostRequestEvent](#adapterpostrequestevent) | `ADAPTER_EVENTS.POST_REQUEST` | Triggered after processing a request |
-| [AdapterNotFoundEvent](#adapternotfoundevent) | `ADAPTER_EVENTS.NOT_FOUND` | Triggered when no route matches the request |
-| [AdapterServerInitializedEvent](#adapterserverinitializedevent) | `ADAPTER_EVENTS.SERVER_INITIALIZED` | Triggered when the server is initialized |
-| [AdapterServerStartedEvent](#adapterserverstartedevent) | `ADAPTER_EVENTS.SERVER_STARTED` | Triggered when the server starts |
-| [AdapterServerStoppedEvent](#adapterserverstopedevent) | `ADAPTER_EVENTS.SERVER_STOPPED` | Triggered when the server stops |
+| [AdapterPreRequestEvent](#adapterprerequestevent) | `@webserver/ADAPTER_EVENTS/PRE_REQUEST` | Triggered before processing a request |
+| [AdapterPreControllerEvent](#adapterprecontrollerevent) | `@webserver/ADAPTER_EVENTS/PRE_CONTROLLER` | Triggered before executing a controller action |
+| [AdapterPostControllerEvent](#adapterpostcontrollerevent) | `@webserver/ADAPTER_EVENTS/POST_CONTROLLER` | Triggered after executing a controller action |
+| [AdapterPostRequestEvent](#adapterpostrequestevent) | `@webserver/ADAPTER_EVENTS/POST_REQUEST` | Triggered after processing a request |
+| [AdapterNotFoundEvent](#adapternotfoundevent) | `@webserver/ADAPTER_EVENTS/NOT_FOUND` | Triggered when no route matches the request |
+| [AdapterServerInitializedEvent](#adapterserverinitializedevent) | `@webserver/ADAPTER_EVENTS/SERVER_INITIALIZED` | Triggered when the server is initialized |
+| [AdapterServerStartedEvent](#adapterserverstartedevent) | `@webserver/ADAPTER_EVENTS/SERVER_STARTED` | Triggered when the server starts |
+| [AdapterServerStoppedEvent](#adapterserverstopedevent) | `@webserver/ADAPTER_EVENTS/SERVER_STOPPED` | Triggered when the server stops |
 
 #### AdapterPreRequestEvent
 
@@ -453,7 +453,7 @@ export default class LoggingModule extends AbstractLifeCycleAwareModule {
 }
 ```
 
-An application does the same from an [events listener](../events-listener-loader). Listening by event name (`{ [ADAPTER_EVENTS.PRE_REQUEST]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+An application does the same from an [events listener](../events-listener-loader).
 
 ## Advanced Usage
 
@@ -531,63 +531,41 @@ Every request processed by an adapter must follow this exact sequence:
 
 #### Required Event Emissions
 
-Adapters **MUST** emit these events at the specified times:
+Adapters **MUST** emit these events at the specified times, each created with its payload and given to the event manager:
 
 ```typescript
-// 1. At server initialization (in initialize() method)
-const initializedEvent = new AdapterServerInitializedEvent(
-  options,
-  this.getName(),
-  this.getNativeServer()
-);
-await this.eventManager.emit(initializedEvent.getType(), initializedEvent);
+const adapter = this.getName();
 
-// 2. When server starts (in start() method)
-const startedEvent = new AdapterServerStartedEvent(options, this.getName());
-await this.eventManager.emit(startedEvent.getType(), startedEvent);
+// 1. Before processing any request
+await this.eventManager.emit(new AdapterPreRequestEvent({ request, response, adapter }));
 
-// 3. Before processing any request
-await this.eventManager.emit(
-  ...AdapterPreRequestEvent.getParams(request, response, this.getName())
-);
-
-// 4. Before calling a controller (if route matches)
-const preControllerEvent = new AdapterPreControllerEvent(
-  controller,
-  handler,
-  request,
-  response,
-  [request, response, this.getName()], // Default arguments
-  this.getName()
-);
-await this.eventManager.emit(preControllerEvent.getType(), preControllerEvent);
-
-// 5. After calling a controller
-await this.eventManager.emit(
-  ...AdapterPostControllerEvent.getParams(
+// 2. Before calling a controller (if route matches)
+const preControllerEvent = await this.eventManager.emit(
+  new AdapterPreControllerEvent({
     controller,
     handler,
     request,
     response,
-    returnedValue,
-    this.getName()
-  )
+    arguments: [request, response, adapter], // Default arguments
+    adapter,
+  }),
 );
+// A listener may have replaced the arguments: read them back from the event
+const returnedValue = await handler.call(controller, ...preControllerEvent.getArguments());
 
-// 6. When no route matches
+// 3. After calling a controller
 await this.eventManager.emit(
-  ...AdapterNotFoundEvent.getParams(request, response, this.getName())
+  new AdapterPostControllerEvent({ controller, handler, request, response, returnedValue, adapter }),
 );
 
-// 7. After processing request
-await this.eventManager.emit(
-  ...AdapterPostRequestEvent.getParams(request, response, this.getName())
-);
+// 4. When no route matches
+await this.eventManager.emit(new AdapterNotFoundEvent({ request, response, adapter }));
 
-// 8. When server stops (in stop() method)
-const stoppedEvent = new AdapterServerStoppedEvent(this.getName());
-await this.eventManager.emit(stoppedEvent.getType(), stoppedEvent);
+// 5. After processing request
+await this.eventManager.emit(new AdapterPostRequestEvent({ request, response, adapter }));
 ```
+
+The three server events (`AdapterServerInitializedEvent`, `AdapterServerStartedEvent`, `AdapterServerStoppedEvent`) are not the adapter's to emit: the web process emits them after calling the adapter's `initialize()`, `start()` and `stop()`.
 
 #### Middleware Handling Rules
 
@@ -652,30 +630,31 @@ controllers.forEach((controller: AbstractController) => {
         request.setExtraPayload('controller_matched', true);
         
         if (!response.isFinished()) {
-          const preControllerEvent = new AdapterPreControllerEvent(
-            controller,
-            handler,
-            request,
-            response,
-            [request, response, this.getName()],
-            this.getName()
+          const preControllerEvent = await this.eventManager.emit(
+            new AdapterPreControllerEvent({
+              controller,
+              handler,
+              request,
+              response,
+              arguments: [request, response, this.getName()],
+              adapter: this.getName(),
+            }),
           );
-          await this.eventManager.emit(preControllerEvent.getType(), preControllerEvent);
-          
+
           const returnedValue = await handler.call(
             controller,
             ...preControllerEvent.getArguments()
           );
-          
+
           await this.eventManager.emit(
-            ...AdapterPostControllerEvent.getParams(
+            new AdapterPostControllerEvent({
               controller,
               handler,
               request,
               response,
               returnedValue,
-              this.getName()
-            )
+              adapter: this.getName(),
+            }),
           );
         }
       } catch (error) {

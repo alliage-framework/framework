@@ -4,7 +4,7 @@ import { EventManager } from '@alliage/lifecycle';
 import { ShellTask } from '@alliage/builder';
 
 import { TypeScriptTask } from '..';
-import { TASK_EVENTS, BeforeRunEvent, AfterRunEvent } from '../events';
+import { BeforeRunEvent, AfterRunEvent } from '../events';
 import { getBinaryPath } from '../../../helpers';
 
 vi.mock('../../../helpers');
@@ -36,8 +36,8 @@ describe('tasks/typescript', () => {
       const beforeRunEventHandler = vi.fn();
       const afterRunEventHandler = vi.fn();
 
-      eventManager.on(TASK_EVENTS.BEFORE_RUN, beforeRunEventHandler);
-      eventManager.on(TASK_EVENTS.AFTER_RUN, afterRunEventHandler);
+      eventManager.on(BeforeRunEvent, beforeRunEventHandler);
+      eventManager.on(AfterRunEvent, afterRunEventHandler);
 
       it('should execute the TypeScript compile command', async () => {
         getBinaryPathMock.mockResolvedValueOnce('/path/to/tsc');

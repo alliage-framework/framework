@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  PROCESS_EVENTS,
   PreConfigureEvent,
   PostConfigureEvent,
   PreExecuteEvent,
@@ -25,35 +24,35 @@ describe('process-manager/events', () => {
   const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
     [
       PreConfigureEvent,
-      PROCESS_EVENTS.PRE_CONFIGURE,
+      '@process-manager/PROCESS_EVENT/PRE_CONFIGURE',
       configure(),
       [],
       [],
     ],
     [
       PostConfigureEvent,
-      PROCESS_EVENTS.POST_CONFIGURE,
+      '@process-manager/PROCESS_EVENT/POST_CONFIGURE',
       configure(),
       [],
       [],
     ],
     [
       PreExecuteEvent,
-      PROCESS_EVENTS.PRE_EXECUTE,
+      '@process-manager/PROCESS_EVENT/PRE_EXECUTE',
       { process: { name: 'dummy' }, args: { foo: 'bar' }, env: 'test' },
       ['process'],
       [],
     ],
     [
       PreTerminateEvent,
-      PROCESS_EVENTS.PRE_TERMINATE,
+      '@process-manager/PROCESS_EVENT/PRE_TERMINATE',
       terminate(),
       [],
       [],
     ],
     [
       PostTerminateEvent,
-      PROCESS_EVENTS.POST_TERMINATE,
+      '@process-manager/PROCESS_EVENT/POST_TERMINATE',
       terminate(),
       [],
       [],

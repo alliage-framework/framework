@@ -22,7 +22,7 @@ Two base classes:
 | `AbstractLifeCycleAwareModule` (`@alliage/lifecycle`) | `provides` → service and config definitions; `getEventHandlers()` → the events it listens to, each bound to its handler; `registerServices(container, env)` | everything else |
 
 `AbstractLifeCycleAwareModule` hooks the kernel `init` itself: it registers
-the handlers on the event manager and, on `INIT_EVENTS.PRE_INIT`, registers
+the handlers on the event manager and, on `PreInitEvent`, registers
 the services listed in `provides` then calls `registerServices`. A subclass
 that overrides `getKernelEventHandlers()` loses all of it.
 
@@ -40,8 +40,8 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
 
 Handlers are arrow-function properties: they are called detached. `on()`
 checks each one against the class of the event it is bound to. A map of
-handlers by event name is still accepted from applications, deprecated
-([what is left of it](/.agents/context/modules/lifecycle-events.md#the-name-based-api-being-removed)).
+handlers by event name, the older form, is refused with an explicit error
+([why](/.agents/context/modules/lifecycle-events.md#code-still-written-for-event-names)).
 
 **`provides` is the single description of what a module brings**: each service
 is defined once there (name, class, dependencies) and each configuration is
@@ -62,7 +62,7 @@ by name.
 packages/<name>/
   src/
     index.ts          # the module class + re-exports
-    events.ts         # event enum(s) and event classes
+    events.ts         # event classes, one per event
     config.ts         # CONFIG_NAME, Zod schema, config definition, Config type
     __tests__/
   base-files/         # files copied into the application at install

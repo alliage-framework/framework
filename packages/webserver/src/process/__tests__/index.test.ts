@@ -8,7 +8,6 @@ import {
   AdapterServerInitializedEvent,
   AdapterServerStartedEvent,
   AdapterServerStoppedEvent,
-  ADAPTER_EVENTS,
 } from '@alliage/webserver';
 
 import { WebProcess } from '../index.js';
@@ -108,9 +107,9 @@ describe('webserver/process', () => {
     const adapterServerStartedEventHandler = vi.fn();
     const adapterServerStoppedEventHandler = vi.fn();
 
-    eventManager.on(ADAPTER_EVENTS.SERVER_INITIALIZED, adapterServerInitializedEventHandler);
-    eventManager.on(ADAPTER_EVENTS.SERVER_STARTED, adapterServerStartedEventHandler);
-    eventManager.on(ADAPTER_EVENTS.SERVER_STOPPED, adapterServerStoppedEventHandler);
+    eventManager.on(AdapterServerInitializedEvent, adapterServerInitializedEventHandler);
+    eventManager.on(AdapterServerStartedEvent, adapterServerStartedEventHandler);
+    eventManager.on(AdapterServerStoppedEvent, adapterServerStoppedEventHandler);
 
     const webProcess = new WebProcess(
       {
@@ -171,7 +170,7 @@ describe('webserver/process', () => {
         const event: AdapterServerInitializedEvent =
           adapterServerInitializedEventHandler.mock.calls[0][0];
 
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.SERVER_INITIALIZED);
+        expect(event.getType()).toEqual('@webserver/ADAPTER_EVENTS/SERVER_INITIALIZED');
         expect(event.getAdapter()).toEqual('dummy_adapter');
         expect(event.getOptions()).toEqual({
           port: 4242,
@@ -192,7 +191,7 @@ describe('webserver/process', () => {
 
         const event: AdapterServerStartedEvent = adapterServerStartedEventHandler.mock.calls[0][0];
 
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.SERVER_STARTED);
+        expect(event.getType()).toEqual('@webserver/ADAPTER_EVENTS/SERVER_STARTED');
         expect(event.getAdapter()).toEqual('dummy_adapter');
         expect(event.getOptions()).toEqual({
           port: 4242,
@@ -268,7 +267,7 @@ describe('webserver/process', () => {
 
         const event: AdapterServerStoppedEvent = adapterServerStoppedEventHandler.mock.calls[0][0];
 
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.SERVER_STOPPED);
+        expect(event.getType()).toEqual('@webserver/ADAPTER_EVENTS/SERVER_STOPPED');
         expect(event.getAdapter()).toEqual('dummy_adapter');
       });
     });

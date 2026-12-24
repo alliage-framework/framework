@@ -243,28 +243,24 @@ getEventHandlers() {
 }
 ```
 
-The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+The tables below give each class with the name its events are emitted under.
 
 ### Builder Events
 
 | Event class | Name | Description |
 |---|---|---|
-| [BuilderBeforeAllTasksEvent](#builderbeforealltasksevent) | `BUILDER_EVENTS.BEFORE_ALL_TASKS` | Triggered before running all tasks |
-| [BuilderBeforeTaskEvent](#builderbeforetaskevent) | `BUILDER_EVENTS.BEFORE_TASK` | Triggered before running a specific task |
-| [BuilderAfterTaskEvent](#builderaftertaskevent) | `BUILDER_EVENTS.AFTER_TASK` | Triggered after running a specific task |
-| [BuilderAfterAllTasksEvent](#builderafteralltasksevent) | `BUILDER_EVENTS.AFTER_ALL_TASKS` | Triggered after running all tasks |
+| [BuilderBeforeAllTasksEvent](#builderbeforealltasksevent) | `@builder/BUILDER_EVENTS/BEFORE_ALL_TASKS` | Triggered before running all tasks |
+| [BuilderBeforeTaskEvent](#builderbeforetaskevent) | `@builder/BUILDER_EVENTS/BEFORE_TASK` | Triggered before running a specific task |
+| [BuilderAfterTaskEvent](#builderaftertaskevent) | `@builder/BUILDER_EVENTS/AFTER_TASK` | Triggered after running a specific task |
+| [BuilderAfterAllTasksEvent](#builderafteralltasksevent) | `@builder/BUILDER_EVENTS/AFTER_ALL_TASKS` | Triggered after running all tasks |
 
 #### BuilderBeforeAllTasksEvent
-
-This event object is received in any `BUILDER_EVENTS.BEFORE_ALL_TASKS` listener.
 
 - `getConfig(): object`: Returns the builder configuration
 - `getTasks(): { [name: string]: AbstractTask }`: Returns available tasks
 - `setConfig(config: object): BuilderBeforeAllTasksEvent`: Redefines the builder configuration
 
 #### BuilderBeforeTaskEvent
-
-This event object is received in any `BUILDER_EVENTS.BEFORE_TASK` listener.
 
 - `getTask(): AbstractTask`: Returns the task about to run
 - `getParams(): object`: Returns the parameters for the task
@@ -274,15 +270,11 @@ This event object is received in any `BUILDER_EVENTS.BEFORE_TASK` listener.
 
 #### BuilderAfterTaskEvent
 
-This event object is received in any `BUILDER_EVENTS.AFTER_TASK` listener.
-
 - `getTask(): AbstractTask`: Returns the task that was run
 - `getParams(): object`: Returns the parameters sent to the task
 - `getDescription(): string`: Returns the description of the task
 
 #### BuilderAfterAllTasksEvent
-
-This event object is received in any `BUILDER_EVENTS.AFTER_ALL_TASKS` listener.
 
 - `getConfig(): object`: Returns the builder configuration
 - `getTasks(): { [name: string]: AbstractTask }`: Returns available tasks
@@ -291,28 +283,22 @@ This event object is received in any `BUILDER_EVENTS.AFTER_ALL_TASKS` listener.
 
 | Event class | Name | Description |
 |---|---|---|
-| [ShellTaskBeforeRunEvent](#shelltaskbeforerunevent) | `BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN` | Triggered before running the shell task |
-| [ShellTaskSuccessEvent](#shelltasksuccessevent) | `BUILDER_SHELL_TASK_EVENTS.SUCCESS` | Triggered after a successful shell task run |
-| [ShellTaskErrorEvent](#shelltaskerrorevent) | `BUILDER_SHELL_TASK_EVENTS.ERROR` | Triggered after a failed shell task run |
+| [ShellTaskBeforeRunEvent](#shelltaskbeforerunevent) | `@builder/tasks/SHELL_TASK/EVENTS/BEFORE_RUN` | Triggered before running the shell task |
+| [ShellTaskSuccessEvent](#shelltasksuccessevent) | `@builder/tasks/SHELL_TASK/EVENTS/SUCCESS` | Triggered after a successful shell task run |
+| [ShellTaskErrorEvent](#shelltaskerrorevent) | `@builder/tasks/SHELL_TASK/EVENTS/ERROR` | Triggered after a failed shell task run |
 
 #### ShellTaskBeforeRunEvent
-
-This event object is received in any `BUILDER_SHELL_TASK_EVENTS.BEFORE_RUN` listener.
 
 - `getCommand(): string`: Returns the command about to run
 - `setCommand(command: string): ShellTaskBeforeRunEvent`: Redefines the command
 
 #### ShellTaskSuccessEvent
 
-This event object is received in any `BUILDER_SHELL_TASK_EVENTS.SUCCESS` listener.
-
 - `getCommand(): string`: Returns the command that was run
 - `getSuccessOutput(): string`: Returns the standard output
 - `getErrorOutput(): string`: Returns the error output
 
 #### ShellTaskErrorEvent
-
-This event object is received in any `BUILDER_SHELL_TASK_EVENTS.ERROR` listener.
 
 - `getCommand(): string`: Returns the command that was run
 - `getError(): CommandError`: Returns the error with these properties:

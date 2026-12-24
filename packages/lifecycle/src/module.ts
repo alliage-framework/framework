@@ -5,21 +5,10 @@ import { EventBinding, PreInitEvent } from './events.js';
 import { EventManager } from './event-manager.js';
 
 /**
- * @deprecated Return a list of bindings from `getEventHandlers()`:
- * `[on(MyEvent, this.handleMyEvent)]`.
- */
-export type LifeCycleEventHandlers = {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  [event: string]: (...args: any[]) => void;
-};
-
-/**
  * What a module can list in `provides`: a service definition, or anything that
  * brings its own event handlers (a configuration definition does, to get loaded)
  */
-export type Provided =
-  | ServiceDefinition
-  | { readonly eventHandlers: EventBinding[] | LifeCycleEventHandlers };
+export type Provided = ServiceDefinition | { readonly eventHandlers: EventBinding[] };
 
 export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
   /**
@@ -48,29 +37,26 @@ export abstract class AbstractLifeCycleAwareModule extends AbstractModule {
       this.registerServices(event.getServiceContainer(), env);
     });
 
+    const eventHandlers = this.getEventHandlers();
+    // What an application returns is checked: a map of handlers by event name, as
+    // getEventHandlers() once returned, would otherwise fail without saying why
+    if (!Array.isArray(eventHandlers)) {
+      throw new TypeError(
+        `${this.constructor.name}.getEventHandlers() must return a list of bindings: [on(MyEvent, handler)]`,
+      );
+    }
     [
-      ...this.provides.map((provided) => ('eventHandlers' in provided ? provided.eventHandlers : {})),
-      this.getEventHandlers(),
-    ].forEach((eventHandlers) => {
-      if (Array.isArray(eventHandlers)) {
-        eventHandlers.forEach((binding) => eventManager.on(binding));
-        return;
-      }
-      Object.entries(eventHandlers).forEach(([eventName, eventHandler]) => {
-        if (eventHandler) {
-          eventManager.on(eventName, eventHandler);
-        }
-      });
-    });
+      ...this.provides.flatMap((provided) => ('eventHandlers' in provided ? provided.eventHandlers : [])),
+      ...eventHandlers,
+    ].forEach((binding) => eventManager.on(binding));
   };
 
   registerServices(_serviceContainer: ServiceContainer, _env: string) {}
 
   /**
    * The events the module listens to: `[on(MyEvent, this.handleMyEvent)]`.
-   * A map of handlers by event name is still accepted, untyped.
    */
-  getEventHandlers(): EventBinding[] | LifeCycleEventHandlers {
+  getEventHandlers(): EventBinding[] {
     return [];
   }
 }

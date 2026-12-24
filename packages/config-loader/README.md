@@ -282,7 +282,7 @@ Once loaded, the configuration is injected into the [service container parameter
 
 ```javascript
 // MyModule.js
-import { AbstractLifeCycleAwareModule, INIT_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { parameter } from '@alliage/di';
 import { MyService } from './MyService.js';
 
@@ -306,7 +306,7 @@ export default MyModule;
 
 ```typescript
 // MyModule.ts
-import { AbstractLifeCycleAwareModule, INIT_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { ServiceContainer, parameter } from '@alliage/di';
 import { MyService } from './MyService.js';
 
@@ -345,24 +345,22 @@ getEventHandlers() {
 }
 ```
 
-The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+The tables below give each class with the name its events are emitted under.
 
 ### Configuration Events
 
 | Event class | Name | Description |
 |---|---|---|
-| [ConfigPreLoadEvent](#configpreloadevent) | `CONFIG_EVENTS.PRE_LOAD` | Triggered before loading all configuration files |
-| [ConfigLoadEvent](#configloadevent) | `CONFIG_EVENTS.LOAD` | Used for registering configuration files and validators |
-| [ConfigPreFileLoadEvent](#configprefileloadevent) | `CONFIG_EVENTS.PRE_FILE_LOAD` | Triggered before reading a configuration file |
-| [ConfigPreFileParseEvent](#configprefileparseevent) | `CONFIG_EVENTS.PRE_FILE_PARSE` | Triggered before parsing YAML content |
-| [ConfigPostFileParseEvent](#configpostfileparseevent) | `CONFIG_EVENTS.POST_FILE_PARSE` | Triggered after parsing YAML content |
-| [ConfigPostEnvVariableInjectionEvent](#configpostenvvariableinjectionevent) | `CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION` | Triggered after injecting environment variables |
-| [ConfigPostFileLoadEvent](#configpostfileloadevent) | `CONFIG_EVENTS.POST_FILE_LOAD` | Triggered after loading a configuration file into the service container |
-| [ConfigPostLoadEvent](#configpostloadevent) | `CONFIG_EVENTS.POST_LOAD` | Triggered after loading all configuration files |
+| [ConfigPreLoadEvent](#configpreloadevent) | `@configuration-loader/CONFIG_EVENTS/PRE_LOAD` | Triggered before loading all configuration files |
+| [ConfigLoadEvent](#configloadevent) | `@configuration-loader/CONFIG_EVENTS/LOAD` | Used for registering configuration files and validators |
+| [ConfigPreFileLoadEvent](#configprefileloadevent) | `@configuration-loader/CONFIG_EVENTS/PRE_FILE_LOAD` | Triggered before reading a configuration file |
+| [ConfigPreFileParseEvent](#configprefileparseevent) | `@configuration-loader/CONFIG_EVENTS/PRE_FILE_PARSE` | Triggered before parsing YAML content |
+| [ConfigPostFileParseEvent](#configpostfileparseevent) | `@configuration-loader/CONFIG_EVENTS/POST_FILE_PARSE` | Triggered after parsing YAML content |
+| [ConfigPostEnvVariableInjectionEvent](#configpostenvvariableinjectionevent) | `@configuration-loader/CONFIG_EVENTS/POST_ENV_VARIABLE_INJECTION` | Triggered after injecting environment variables |
+| [ConfigPostFileLoadEvent](#configpostfileloadevent) | `@configuration-loader/CONFIG_EVENTS/POST_FILE_LOAD` | Triggered after loading a configuration file into the service container |
+| [ConfigPostLoadEvent](#configpostloadevent) | `@configuration-loader/CONFIG_EVENTS/POST_LOAD` | Triggered after loading all configuration files |
 
 #### ConfigPreLoadEvent
-
-This event is received in any `CONFIG_EVENTS.PRE_LOAD` listener.
 
 - `getConfigPath(): string`: Returns the path of the configuration files folder
 - `getConfigs(): { fileName: string, validator: Function}[]`: Returns the list of configs (usually empty at this point)
@@ -371,15 +369,11 @@ This event is received in any `CONFIG_EVENTS.PRE_LOAD` listener.
 
 #### ConfigLoadEvent
 
-This event is received in any `CONFIG_EVENTS.LOAD` listener.
-
 - `getConfigs(): { fileName: string, validator: Function}[]`: Returns the list of configs
 - `setConfigs(configs: { fileName: string, validator: Function}[]): ConfigLoadEvent`: Redefines the configs list
 - `addConfig(configs: { fileName: string, validator: Function}): ConfigLoadEvent`: Adds a new config to the list
 
 #### ConfigPreFileLoadEvent
-
-This event is received in any `CONFIG_EVENTS.PRE_FILE_LOAD` listener.
 
 - `getConfigPath(): string`: Returns the path of the configuration files folder
 - `getFileName(): string`: Returns the name of the config about to be loaded
@@ -388,16 +382,12 @@ This event is received in any `CONFIG_EVENTS.PRE_FILE_LOAD` listener.
 
 #### ConfigPreFileParseEvent
 
-This event is received in any `CONFIG_EVENTS.PRE_FILE_PARSE` listener.
-
 - `getFileName(): string`: Returns the name of the config about to be parsed
 - `getFilePath(): string`: Returns the path of the config file about to be parsed
 - `getContent(): string`: Returns the raw content of the config file about to be parsed
 - `setContent(content: string): ConfigPreFileParseEvent`: Redefines the raw content of the config file about to be parsed
 
 #### ConfigPostFileParseEvent
-
-This event is received in any `CONFIG_EVENTS.POST_FILE_PARSE` listener.
 
 - `getFileName(): string`: Returns the name of the parsed config
 - `getFilePath(): string`: Returns the path of the parsed config file
@@ -406,8 +396,6 @@ This event is received in any `CONFIG_EVENTS.POST_FILE_PARSE` listener.
 
 #### ConfigPostEnvVariableInjectionEvent
 
-This event is received in any `CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION` listener.
-
 - `getFileName(): string`: Returns the name of the config
 - `getFilePath(): string`: Returns the path of the config file
 - `getConfig(): object`: Returns the content of the config with injected environment variables
@@ -415,13 +403,9 @@ This event is received in any `CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION` liste
 
 #### ConfigPostFileLoadEvent
 
-This event is received in any `CONFIG_EVENTS.POST_FILE_LOAD` listener.
-
 - `getFileName(): string`: Returns the name of the config that was loaded
 - `getFilePath(): string`: Returns the path of the config file that was loaded
 
 #### ConfigPostLoadEvent
-
-This event is received in any `CONFIG_EVENTS.POST_LOAD` listener.
 
 - `getConfigs(): string[]`: Returns the names of the configs that were loaded
