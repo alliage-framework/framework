@@ -177,9 +177,16 @@ export class ServiceContainer {
     }
     loadedService.state = SERVICE_STATE.LOADING;
 
-    const deps: unknown[] = loadedService.dependencies.map((dep) => this.loadDependency(dep));
-    const ServiceCtor = loadedService.ctor;
-    loadedService.instance = new ServiceCtor(...deps);
+    try {
+      const deps: unknown[] = loadedService.dependencies.map((dep) => this.loadDependency(dep));
+      const ServiceCtor = loadedService.ctor;
+      loadedService.instance = new ServiceCtor(...deps);
+    } catch (e) {
+      // A failed instantiation is not a circular reference: the next lookup
+      // retries, and fails with the real error again
+      loadedService.state = SERVICE_STATE.NOT_LOADED;
+      throw e;
+    }
 
     loadedService.state = SERVICE_STATE.LOADED;
     return loadedService.instance;

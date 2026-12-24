@@ -103,6 +103,12 @@ asserted in `packages/di/src/__tests__/parameters.test-d.ts`
 ## How it behaves
 
 - **Lazy singletons.** A service is built the first time it is requested, once.
+- **A failed instantiation is retried.** When a dependency or the constructor
+  throws, the error is rethrown unchanged and the service goes back to not
+  loaded, so every later lookup fails with the real error. Left in its loading
+  state, it would answer `CircularReferenceError` from the second lookup on and
+  hide the cause; that error is only for a service requested while it is being
+  built.
 - **Lookup by class is the extension point.** `allInstancesOf(AbstractProcess)`
   is how the process manager finds processes, the builder its tasks, the web
   process its controllers and middlewares, the module installer its
