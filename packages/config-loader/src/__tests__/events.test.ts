@@ -1,7 +1,8 @@
+import { describe, it, expect } from 'vitest';
+
 import {
-  ConfigPreLoadEvent,
   CONFIG_EVENTS,
-  Config,
+  ConfigPreLoadEvent,
   ConfigLoadEvent,
   ConfigPreFileLoadEvent,
   ConfigPreFileParseEvent,
@@ -10,314 +11,101 @@ import {
   ConfigPostFileLoadEvent,
   ConfigPostLoadEvent,
 } from '../events';
-import { describe, it, expect } from 'vitest';
 
-describe('configuration-loader/events', () => {
-  describe('ConfigPreloadEvent', () => {
-    const configs = [{ fileName: 'dummyFile', validator: () => {} }];
-    const event = new ConfigPreLoadEvent('/config/path', configs);
+describe('config-loader/events', () => {
+  // Each row: the class, its name, a payload, the writable fields, the frozen fields
+  const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
+    [
+      ConfigPreLoadEvent,
+      CONFIG_EVENTS.PRE_LOAD,
+      { configPath: '/config', configs: [] },
+      ['configPath', 'configs'],
+      ['configs'],
+    ],
+    [
+      ConfigLoadEvent,
+      CONFIG_EVENTS.LOAD,
+      { configs: [] },
+      ['configs'],
+      ['configs'],
+    ],
+    [
+      ConfigPreFileLoadEvent,
+      CONFIG_EVENTS.PRE_FILE_LOAD,
+      { configPath: '/config', fileName: 'app', filePath: '/config/app.yaml' },
+      ['filePath'],
+      [],
+    ],
+    [
+      ConfigPreFileParseEvent,
+      CONFIG_EVENTS.PRE_FILE_PARSE,
+      { fileName: 'app', filePath: '/config/app.yaml', content: 'foo: bar' },
+      ['content'],
+      [],
+    ],
+    [
+      ConfigPostFileParseEvent,
+      CONFIG_EVENTS.POST_FILE_PARSE,
+      { fileName: 'app', filePath: '/config/app.yaml', config: { foo: 'bar' } },
+      ['config'],
+      [],
+    ],
+    [
+      ConfigPostEnvVariableInjectionEvent,
+      CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION,
+      { fileName: 'app', filePath: '/config/app.yaml', config: { foo: 'bar' } },
+      ['config'],
+      [],
+    ],
+    [
+      ConfigPostFileLoadEvent,
+      CONFIG_EVENTS.POST_FILE_LOAD,
+      { fileName: 'app', filePath: '/config/app.yaml' },
+      [],
+      [],
+    ],
+    [
+      ConfigPostLoadEvent,
+      CONFIG_EVENTS.POST_LOAD,
+      { configs: [] },
+      [],
+      ['configs'],
+    ],
+  ];
 
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.PRE_LOAD event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.PRE_LOAD);
-      });
-    });
+  // The accessors come from defineEvent (tested in @alliage/lifecycle): what is checked here is
+  // what each declaration says, the name, the fields and which of them are writable or frozen
+  const accessor = (prefix: string, key: string) => `${prefix}${key[0].toUpperCase()}${key.slice(1)}`;
 
-    describe('#getConfigPath', () => {
-      it('should return the config path', () => {
-        expect(event.getConfigPath()).toEqual('/config/path');
-      });
-    });
+  it.each(EVENTS)('%o', (EventClass, type, payload, writable, frozen) => {
+    const event = new EventClass(payload);
+    const keys = Object.keys(payload);
 
-    describe('#getConfigs', () => {
-      it('should return a frozen version of the configs', () => {
-        expect(event.getConfigs()).toEqual(configs);
-        expect(() =>
-          (event.getConfigs() as Config[]).push({ fileName: 'newDummyFile', validator: () => {} }),
-        ).toThrow();
-      });
+    expect(EventClass.type).toEqual(type);
+    expect(event.getType()).toEqual(type);
+    keys.forEach((key) => expect(event[accessor('get', key)]()).toBe(payload[key]));
+    expect(keys.filter((key) => typeof event[accessor('set', key)] === 'function')).toEqual(writable);
+    expect(
+      keys.filter((key) => typeof payload[key] === 'object' && Object.isFrozen(payload[key])),
+    ).toEqual(frozen);
 
-      it('should return an empty list if no configs were provided', () => {
-        const eventWithoutConfig = new ConfigPreLoadEvent('/config/path');
-
-        expect(eventWithoutConfig.getConfigs()).toEqual([]);
-      });
-    });
-
-    describe('#setConfigPath', () => {
-      it('should allow to update the config path', () => {
-        event.setConfigPath('/config/new/path');
-
-        expect(event.getConfigPath()).toEqual('/config/new/path');
-      });
-    });
-
-    describe('#setConfigs', () => {
-      it('should allow to update the configs', () => {
-        const newConfigs = [{ fileName: 'newDummyFile', validator: () => {} }];
-        event.setConfigs(newConfigs);
-
-        expect(event.getConfigs()).toEqual(newConfigs);
-      });
+    writable.forEach((key) => {
+      const value = { changed: key };
+      expect(event[accessor('set', key)](value)).toBe(event);
+      expect(event[accessor('get', key)]()).toBe(value);
     });
   });
 
   describe('ConfigLoadEvent', () => {
-    const configs = [{ fileName: 'dummyFile', validator: () => {} }];
-    const event = new ConfigLoadEvent(configs);
-
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.LOAD event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.LOAD);
-      });
-    });
-
-    describe('#getConfigs', () => {
-      it('should return a frozen version of the configs', () => {
-        expect(event.getConfigs()).toEqual(configs);
-        expect(() =>
-          (event.getConfigs() as Config[]).push({ fileName: 'newDummyFile', validator: () => {} }),
-        ).toThrow();
-      });
-
-      it('should return an empty list if no configs were provided', () => {
-        const eventWithoutConfig = new ConfigLoadEvent();
-
-        expect(eventWithoutConfig.getConfigs()).toEqual([]);
-      });
-    });
-
-    describe('#setConfigs', () => {
-      it('should allow to update the configs', () => {
-        const newConfigs = [{ fileName: 'newDummyFile', validator: () => {} }];
-        event.setConfigs(newConfigs);
-
-        expect(event.getConfigs()).toEqual(newConfigs);
-      });
-    });
-
     describe('#addConfig', () => {
-      it('should allow to add a config', () => {
-        const currentConfigs = event.getConfigs();
-        const newConfig = { fileName: 'addedDummyFile', validator: () => {} };
-        event.addConfig(newConfig);
+      it('should add a configuration to the ones to load', () => {
+        const first = { fileName: 'first', validator: () => {} };
+        const second = { fileName: 'second', validator: () => {} };
+        const event = new ConfigLoadEvent({ configs: [first] });
 
-        expect(event.getConfigs()).toEqual([...currentConfigs, newConfig]);
+        expect(event.addConfig(second)).toBe(event);
+        expect(event.getConfigs()).toEqual([first, second]);
       });
     });
   });
-
-  describe('ConfigPreFileLoadEvent', () => {
-    const event = new ConfigPreFileLoadEvent(
-      '/config/path',
-      'dummyFile',
-      '/config/path/dummyFile.yml',
-    );
-
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.PRE_FILE_LOAD event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.PRE_FILE_LOAD);
-      });
-    });
-
-    describe('#getConfigPath', () => {
-      it('should return the config path', () => {
-        expect(event.getConfigPath()).toEqual('/config/path');
-      });
-    });
-
-    describe('#getFileName', () => {
-      it('should return the file name', () => {
-        expect(event.getFileName()).toEqual('dummyFile');
-      });
-    });
-
-    describe('#getFilePath', () => {
-      it('should return the file path', () => {
-        expect(event.getFilePath()).toEqual('/config/path/dummyFile.yml');
-      });
-    });
-
-    describe('#setFilePath', () => {
-      it('should allow to update the file path', () => {
-        event.setFilePath('/config/new/path/dummyFile.yml');
-
-        expect(event.getFilePath()).toEqual('/config/new/path/dummyFile.yml');
-      });
-    });
-  });
-
-  describe('ConfigPreFileParseEvent', () => {
-    const event = new ConfigPreFileParseEvent(
-      'dummyFile',
-      '/config/path/dummyFile.yml',
-      'content:\n  foo: bar\n',
-    );
-
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.PRE_FILE_PARSE event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.PRE_FILE_PARSE);
-      });
-    });
-
-    describe('#getFileName', () => {
-      it('should return the file name', () => {
-        expect(event.getFileName()).toEqual('dummyFile');
-      });
-    });
-
-    describe('#getFilePath', () => {
-      it('should return the file path', () => {
-        expect(event.getFilePath()).toEqual('/config/path/dummyFile.yml');
-      });
-    });
-
-    describe('#getContent', () => {
-      it('should return the content', () => {
-        expect(event.getContent()).toEqual('content:\n  foo: bar\n');
-      });
-    });
-
-    describe('#setContent', () => {
-      it('should allow to update the content', () => {
-        event.setContent('content:\n  foo: updated content\n');
-
-        expect(event.getContent()).toEqual('content:\n  foo: updated content\n');
-      });
-    });
-  });
-
-  describe('ConfigPostFileParseEvent', () => {
-    const event = new ConfigPostFileParseEvent('dummyFile', '/config/path/dummyFile.yml', {
-      content: { foo: 'bar' },
-    });
-
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.POST_FILE_PARSE event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.POST_FILE_PARSE);
-      });
-    });
-
-    describe('#getFileName', () => {
-      it('should return the file name', () => {
-        expect(event.getFileName()).toEqual('dummyFile');
-      });
-    });
-
-    describe('#getFilePath', () => {
-      it('should return the file path', () => {
-        expect(event.getFilePath()).toEqual('/config/path/dummyFile.yml');
-      });
-    });
-
-    describe('#getConfig', () => {
-      it('should return the config', () => {
-        expect(event.getConfig()).toEqual({
-          content: { foo: 'bar' },
-        });
-      });
-    });
-
-    describe('#setConfig', () => {
-      it('should allow to update the config', () => {
-        event.setConfig({
-          content: { foo: 'new content' },
-        });
-
-        expect(event.getConfig()).toEqual({
-          content: { foo: 'new content' },
-        });
-      });
-    });
-  });
-
-  describe('ConfigPostEnvVariableInjectionEvent', () => {
-    const event = new ConfigPostEnvVariableInjectionEvent(
-      'dummyFile',
-      '/config/path/dummyFile.yml',
-      {
-        content: { foo: '$(FOO:string?bar)' },
-      },
-    );
-
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION);
-      });
-    });
-
-    describe('#getFileName', () => {
-      it('should return the file name', () => {
-        expect(event.getFileName()).toEqual('dummyFile');
-      });
-    });
-
-    describe('#getFilePath', () => {
-      it('should return the file path', () => {
-        expect(event.getFilePath()).toEqual('/config/path/dummyFile.yml');
-      });
-    });
-
-    describe('#getConfig', () => {
-      it('should return the config', () => {
-        expect(event.getConfig()).toEqual({
-          content: { foo: '$(FOO:string?bar)' },
-        });
-      });
-    });
-
-    describe('#setConfig', () => {
-      it('should allow to update the config', () => {
-        event.setConfig({
-          content: { foo: 'bar' },
-        });
-
-        expect(event.getConfig()).toEqual({
-          content: { foo: 'bar' },
-        });
-      });
-    });
-  });
-
-  describe('ConfigPostFileLoadEvent', () => {
-    const event = new ConfigPostFileLoadEvent('dummyFile', '/config/path/dummyFile.yml');
-
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.POST_FILE_LOAD event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.POST_FILE_LOAD);
-      });
-    });
-
-    describe('#getFilename', () => {
-      it('should return the file name', () => {
-        expect(event.getFileName()).toEqual('dummyFile');
-      });
-    });
-
-    describe('#getFilePath', () => {
-      it('should return the file path', () => {
-        expect(event.getFilePath()).toEqual('/config/path/dummyFile.yml');
-      });
-    });
-  });
-
-  describe('ConfigPostLoadEvent', () => {
-    const configs = [{ fileName: 'dummyFile', validator: () => {} }];
-    const event = new ConfigPostLoadEvent(configs);
-
-    describe('#getType', () => {
-      it('should return a CONFIG_EVENTS.POST_LOAD event type', () => {
-        expect(event.getType()).toEqual(CONFIG_EVENTS.POST_LOAD);
-      });
-    });
-
-    describe('#getConfigs', () => {
-      it('should return a frozen version of the configs', () => {
-        expect(event.getConfigs()).toEqual(configs);
-        expect(() =>
-          (event.getConfigs() as Config[]).push({ fileName: 'newDummyFile', validator: () => {} }),
-        ).toThrow();
-      });
-    });
-  });
-}); 
+});

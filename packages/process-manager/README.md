@@ -437,19 +437,32 @@ export default class ServerProcess extends AbstractProcess {
 
 ## Events
 
-### Process Events
+Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):
 
-```js
-import { PROCESS_EVENTS } from '@alliage/process-manager';
+```ts
+import { on } from '@alliage/lifecycle';
+import { PreExecuteEvent } from '@alliage/process-manager';
+
+getEventHandlers() {
+  return [
+    on(PreExecuteEvent, (event) => {
+      // `event` is a PreExecuteEvent: event.getProcess(), event.setProcess()…
+    }),
+  ];
+}
 ```
 
-| Type                            | Event object                              | Description                                         |
-| ------------------------------- | ----------------------------------------- | --------------------------------------------------- |
-| `PROCESS_EVENTS.PRE_CONFIGURE`  | [PreConfigureEvent](#preconfigureevent)   | Before calling the `configure` method of a process  |
-| `PROCESS_EVENTS.POST_CONFIGURE` | [PostConfigureEvent](#postconfigureevent) | After calling the `configure` method of a process   |
-| `PROCESS_EVENTS.PRE_EXECUTE`    | [PreExecuteEvent](#preexecuteevent)       | Before executing a process                          |
-| `PROCESS_EVENTS.PRE_TERMINATE`  | [PreTerminateEvent](#preterminateevent)   | Before shutting down a process                      |
-| `PROCESS_EVENTS.POST_TERMINATE` | [PostTerminateEvent](#postterminateevent) | After shutting down a process                       |
+The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+
+### Process Events
+
+| Event class | Name | Description |
+|---|---|---|
+| [PreConfigureEvent](#preconfigureevent) | `PROCESS_EVENTS.PRE_CONFIGURE` | Before calling the `configure` method of a process |
+| [PostConfigureEvent](#postconfigureevent) | `PROCESS_EVENTS.POST_CONFIGURE` | After calling the `configure` method of a process |
+| [PreExecuteEvent](#preexecuteevent) | `PROCESS_EVENTS.PRE_EXECUTE` | Before executing a process |
+| [PreTerminateEvent](#preterminateevent) | `PROCESS_EVENTS.PRE_TERMINATE` | Before shutting down a process |
+| [PostTerminateEvent](#postterminateevent) | `PROCESS_EVENTS.POST_TERMINATE` | After shutting down a process |
 
 #### PreConfigureEvent
 

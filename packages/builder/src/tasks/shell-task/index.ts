@@ -43,18 +43,23 @@ export class ShellTask extends AbstractTask<typeof paramsSchema> {
   }
 
   async run(params: z.infer<typeof paramsSchema>): Promise<void> {
-    const beforeRunEvent = new ShellTaskBeforeRunEvent(params.cmd);
-    await this.eventManager.emit(beforeRunEvent.getType(), beforeRunEvent);
+    const beforeRunEvent = await this.eventManager.emit(
+      new ShellTaskBeforeRunEvent({ command: params.cmd }),
+    );
     const cmd = beforeRunEvent.getCommand();
 
     return new Promise((resolve, reject) => {
       exec(cmd, async (error: ExecException | null, stdout: string, stderr: string) => {
         if (error) {
           const exception = new CommandError(error, stdout, stderr);
-          await this.eventManager.emit(...ShellTaskErrorEvent.getParams(cmd, exception));
+          await this.eventManager.emit(
+            new ShellTaskErrorEvent({ command: cmd, error: exception }),
+          );
           reject(exception);
         } else {
-          await this.eventManager.emit(...ShellTaskSuccessEvent.getParams(cmd, stdout, stderr));
+          await this.eventManager.emit(
+            new ShellTaskSuccessEvent({ command: cmd, successOutput: stdout, errorOutput: stderr }),
+          );
           resolve();
         }
       });

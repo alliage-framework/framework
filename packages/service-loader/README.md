@@ -143,22 +143,33 @@ Once defined, your service will be automatically loaded and registered in the de
 
 ## Events
 
+Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):
+
+```ts
+import { on } from '@alliage/lifecycle';
+import { ServiceLoaderBeforeOneEvent } from '@alliage/service-loader';
+
+getEventHandlers() {
+  return [
+    on(ServiceLoaderBeforeOneEvent, (event) => {
+      // `event` is a ServiceLoaderBeforeOneEvent: event.getName(), event.setDependencies()…
+    }),
+  ];
+}
+```
+
+The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+
 The module provides several events that allow you to hook into the service loading process.
 
 ### Service Loader Events
 
-```typescript
-// TypeScript
-import { SERVICE_LOADER_EVENTS } from '@alliage/service-loader';
-```
-
-
-| Event Type | Event Object | Description |
-|------------|--------------|-------------|
-| `SERVICE_LOADER_EVENTS.BEFORE_ALL` | [ServiceLoaderBeforeAllEvent](#serviceloaderbeforeallevent) | Triggered before loading any services |
-| `SERVICE_LOADER_EVENTS.BEFORE_ONE` | [ServiceLoaderBeforeOneEvent](#serviceloaderbeforeoneevent) | Triggered before loading a specific service |
-| `SERVICE_LOADER_EVENTS.AFTER_ONE` | [ServiceLoaderAfterOneEvent](#serviceloaderafteroneevent) | Triggered after loading a specific service |
-| `SERVICE_LOADER_EVENTS.AFTER_ALL` | [ServiceLoaderAfterAllEvent](#serviceloaderafterallevent) | Triggered after loading all services |
+| Event class | Name | Description |
+|---|---|---|
+| [ServiceLoaderBeforeAllEvent](#serviceloaderbeforeallevent) | `SERVICE_LOADER_EVENTS.BEFORE_ALL` | Triggered before loading any services |
+| [ServiceLoaderBeforeOneEvent](#serviceloaderbeforeoneevent) | `SERVICE_LOADER_EVENTS.BEFORE_ONE` | Triggered before loading a specific service |
+| [ServiceLoaderAfterOneEvent](#serviceloaderafteroneevent) | `SERVICE_LOADER_EVENTS.AFTER_ONE` | Triggered after loading a specific service |
+| [ServiceLoaderAfterAllEvent](#serviceloaderafterallevent) | `SERVICE_LOADER_EVENTS.AFTER_ALL` | Triggered after loading all services |
 
 #### ServiceLoaderBeforeAllEvent
 

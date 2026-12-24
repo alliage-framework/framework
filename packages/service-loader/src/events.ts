@@ -1,5 +1,5 @@
 import { Constructor, Dependency } from '@alliage/di';
-import { AbstractWritableEvent, AbstractEvent } from '@alliage/lifecycle';
+import { defineEvent } from '@alliage/lifecycle';
 
 export enum SERVICE_LOADER_EVENTS {
   BEFORE_ALL = '@service-loader/SERVICE_LOADER_EVENTS/BEFORE_ALL',
@@ -10,141 +10,33 @@ export enum SERVICE_LOADER_EVENTS {
 
 export interface ServiceLoaderAllEventPayload {
   basePath: string;
-  paths: string[];
-  exclude: string[];
+  paths: readonly string[];
+  exclude: readonly string[];
 }
 
-export class ServiceLoaderBeforeAllEvent extends AbstractWritableEvent<
-  SERVICE_LOADER_EVENTS,
-  ServiceLoaderAllEventPayload
-> {
-  constructor(basePath: string, paths: string[], exclude: string[]) {
-    super(SERVICE_LOADER_EVENTS.BEFORE_ALL, { basePath, paths, exclude });
-  }
+export class ServiceLoaderBeforeAllEvent extends defineEvent<ServiceLoaderAllEventPayload>()(
+  SERVICE_LOADER_EVENTS.BEFORE_ALL,
+  { writable: ['paths', 'exclude'], frozen: ['paths', 'exclude'] },
+) {}
 
-  getBasePath() {
-    return this.getPayload().basePath;
-  }
-
-  getPaths() {
-    return Object.freeze(this.getWritablePayload().paths);
-  }
-
-  getExclude() {
-    return Object.freeze(this.getWritablePayload().exclude);
-  }
-
-  setPaths(paths: string[]) {
-    this.getWritablePayload().paths = paths;
-    return this;
-  }
-
-  setExclude(exclude: string[]) {
-    this.getWritablePayload().exclude = exclude;
-    return this;
-  }
-}
-
-export class ServiceLoaderAfterAllEvent extends AbstractEvent<
-  SERVICE_LOADER_EVENTS,
-  ServiceLoaderAllEventPayload
-> {
-  constructor(basePath: string, paths: string[], exclude: string[]) {
-    super(SERVICE_LOADER_EVENTS.AFTER_ALL, { basePath, paths, exclude });
-  }
-
-  getBasePath() {
-    return this.getPayload().basePath;
-  }
-
-  getPaths() {
-    return Object.freeze(this.getPayload().paths);
-  }
-
-  getExclude() {
-    return Object.freeze(this.getPayload().exclude);
-  }
-
-  static getParams(basePath: string, paths: readonly string[], exclude: readonly string[]) {
-    return super.getParams(basePath, paths, exclude) as [SERVICE_LOADER_EVENTS.AFTER_ALL, ServiceLoaderAfterAllEvent];
-  }
-}
+export class ServiceLoaderAfterAllEvent extends defineEvent<ServiceLoaderAllEventPayload>()(
+  SERVICE_LOADER_EVENTS.AFTER_ALL,
+  { frozen: ['paths', 'exclude'] },
+) {}
 
 export interface ServiceLoaderOneEventPayload {
   modulePath: string;
   name: string;
   constructor: Constructor;
-  dependencies: Dependency[];
+  dependencies: readonly Dependency[];
 }
 
-export class ServiceLoaderBeforeOneEvent extends AbstractWritableEvent<
-  SERVICE_LOADER_EVENTS,
-  ServiceLoaderOneEventPayload
-> {
-  constructor(modulePath: string, name: string, constructor: Constructor, dependencies: Dependency[]) {
-    super(SERVICE_LOADER_EVENTS.BEFORE_ONE, { modulePath, name, constructor, dependencies });
-  }
+export class ServiceLoaderBeforeOneEvent extends defineEvent<ServiceLoaderOneEventPayload>()(
+  SERVICE_LOADER_EVENTS.BEFORE_ONE,
+  { writable: ['constructor', 'dependencies'], frozen: ['dependencies'] },
+) {}
 
-  getModulePath() {
-    return this.getPayload().modulePath;
-  }
-
-  getName() {
-    return this.getPayload().name;
-  }
-
-  getConstructor() {
-    return this.getWritablePayload().constructor;
-  }
-
-  getDependencies() {
-    return Object.freeze(this.getWritablePayload().dependencies);
-  }
-
-  setConstructor(constructor: Constructor) {
-    this.getWritablePayload().constructor = constructor;
-    return this;
-  }
-
-  setDependencies(dependencies: Dependency[]) {
-    this.getWritablePayload().dependencies = dependencies;
-    return this;
-  }
-}
-
-export class ServiceLoaderAfterOneEvent extends AbstractEvent<
-  SERVICE_LOADER_EVENTS,
-  ServiceLoaderOneEventPayload
-> {
-  constructor(modulePath: string, name: string, constructor: Constructor, dependencies: Dependency[]) {
-    super(SERVICE_LOADER_EVENTS.AFTER_ONE, { modulePath, name, constructor, dependencies });
-  }
-
-  getModulePath() {
-    return this.getPayload().modulePath;
-  }
-
-  getName() {
-    return this.getPayload().name;
-  }
-
-  getConstructor() {
-    return this.getPayload().constructor;
-  }
-
-  getDependencies() {
-    return Object.freeze(this.getPayload().dependencies);
-  }
-
-  static getParams(
-    modulePath: string,
-    name: string,
-    constructor: Constructor,
-    dependencies: readonly Dependency[],
-  ) {
-    return super.getParams(modulePath, name, constructor, dependencies) as [
-      SERVICE_LOADER_EVENTS.AFTER_ONE,
-      ServiceLoaderAfterOneEvent,
-    ];
-  }
-}
+export class ServiceLoaderAfterOneEvent extends defineEvent<ServiceLoaderOneEventPayload>()(
+  SERVICE_LOADER_EVENTS.AFTER_ONE,
+  { frozen: ['dependencies'] },
+) {}

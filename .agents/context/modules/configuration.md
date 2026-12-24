@@ -31,7 +31,7 @@ provides = [config];
 ```
 
 The base class subscribes the definition's `eventHandlers`, so the file is
-loaded with no `CONFIG_EVENTS.LOAD` line in `getEventHandlers()`, and the
+loaded with no `ConfigLoadEvent` binding in `getEventHandlers()`, and the
 generated `alliage-modules.d.ts` of an application reads the same list to
 type `parameter('builder.tasks')` there
 ([the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries)).
@@ -45,9 +45,9 @@ its own `dependencies` (pnpm is strict, and the inferred types end up in the
 published `.d.ts`).
 
 `defineConfig(name, schema)` returns a `ConfigDefinition`: `kind: 'config'`,
-the literal `name`, the `schema`, the `validator`, and `eventHandlers` holding its own
-`CONFIG_EVENTS.LOAD` handler (what `loadConfig(config)` returns), so that
-something that knows nothing of `config-loader` can subscribe it. It is a
+the literal `name`, the `schema`, the `validator`, and `eventHandlers` holding the
+binding of its own `ConfigLoadEvent` handler (`loadConfig(config)` returns such a
+handler), so that something that knows nothing of `config-loader` can subscribe it. It is a
 [`ParameterDefinition`](/.agents/context/modules/dependency-injection.md#typed-parameters)
 of `@alliage/di`, which is why `parameter()` and `getParameter()` accept it.
 

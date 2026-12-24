@@ -218,7 +218,7 @@ After creating your procedure, register it as a service in your module:
 
 **TypeScript Example:**
 ```typescript
-import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { ServiceContainer } from '@alliage/di';
 import { ShellProcedure } from './shell-procedure.js';
 
@@ -235,7 +235,7 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
 
 **JavaScript Example:**
 ```javascript
-import { AbstractLifeCycleAwareModule, INIT_EVENTS, RUN_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 import { ShellProcedure } from './shell-procedure.js';
 
 export default class MyModule extends AbstractLifeCycleAwareModule {
@@ -298,19 +298,31 @@ Both paths must be relative and cannot contain `..`: a module only copies files 
 
 ## Events
 
-### Installation Events
+Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):
 
-```typescript
-// TypeScript
-import { INSTALLATION_EVENTS } from '@alliage/module-installer';
+```ts
+import { on } from '@alliage/lifecycle';
+import { InstallationPhaseStartEvent } from '@alliage/module-installer';
+
+getEventHandlers() {
+  return [
+    on(InstallationPhaseStartEvent, (event) => {
+      // `event` is a InstallationPhaseStartEvent: event.getManifest(), event.setManifest()…
+    }),
+  ];
+}
 ```
 
-| Type                                    | Event object                                                            | Description                                                                                |
-| --------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `INSTALLATION_EVENTS.PHASES_INIT`       | [InstallationPhasesInitEvent](#installationphasesinitevent)             | Triggered at the beginning of installation, allows defining available and default phases |
-| `INSTALLATION_EVENTS.SCHEMA_VALIDATION` | [InstallationSchemaValidationEvent](#installationschemavalidationevent) | Triggered before manifest validation                                                      |
-| `INSTALLATION_EVENTS.PHASE_START`       | [InstallationPhaseStartEvent](#installationphasestartevent)             | Triggered before an installation phase                                                   |
-| `INSTALLATION_EVENTS.PHASE_END`         | [InstallationPhaseEndEvent](#installationphaseendevent)                 | Triggered after an installation phase                                                    |
+The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+
+### Installation Events
+
+| Event class | Name | Description |
+|---|---|---|
+| [InstallationPhasesInitEvent](#installationphasesinitevent) | `INSTALLATION_EVENTS.PHASES_INIT` | Triggered at the beginning of installation, allows defining available and default phases |
+| [InstallationSchemaValidationEvent](#installationschemavalidationevent) | `INSTALLATION_EVENTS.SCHEMA_VALIDATION` | Triggered before manifest validation |
+| [InstallationPhaseStartEvent](#installationphasestartevent) | `INSTALLATION_EVENTS.PHASE_START` | Triggered before an installation phase |
+| [InstallationPhaseEndEvent](#installationphaseendevent) | `INSTALLATION_EVENTS.PHASE_END` | Triggered after an installation phase |
 
 #### InstallationPhasesInitEvent
 
@@ -364,18 +376,12 @@ This event is triggered during `INSTALLATION_EVENTS.PHASE_END` and provides:
 
 ### File Copy Events
 
-```typescript
-// TypeScript
-import { FILE_COPY_EVENTS } from '@alliage/module-installer';
-```
-
-
-| Type                                | Event object                                                | Description                           |
-| ----------------------------------- | ----------------------------------------------------------- | ------------------------------------- |
-| `FILE_COPY_EVENTS.BEFORE_COPY_ALL`  | [FileCopyBeforeCopyAllEvent](#filecopybeforecopyallevent)   | Triggered before the file copy procedure executes |
-| `FILE_COPY_EVENTS.AFTER_COPY_ALL`   | [FileCopyAfterCopyAllEvent](#filecopyaftercopyallevent)   | Triggered after the file copy procedure completes  |
-| `FILE_COPY_EVENTS.BEFORE_COPY_FILE` | [FileCopyBeforeCopyFileEvent](#filecopybeforecopyfileevent) | Triggered before a specific file is copied                    |
-| `FILE_COPY_EVENTS.AFTER_COPY_FILE`  | [FileCopyAfterCopyFileEvent](#filecopyaftercopyfileevent)   | Triggered after a specific file is copied                     |
+| Event class | Name | Description |
+|---|---|---|
+| [FileCopyBeforeCopyAllEvent](#filecopybeforecopyallevent) | `FILE_COPY_EVENTS.BEFORE_COPY_ALL` | Triggered before the file copy procedure executes |
+| [FileCopyAfterCopyAllEvent](#filecopyaftercopyallevent) | `FILE_COPY_EVENTS.AFTER_COPY_ALL` | Triggered after the file copy procedure completes |
+| [FileCopyBeforeCopyFileEvent](#filecopybeforecopyfileevent) | `FILE_COPY_EVENTS.BEFORE_COPY_FILE` | Triggered before a specific file is copied |
+| [FileCopyAfterCopyFileEvent](#filecopyaftercopyfileevent) | `FILE_COPY_EVENTS.AFTER_COPY_FILE` | Triggered after a specific file is copied |
 
 #### FileCopyBeforeCopyAllEvent
 

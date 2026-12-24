@@ -90,9 +90,7 @@ describe('process-manager', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to the install event', () => {
-        expect(module.getEventHandlers()).toEqual({
-          [RUN_EVENTS.RUN]: module.handleRun,
-        });
+        expect(module.getEventHandlers()).toEqual([{ type: RUN_EVENTS.RUN, listener: module.handleRun }]);
       });
     });
 

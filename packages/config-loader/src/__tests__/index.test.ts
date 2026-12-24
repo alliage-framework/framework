@@ -54,9 +54,7 @@ describe('configuration-loader', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to INIT_EVENTS.INIT events', () => {
-        expect(module.getEventHandlers()).toEqual({
-          [INIT_EVENTS.INIT]: module.handleInit,
-        });
+        expect(module.getEventHandlers()).toEqual([{ type: INIT_EVENTS.INIT, listener: module.handleInit }]);
       });
     });
 
@@ -78,40 +76,37 @@ describe('configuration-loader', () => {
 
         // Checks events order
         expect(emitMock.mock.calls).toEqual([
-          [CONFIG_EVENTS.PRE_LOAD, expect.any(ConfigPreLoadEvent)],
-          [CONFIG_EVENTS.LOAD, expect.any(ConfigLoadEvent)],
-          [CONFIG_EVENTS.PRE_FILE_LOAD, expect.any(ConfigPreFileLoadEvent)],
-          [CONFIG_EVENTS.PRE_FILE_PARSE, expect.any(ConfigPreFileParseEvent)],
-          [CONFIG_EVENTS.POST_FILE_PARSE, expect.any(ConfigPostFileParseEvent)],
-          [
-            CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION,
-            expect.any(ConfigPostEnvVariableInjectionEvent),
-          ],
-          [CONFIG_EVENTS.POST_FILE_LOAD, expect.any(ConfigPostFileLoadEvent)],
-          [CONFIG_EVENTS.POST_LOAD, expect.any(ConfigPostLoadEvent)],
+          [expect.any(ConfigPreLoadEvent)],
+          [expect.any(ConfigLoadEvent)],
+          [expect.any(ConfigPreFileLoadEvent)],
+          [expect.any(ConfigPreFileParseEvent)],
+          [expect.any(ConfigPostFileParseEvent)],
+          [expect.any(ConfigPostEnvVariableInjectionEvent)],
+          [expect.any(ConfigPostFileLoadEvent)],
+          [expect.any(ConfigPostLoadEvent)],
         ]);
 
-        const preLoadEvent: ConfigPreLoadEvent = emitMock.mock.calls[0][1];
+        const preLoadEvent: ConfigPreLoadEvent = emitMock.mock.calls[0][0];
         expect(preLoadEvent.getConfigPath()).toMatch(/\/config$/);
         expect(preLoadEvent.getConfigs()).toEqual([]);
 
-        const loadEvent: ConfigLoadEvent = emitMock.mock.calls[1][1];
+        const loadEvent: ConfigLoadEvent = emitMock.mock.calls[1][0];
         expect(loadEvent.getConfigs()).toEqual([
           { fileName: 'fileName', validator: fakeValidator },
         ]);
 
         // Check events contents
-        const preFileLoadEvent: ConfigPreFileLoadEvent = emitMock.mock.calls[2][1];
+        const preFileLoadEvent: ConfigPreFileLoadEvent = emitMock.mock.calls[2][0];
         expect(preFileLoadEvent.getFileName()).toEqual('fileName');
         expect(preFileLoadEvent.getFilePath()).toMatch(/\/config\/fileName\.yaml$/);
         expect(preFileLoadEvent.getConfigPath()).toMatch(/\/config$/);
 
-        const preFileParseEvent: ConfigPreFileParseEvent = emitMock.mock.calls[3][1];
+        const preFileParseEvent: ConfigPreFileParseEvent = emitMock.mock.calls[3][0];
         expect(preFileParseEvent.getFileName()).toEqual('fileName');
         expect(preFileParseEvent.getFilePath()).toMatch(/\/config\/fileName\.yaml$/);
         expect(preFileParseEvent.getContent()).toEqual(fakeConfigFile);
 
-        const postFileParseEvent: ConfigPostFileParseEvent = emitMock.mock.calls[4][1];
+        const postFileParseEvent: ConfigPostFileParseEvent = emitMock.mock.calls[4][0];
         expect(postFileParseEvent.getFileName()).toEqual('fileName');
         expect(postFileParseEvent.getFilePath()).toMatch(/\/config\/fileName\.yaml$/);
         expect(postFileParseEvent.getConfig()).toEqual({
@@ -130,7 +125,7 @@ describe('configuration-loader', () => {
         });
 
         const postEnvVariableInjectionEvent: ConfigPostEnvVariableInjectionEvent =
-          emitMock.mock.calls[5][1];
+          emitMock.mock.calls[5][0];
         expect(postEnvVariableInjectionEvent.getFileName()).toEqual('fileName');
         expect(postEnvVariableInjectionEvent.getFilePath()).toMatch(/\/config\/fileName\.yaml$/);
         expect(postEnvVariableInjectionEvent.getConfig()).toEqual({
@@ -148,11 +143,11 @@ describe('configuration-loader', () => {
           },
         });
 
-        const postFileLoadEvent: ConfigPostFileLoadEvent = emitMock.mock.calls[6][1];
+        const postFileLoadEvent: ConfigPostFileLoadEvent = emitMock.mock.calls[6][0];
         expect(postFileLoadEvent.getFileName()).toEqual('fileName');
         expect(postFileLoadEvent.getFilePath()).toMatch(/\/config\/fileName\.yaml$/);
 
-        const postLoadEvent: ConfigPostLoadEvent = emitMock.mock.calls[7][1];
+        const postLoadEvent: ConfigPostLoadEvent = emitMock.mock.calls[7][0];
         expect(postLoadEvent.getConfigs()).toEqual([
           { fileName: 'fileName', validator: fakeValidator },
         ]);

@@ -51,9 +51,7 @@ describe('module-installer', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to the install event', () => {
-        expect(module.getEventHandlers()).toEqual({
-          [INSTALL_EVENTS.INSTALL]: module.handleInstall,
-        });
+        expect(module.getEventHandlers()).toEqual([{ type: INSTALL_EVENTS.INSTALL, listener: module.handleInstall }]);
       });
     });
 

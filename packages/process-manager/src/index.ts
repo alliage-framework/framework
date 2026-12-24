@@ -1,11 +1,6 @@
 import { ArgumentParserValidationError, Arguments, ArgumentsParser, CommandBuilder } from '@alliage/framework';
 
-import {
-  RUN_EVENTS,
-  LifeCycleRunEvent,
-  AbstractLifeCycleAwareModule,
-  EventManager,
-} from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, EventManager, RunEvent, on } from '@alliage/lifecycle';
 
 import { AbstractProcess, SIGNAL, SignalPayload, SUCCESSFUL_SIGNALS } from './process.js';
 import {
@@ -18,12 +13,10 @@ import {
 
 export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
-      [RUN_EVENTS.RUN]: this.handleRun,
-    };
+    return [on(RunEvent, this.handleRun)];
   }
 
-  handleRun = async (event: LifeCycleRunEvent) => {
+  handleRun = async (event: RunEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
 
@@ -62,16 +55,16 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
     const currentProcess = <AbstractProcess>processes.get(processName);
 
     const config = CommandBuilder.create();
-    await eventManager.emit(...PreConfigureEvent.getParams(currentProcess, config, event.getEnv()));
+    const env = event.getEnv();
+    await eventManager.emit(new PreConfigureEvent({ process: currentProcess, config, env }));
     currentProcess.configure(config);
-    await eventManager.emit(
-      ...PostConfigureEvent.getParams(currentProcess, config, event.getEnv()),
-    );
+    await eventManager.emit(new PostConfigureEvent({ process: currentProcess, config, env }));
 
     const processArgs = await ArgumentsParser.parse(config, parsedArgs);
 
-    const preExecuteEvent = new PreExecuteEvent(currentProcess, processArgs, event.getEnv());
-    await eventManager.emit(preExecuteEvent.getType(), preExecuteEvent);
+    const preExecuteEvent = await eventManager.emit(
+      new PreExecuteEvent({ process: currentProcess, args: processArgs, env }),
+    );
     const computedProcess = preExecuteEvent.getProcess();
 
     let isStopping = false;
@@ -83,25 +76,16 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
       isStopping = true;
       let exitCode = SUCCESSFUL_SIGNALS.includes(signal) ? 0 : 1;
       try {
-        await eventManager.emit(
-          ...PreTerminateEvent.getParams(
-            computedProcess,
-            processArgs,
-            signal,
-            payload,
-            event.getEnv(),
-          ),
-        );
-        await computedProcess.terminate(processArgs, event.getEnv(), signal, payload);
-        await eventManager.emit(
-          ...PostTerminateEvent.getParams(
-            computedProcess,
-            processArgs,
-            signal,
-            payload,
-            event.getEnv(),
-          ),
-        );
+        const terminatePayload = {
+          process: computedProcess,
+          args: processArgs,
+          signal,
+          signalPayload: payload,
+          env,
+        };
+        await eventManager.emit(new PreTerminateEvent(terminatePayload));
+        await computedProcess.terminate(processArgs, env, signal, payload);
+        await eventManager.emit(new PostTerminateEvent(terminatePayload));
       } catch (error) {
         // Nothing else would end the process: the error would come back here and be ignored
         console.error(error);
@@ -118,7 +102,7 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
       handleStop(SIGNAL.UNHANDLED_REJECTION, { reason, promise }),
     );
 
-    const result = await computedProcess.execute(processArgs, event.getEnv());
+    const result = await computedProcess.execute(processArgs, env);
     await handleStop(result ? SIGNAL.SUCCESS_SHUTDOWN : SIGNAL.FAILURE_SHUTDOWN, {});
   };
 }

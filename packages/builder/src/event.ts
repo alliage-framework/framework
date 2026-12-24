@@ -1,4 +1,4 @@
-import { AbstractWritableEvent, AbstractEvent } from '@alliage/lifecycle';
+import { defineEvent } from '@alliage/lifecycle';
 
 import { Config } from './config.js';
 import { AbstractTask } from './tasks/index.js';
@@ -16,105 +16,29 @@ export interface BuilderAllTasksEventPayload {
   tasks: Record<string, AbstractTask>;
 }
 
-export class BuilderBeforeAllTasksEvent extends AbstractWritableEvent<
-  BUILDER_EVENTS,
-  BuilderAllTasksEventPayload
-> {
-  constructor(config: Config, tasks: { [name: string]: AbstractTask }) {
-    super(BUILDER_EVENTS.BEFORE_ALL_TASKS, { config, tasks });
-  }
+export class BuilderBeforeAllTasksEvent extends defineEvent<BuilderAllTasksEventPayload>()(
+  BUILDER_EVENTS.BEFORE_ALL_TASKS,
+  { writable: ['config'], frozen: ['config', 'tasks'] },
+) {}
 
-  getConfig() {
-    return Object.freeze(this.getWritablePayload().config);
-  }
-
-  getTasks() {
-    return Object.freeze(this.getWritablePayload().tasks);
-  }
-
-  setConfig(config: Config) {
-    this.getWritablePayload().config = config;
-    return this;
-  }
-}
-
-export class BuilderAfterAllTasksEvent extends AbstractEvent<
-  BUILDER_EVENTS,
-  BuilderAllTasksEventPayload
-> {
-  constructor(config: Config, tasks: { [name: string]: AbstractTask }) {
-    super(BUILDER_EVENTS.AFTER_ALL_TASKS, { config, tasks });
-  }
-
-  getConfig() {
-    return Object.freeze(this.getPayload().config);
-  }
-
-  getTasks() {
-    return Object.freeze(this.getPayload().tasks);
-  }
-
-  static getParams(config: Config, tasks: { [name: string]: AbstractTask }) {
-    return super.getParams(config, tasks) as [BUILDER_EVENTS.AFTER_ALL_TASKS, BuilderAfterAllTasksEvent];
-  }
-}
+export class BuilderAfterAllTasksEvent extends defineEvent<BuilderAllTasksEventPayload>()(
+  BUILDER_EVENTS.AFTER_ALL_TASKS,
+  { frozen: ['config', 'tasks'] },
+) {}
 
 type TaskParams = string | number | boolean | null | undefined | TaskParams[] | { [key: string]: TaskParams };
 export interface BuilderTaskEventPayload {
   task: AbstractTask;
-  params: TaskParams;
+  params: Readonly<TaskParams>;
   description: string;
 }
 
-export class BuilderBeforeTaskEvent extends AbstractWritableEvent<
-  BUILDER_EVENTS,
-  BuilderTaskEventPayload
-> {
-  constructor(task: AbstractTask, params: TaskParams, description: string) {
-    super(BUILDER_EVENTS.BEFORE_TASK, { task, params, description });
-  }
+export class BuilderBeforeTaskEvent extends defineEvent<BuilderTaskEventPayload>()(
+  BUILDER_EVENTS.BEFORE_TASK,
+  { writable: ['params', 'description'], frozen: ['params'] },
+) {}
 
-  getTask() {
-    return this.getWritablePayload().task;
-  }
-
-  getParams() {
-    return Object.freeze(this.getWritablePayload().params);
-  }
-
-  getDescription() {
-    return this.getWritablePayload().description;
-  }
-
-  setParams(params: TaskParams) {
-    this.getWritablePayload().params = params;
-    return this;
-  }
-
-  setDescription(description: string) {
-    this.getWritablePayload().description = description;
-    return this;
-  }
-}
-
-export class BuilderAfterTaskEvent extends AbstractEvent<BUILDER_EVENTS, BuilderTaskEventPayload> {
-  constructor(task: AbstractTask, params: TaskParams, description: string) {
-    super(BUILDER_EVENTS.AFTER_TASK, { task, params, description });
-  }
-
-  getTask() {
-    return this.getPayload().task;
-  }
-
-  getParams() {
-    return Object.freeze(this.getPayload()).params;
-  }
-
-  getDescription() {
-    return this.getPayload().description;
-  }
-
-  static getParams(task: AbstractTask, params: Readonly<TaskParams>, description: string) {
-    return super.getParams(task, params, description) as [BUILDER_EVENTS.AFTER_TASK, BuilderAfterTaskEvent];
-  }
-}
+export class BuilderAfterTaskEvent extends defineEvent<BuilderTaskEventPayload>()(
+  BUILDER_EVENTS.AFTER_TASK,
+  { frozen: ['params'] },
+) {}

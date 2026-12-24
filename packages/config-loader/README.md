@@ -58,14 +58,14 @@ credentials:
 
 ### Loading the Configuration File
 
-To load your configuration file, listen to the `CONFIG_EVENTS.LOAD` event and use the `loadConfig` helper function.
+To load your configuration file, listen to `ConfigLoadEvent` and use the `loadConfig` helper function.
 
 #### JavaScript Example
 
 ```javascript
 // MyModule.js
-import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
-import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { AbstractLifeCycleAwareModule, on } from '@alliage/lifecycle';
+import { ConfigLoadEvent, loadConfig, validators } from '@alliage/config-loader';
 import { z } from 'zod';
 
 // Define your Zod schema for validation
@@ -80,9 +80,7 @@ const schema = z.strictObject({
 
 export class MyModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
-      [CONFIG_EVENTS.LOAD]: loadConfig('webserver', validators.zod(schema))
-    };
+    return [on(ConfigLoadEvent, loadConfig('webserver', validators.zod(schema)))];
   }
 }
 
@@ -93,8 +91,8 @@ export default MyModule;
 
 ```typescript
 // MyModule.ts
-import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
-import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { AbstractLifeCycleAwareModule, on } from '@alliage/lifecycle';
+import { ConfigLoadEvent, loadConfig, validators } from '@alliage/config-loader';
 import { z } from 'zod';
 
 // Define your Zod schema for validation
@@ -109,9 +107,7 @@ const schema = z.strictObject({
 
 export class MyModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
-      [CONFIG_EVENTS.LOAD]: loadConfig('webserver', validators.zod(schema))
-    };
+    return [on(ConfigLoadEvent, loadConfig('webserver', validators.zod(schema)))];
   }
 }
 
@@ -146,7 +142,7 @@ export const config = defineConfig('webserver', schema);
 
 ```typescript
 // MyModule.ts
-import { AbstractLifeCycleAwareModule, INIT_EVENTS, LifeCycleInitEvent } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, PostInitEvent, on } from '@alliage/lifecycle';
 import { ServiceContainer, parameter } from '@alliage/di';
 import { config } from './config.js';
 import { MyService } from './MyService.js';
@@ -156,11 +152,11 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
   provides = [config];
 
   getEventHandlers() {
-    return {
-      [INIT_EVENTS.POST_INIT]: (event: LifeCycleInitEvent) => {
+    return [
+      on(PostInitEvent, (event) => {
         const { port } = event.getServiceContainer().getParameter(config); // port: number
-      }
-    };
+      })
+    ];
   }
 
   registerServices(serviceContainer: ServiceContainer) {
@@ -175,9 +171,9 @@ export default class MyModule extends AbstractLifeCycleAwareModule {
 
 In TypeScript, the configuration is typed as what the schema produces, without writing the type or the name a second time: `parameter(config, (c) => c.prot)` does not compile. This is the recommended way for a module to read its own configuration.
 
-Listing the definition in `provides` is what loads the file, and what lets an application that installs the module write `parameter('webserver.port')` with the same type: the name comes from the `alliage-modules.d.ts` file generated in the application. A module that does not extend `AbstractLifeCycleAwareModule` can subscribe the handler itself with `[CONFIG_EVENTS.LOAD]: loadConfig(config)`.
+Listing the definition in `provides` is what loads the file, and what lets an application that installs the module write `parameter('webserver.port')` with the same type: the name comes from the `alliage-modules.d.ts` file generated in the application. A module that does not extend `AbstractLifeCycleAwareModule` can subscribe the handler itself with `eventManager.on(ConfigLoadEvent, loadConfig(config))`.
 
-The definition also exposes `name`, `schema`, `validator` and `eventHandlers` (its `CONFIG_EVENTS.LOAD` handler, which is what `loadConfig(config)` returns).
+The definition also exposes `name`, `schema`, `validator` and `eventHandlers` (the binding of the `ConfigLoadEvent` handler that loads it; `loadConfig(config)` returns such a handler).
 
 ### Validating Configuration Files
 
@@ -334,22 +330,35 @@ The parameter path starts with the name of your configuration file (without the 
 
 ## Events
 
-### Configuration Events
+Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):
 
-```javascript
-import { CONFIG_EVENTS } from '@alliage/config-loader';
+```ts
+import { on } from '@alliage/lifecycle';
+import { ConfigPostFileParseEvent } from '@alliage/config-loader';
+
+getEventHandlers() {
+  return [
+    on(ConfigPostFileParseEvent, (event) => {
+      // `event` is a ConfigPostFileParseEvent: event.getConfig(), event.setConfig()…
+    }),
+  ];
+}
 ```
 
-| Event Type | Event Object | Description |
-|------------|--------------|-------------|
-| `CONFIG_EVENTS.PRE_LOAD` | [ConfigPreLoadEvent](#configpreloadevent) | Triggered before loading all configuration files |
-| `CONFIG_EVENTS.LOAD` | [ConfigLoadEvent](#configloadevent) | Used for registering configuration files and validators |
-| `CONFIG_EVENTS.PRE_FILE_LOAD` | [ConfigPreFileLoadEvent](#configprefileloadevent) | Triggered before reading a configuration file |
-| `CONFIG_EVENTS.PRE_FILE_PARSE` | [ConfigPreFileParseEvent](#configprefileparseevent) | Triggered before parsing YAML content |
-| `CONFIG_EVENTS.POST_FILE_PARSE` | [ConfigPostFileParseEvent](#configpostfileparseevent) | Triggered after parsing YAML content |
-| `CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION` | [ConfigPostEnvVariableInjectionEvent](#configpostenvvariableinjectionevent) | Triggered after injecting environment variables |
-| `CONFIG_EVENTS.POST_FILE_LOAD` | [ConfigPostFileLoadEvent](#configpostfileloadevent) | Triggered after loading a configuration file into the service container |
-| `CONFIG_EVENTS.POST_LOAD` | [ConfigPostLoadEvent](#configpostloadevent) | Triggered after loading all configuration files |
+The tables below give each class with the name its events are emitted under. Listening by that name (`{ [NAME]: handler }`) still works but is deprecated: nothing is type-checked in that form.
+
+### Configuration Events
+
+| Event class | Name | Description |
+|---|---|---|
+| [ConfigPreLoadEvent](#configpreloadevent) | `CONFIG_EVENTS.PRE_LOAD` | Triggered before loading all configuration files |
+| [ConfigLoadEvent](#configloadevent) | `CONFIG_EVENTS.LOAD` | Used for registering configuration files and validators |
+| [ConfigPreFileLoadEvent](#configprefileloadevent) | `CONFIG_EVENTS.PRE_FILE_LOAD` | Triggered before reading a configuration file |
+| [ConfigPreFileParseEvent](#configprefileparseevent) | `CONFIG_EVENTS.PRE_FILE_PARSE` | Triggered before parsing YAML content |
+| [ConfigPostFileParseEvent](#configpostfileparseevent) | `CONFIG_EVENTS.POST_FILE_PARSE` | Triggered after parsing YAML content |
+| [ConfigPostEnvVariableInjectionEvent](#configpostenvvariableinjectionevent) | `CONFIG_EVENTS.POST_ENV_VARIABLES_INJECTION` | Triggered after injecting environment variables |
+| [ConfigPostFileLoadEvent](#configpostfileloadevent) | `CONFIG_EVENTS.POST_FILE_LOAD` | Triggered after loading a configuration file into the service container |
+| [ConfigPostLoadEvent](#configpostloadevent) | `CONFIG_EVENTS.POST_LOAD` | Triggered after loading all configuration files |
 
 #### ConfigPreLoadEvent
 

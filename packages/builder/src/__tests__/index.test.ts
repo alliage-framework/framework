@@ -28,9 +28,7 @@ describe('builder', () => {
 
     describe('#getEventHandlers', () => {
       it('should listen to BUILD_EVENTS.BUILD events', () => {
-        expect(module.getEventHandlers()).toEqual({
-          [BUILD_EVENTS.BUILD]: module.handleBuild,
-        });
+        expect(module.getEventHandlers()).toEqual([{ type: BUILD_EVENTS.BUILD, listener: module.handleBuild }]);
       });
     });
 

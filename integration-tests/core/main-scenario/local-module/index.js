@@ -1,11 +1,11 @@
-import { AbstractLifeCycleAwareModule, RUN_EVENTS } from '@alliage/lifecycle';
+import { AbstractLifeCycleAwareModule, on, PreRunEvent } from '@alliage/lifecycle';
 
 export default class LocalModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
-      [RUN_EVENTS.PRE_RUN]: () => {
+    return [
+      on(PreRunEvent, () => {
         process.stdout.write('Local module loaded\n');
-      },
-    };
+      }),
+    ];
   }
 }

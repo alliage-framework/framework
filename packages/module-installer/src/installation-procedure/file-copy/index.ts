@@ -48,8 +48,9 @@ export class FileCopyInstallationProcedure extends AbstractInstallationProcedure
     const filesToCopy = manifest.installationProcedures.copyFiles;
     if (filesToCopy) {
       const copiedFiles: [string, string][] = [];
-      const beforeCopyAllEvent = new FileCopyBeforeCopyAllEvent(modulePath, filesToCopy);
-      await this.eventManager.emit(beforeCopyAllEvent.getType(), beforeCopyAllEvent);
+      const beforeCopyAllEvent = await this.eventManager.emit(
+        new FileCopyBeforeCopyAllEvent({ modulePath, filesToCopy }),
+      );
       const computedModulePath = beforeCopyAllEvent.getModulePath();
       await Promise.all(
         beforeCopyAllEvent.getFilesToCopy().map(async ([source, destination]) => {
@@ -58,12 +59,13 @@ export class FileCopyInstallationProcedure extends AbstractInstallationProcedure
             files.map(async (sourceFile) => {
               const absoluteDestination = path.resolve(destination);
               if (!(await fse.pathExists(absoluteDestination))) {
-                const beforeCopyFileEvent = new FileCopyBeforeCopyFileEvent(
-                  computedModulePath,
-                  sourceFile,
-                  absoluteDestination,
+                const beforeCopyFileEvent = await this.eventManager.emit(
+                  new FileCopyBeforeCopyFileEvent({
+                    modulePath: computedModulePath,
+                    sourceFile,
+                    destination: absoluteDestination,
+                  }),
                 );
-                await this.eventManager.emit(beforeCopyFileEvent.getType(), beforeCopyFileEvent);
                 const computedSourceFile = beforeCopyFileEvent.getSourceFile();
                 const computedDestination = beforeCopyFileEvent.getDestination();
 
@@ -73,11 +75,11 @@ export class FileCopyInstallationProcedure extends AbstractInstallationProcedure
                 copiedFiles.push([computedSourceFile, computedDestination]);
 
                 await this.eventManager.emit(
-                  ...FileCopyAfterCopyFileEvent.getParams(
-                    computedModulePath,
-                    computedSourceFile,
-                    computedDestination,
-                  ),
+                  new FileCopyAfterCopyFileEvent({
+                    modulePath: computedModulePath,
+                    sourceFile: computedSourceFile,
+                    destination: computedDestination,
+                  }),
                 );
               }
             }),
@@ -85,7 +87,7 @@ export class FileCopyInstallationProcedure extends AbstractInstallationProcedure
         }),
       );
       await this.eventManager.emit(
-        ...FileCopyAfterCopyAllEvent.getParams(computedModulePath, copiedFiles),
+        new FileCopyAfterCopyAllEvent({ modulePath: computedModulePath, copiedFiles }),
       );
     }
   }

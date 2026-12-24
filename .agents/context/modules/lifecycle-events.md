@@ -97,6 +97,10 @@ export class BuilderBeforeAllTasksEvent extends defineEvent<BeforeAllTasksPayloa
 ) {}
 ```
 
+(In the modules that predate `defineEvent`, the name is still read from the
+module's enum, `BUILDER_EVENTS.BEFORE_ALL_TASKS`, so that it is not written
+twice while the enum exists. A new event writes its name in the class.)
+
 - `defineEvent` (`packages/lifecycle/src/events.ts`) gives the class a
   constructor taking the payload, a getter per field (`getConfig()`), a
   chainable setter per `writable` field (`setConfig()`), and `getType()` /
@@ -125,27 +129,34 @@ export class BuilderBeforeAllTasksEvent extends defineEvent<BeforeAllTasksPayloa
 - Emit an event around each step a listener could reasonably want to observe
   or alter; this is the extension mechanism, in place of options and
   subclassing.
+- Two events of the same shape (`PRE_`/`POST_`) share their payload type, not
+  a base class: the abstract event classes the modules used to export are gone.
+- A module's `events.test.ts` checks what its declarations say — the name, the
+  fields, which are writable or frozen — in one table; the accessors
+  themselves are tested once, in `lifecycle`.
 - The typing is asserted in `packages/lifecycle/src/__tests__/events.test-d.ts`
   ([type tests](/.agents/context/project/testing.md#unit-tests)).
 
 ## The name-based API, being removed
 
-The events of the other modules are still enums plus classes extending
-`AbstractEvent` / `AbstractWritableEvent` by hand, without a static `type`:
-they cannot be subscribed by class yet. Until each is migrated, the old API
-stays, deprecated and untyped:
+`lifecycle` and the core modules (`config-loader`, `service-loader`,
+`module-installer`, `builder`, `process-manager`, `typescript`) declare their
+events with a class per event and only use the class-based API. The events of
+`webserver` (emitted by `webserver-express` too) and `rest-api` are still enums
+plus classes extending `AbstractEvent` / `AbstractWritableEvent` by hand,
+without a static `type`: they cannot be subscribed by class yet. Until they
+are migrated, the old API stays, deprecated and untyped:
 
 - `eventManager.on(name, listener)` and `emit(name, ...args)` (with
   `Event.getParams()`);
-- a map `{ [name]: handler }` returned by `getEventHandlers()`, or brought by
-  a `provides` entry (`defineConfig` does);
-- the enums (`INIT_EVENTS`…), which the lifecycle classes read their name from.
+- a map `{ [name]: handler }` returned by `getEventHandlers()`;
+- the enums (`INIT_EVENTS`, `CONFIG_EVENTS`…), which the classes of the
+  migrated modules read their name from.
 
 Both forms meet in the same listeners, by name, so a module can be migrated
 without the modules listening to it. Do not write new code against the old
-form. The plan: migrate the core modules, then the web modules, then remove
-the list above along with the enums, and update the website, whose pages
-still teach the old form.
+form. What is left: migrate the web modules, then remove the list above along
+with the enums, and update the website, whose pages still teach the old form.
 
 Procedure: [add-module-event](/.agents/skills/add-module-event/SKILL.md).
 
