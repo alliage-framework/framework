@@ -46,16 +46,17 @@ export class WebProcess extends AbstractProcess {
       middlewares: this.getSortedMiddlewares(),
       options,
     });
-    const initializedEvent = new AdapterServerInitializedEvent(
-      options,
-      this.adapter.getName(),
-      this.adapter.getNativeServer(),
+    const adapter = this.adapter.getName();
+    await this.eventManager.emit(
+      new AdapterServerInitializedEvent({
+        options,
+        adapter,
+        server: this.adapter.getNativeServer(),
+      }),
     );
-    await this.eventManager.emit(initializedEvent.getType(), initializedEvent);
 
     await this.adapter.start(options);
-    const startedEvent = new AdapterServerStartedEvent(options, this.adapter.getName());
-    await this.eventManager.emit(startedEvent.getType(), startedEvent);
+    await this.eventManager.emit(new AdapterServerStartedEvent({ options, adapter }));
 
     process.stdout.write(`Webserver started - Listening on: ${port}\n`);
 
@@ -64,8 +65,9 @@ export class WebProcess extends AbstractProcess {
 
   async terminate() {
     await this.adapter.stop();
-    const stoppedEvent = new AdapterServerStoppedEvent(this.adapter.getName());
-    await this.eventManager.emit(stoppedEvent.getType(), stoppedEvent);
+    await this.eventManager.emit(
+      new AdapterServerStoppedEvent({ adapter: this.adapter.getName() }),
+    );
   }
 
   /**

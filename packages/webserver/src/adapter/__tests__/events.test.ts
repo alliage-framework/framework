@@ -1,289 +1,103 @@
 import { describe, it, expect } from 'vitest';
-import * as http from 'http';
 
-import { AbstractController, RouteHandler } from '../../controller/index.js';
-import { AbstractRequest } from '../../network/request.js';
-import { AbstractResponse } from '../../network/response.js';
 import {
-  AdapterNotFoundEvent,
-  AdapterPostControllerEvent,
-  AdapterPostRequestEvent,
-  AdapterPreControllerEvent,
+  ADAPTER_EVENTS,
   AdapterPreRequestEvent,
+  AdapterPostRequestEvent,
+  AdapterNotFoundEvent,
+  AdapterPreControllerEvent,
+  AdapterPostControllerEvent,
   AdapterServerInitializedEvent,
   AdapterServerStartedEvent,
   AdapterServerStoppedEvent,
-  ADAPTER_EVENTS,
-} from '../events.js';
+} from '../events';
+
+// What stands for the request, the response, the controller and the server: the events only
+// carry them
+const request = () => ({ request: { path: '/' }, response: { status: 200 }, adapter: 'dummy' });
+const controller = () => ({ controller: { name: 'controller' }, handler: () => {}, ...request() });
 
 describe('webserver/adapter/events', () => {
-  const dummyRequest = {} as AbstractRequest;
-  const dummyResponse = {} as AbstractResponse;
+  // Each row: the class, its name, a payload, the writable fields, the frozen fields
+  const EVENTS: [any, string, Record<string, any>, string[], string[]][] = [
+    [
+      AdapterPreRequestEvent,
+      ADAPTER_EVENTS.PRE_REQUEST,
+      request(),
+      [],
+      [],
+    ],
+    [
+      AdapterPostRequestEvent,
+      ADAPTER_EVENTS.POST_REQUEST,
+      request(),
+      [],
+      [],
+    ],
+    [
+      AdapterNotFoundEvent,
+      ADAPTER_EVENTS.NOT_FOUND,
+      request(),
+      [],
+      [],
+    ],
+    [
+      AdapterPreControllerEvent,
+      ADAPTER_EVENTS.PRE_CONTROLLER,
+      { ...controller(), arguments: ['argument'] },
+      ['arguments'],
+      [],
+    ],
+    [
+      AdapterPostControllerEvent,
+      ADAPTER_EVENTS.POST_CONTROLLER,
+      { ...controller(), returnedValue: { foo: 'bar' } },
+      [],
+      [],
+    ],
+    [
+      AdapterServerInitializedEvent,
+      ADAPTER_EVENTS.SERVER_INITIALIZED,
+      { options: { port: 8080 }, adapter: 'dummy', server: { listening: false } },
+      [],
+      [],
+    ],
+    [
+      AdapterServerStartedEvent,
+      ADAPTER_EVENTS.SERVER_STARTED,
+      { options: { port: 8080 }, adapter: 'dummy' },
+      [],
+      [],
+    ],
+    [
+      AdapterServerStoppedEvent,
+      ADAPTER_EVENTS.SERVER_STOPPED,
+      { adapter: 'dummy' },
+      [],
+      [],
+    ],
+  ];
 
-  describe('AdapterPreRequestEvent', () => {
-    const event = new AdapterPreRequestEvent(dummyRequest, dummyResponse, 'dummy-adapter');
+  // The accessors come from defineEvent (tested in @alliage/lifecycle): what is checked here is
+  // what each declaration says, the name, the fields and which of them are writable or frozen
+  const accessor = (prefix: string, key: string) => `${prefix}${key[0].toUpperCase()}${key.slice(1)}`;
 
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.PRE_REQUEST event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.PRE_REQUEST);
-      });
-    });
+  it.each(EVENTS)('%o', (EventClass, type, payload, writable, frozen) => {
+    const event = new EventClass(payload);
+    const keys = Object.keys(payload);
 
-    describe('#getRequest', () => {
-      it('should return the request', () => {
-        expect(event.getRequest()).toBe(dummyRequest);
-      });
-    });
+    expect(EventClass.type).toEqual(type);
+    expect(event.getType()).toEqual(type);
+    keys.forEach((key) => expect(event[accessor('get', key)]()).toBe(payload[key]));
+    expect(keys.filter((key) => typeof event[accessor('set', key)] === 'function')).toEqual(writable);
+    expect(
+      keys.filter((key) => typeof payload[key] === 'object' && Object.isFrozen(payload[key])),
+    ).toEqual(frozen);
 
-    describe('#getResponse', () => {
-      it('should return the response', () => {
-        expect(event.getResponse()).toBe(dummyResponse);
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
-    });
-  });
-
-  describe('AdapterPostRequestEvent', () => {
-    const event = new AdapterPostRequestEvent(dummyRequest, dummyResponse, 'dummy-adapter');
-
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.POST_REQUEST event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.POST_REQUEST);
-      });
-    });
-
-    describe('#getRequest', () => {
-      it('should return the request', () => {
-        expect(event.getRequest()).toBe(dummyRequest);
-      });
-    });
-
-    describe('#getResponse', () => {
-      it('should return the response', () => {
-        expect(event.getResponse()).toBe(dummyResponse);
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
-    });
-  });
-
-  describe('AdapterNotFoundEvent', () => {
-    const event = new AdapterNotFoundEvent(dummyRequest, dummyResponse, 'dummy-adapter');
-
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.NOT_FOUND event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.NOT_FOUND);
-      });
-    });
-
-    describe('#getRequest', () => {
-      it('should return the request', () => {
-        expect(event.getRequest()).toBe(dummyRequest);
-      });
-    });
-
-    describe('#getResponse', () => {
-      it('should return the response', () => {
-        expect(event.getResponse()).toBe(dummyResponse);
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
-    });
-  });
-
-  describe('AdapterPreControllerEvent', () => {
-    const dummyController = {} as AbstractController;
-    const dummyHandler = (() => undefined) as RouteHandler;
-    const event = new AdapterPreControllerEvent(
-      dummyController,
-      dummyHandler,
-      dummyRequest,
-      dummyResponse,
-      ['arg1', 'arg2', 'arg3'],
-      'dummy-adapter',
-    );
-
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.PRE_CONTROLLER event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.PRE_CONTROLLER);
-      });
-    });
-
-    describe('#getController', () => {
-      it('should return the controller', () => {
-        expect(event.getController()).toBe(dummyController);
-      });
-    });
-
-    describe('#getHandler', () => {
-      it('should return the handler', () => {
-        expect(event.getHandler()).toBe(dummyHandler);
-      });
-    });
-
-    describe('#getRequest', () => {
-      it('should return the request', () => {
-        expect(event.getRequest()).toBe(dummyRequest);
-      });
-    });
-
-    describe('#getResponse', () => {
-      it('should return the response', () => {
-        expect(event.getResponse()).toBe(dummyResponse);
-      });
-    });
-
-    describe('#getArguments / #setArguments', () => {
-      it('should return the arguments', () => {
-        expect(event.getArguments()).toEqual(['arg1', 'arg2', 'arg3']);
-      });
-
-      it('should allow to update the arguments', () => {
-        event.setArguments(['arg4', 'arg5']);
-
-        expect(event.getArguments()).toEqual(['arg4', 'arg5']);
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
-    });
-  });
-
-  describe('AdapterPostControllerEvent', () => {
-    const dummyController = {} as AbstractController;
-    const dummyHandler = (() => undefined) as RouteHandler;
-    const event = new AdapterPostControllerEvent(
-      dummyController,
-      dummyHandler,
-      dummyRequest,
-      dummyResponse,
-      'dummy-returned-value',
-      'dummy-adapter',
-    );
-
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.POST_CONTROLLER event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.POST_CONTROLLER);
-      });
-    });
-
-    describe('#getController', () => {
-      it('should return the controller', () => {
-        expect(event.getController()).toBe(dummyController);
-      });
-    });
-
-    describe('#getHandler', () => {
-      it('should return the handler', () => {
-        expect(event.getHandler()).toBe(dummyHandler);
-      });
-    });
-
-    describe('#getRequest', () => {
-      it('should return the request', () => {
-        expect(event.getRequest()).toBe(dummyRequest);
-      });
-    });
-
-    describe('#getResponse', () => {
-      it('should return the response', () => {
-        expect(event.getResponse()).toBe(dummyResponse);
-      });
-    });
-
-    describe('#getReturnedValue', () => {
-      it('should return the returned value', () => {
-        expect(event.getReturnedValue()).toEqual('dummy-returned-value');
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
-    });
-  });
-
-  describe('AdapterServerInitializedEvent', () => {
-    const server = http.createServer();
-    const event = new AdapterServerInitializedEvent({ port: 8080 }, 'dummy-adapter', server);
-
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.SERVER_INITIALIZED event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.SERVER_INITIALIZED);
-      });
-    });
-
-    describe('#getOptions', () => {
-      it('should return the options', () => {
-        expect(event.getOptions()).toEqual({ port: 8080 });
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
-    });
-
-    describe('#getServer', () => {
-      it('should return the server', () => {
-        expect(event.getServer()).toBe(server);
-      });
-    });
-  });
-
-  describe('AdapterServerStartedEvent', () => {
-    const event = new AdapterServerStartedEvent({ port: 8080 }, 'dummy-adapter');
-
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.SERVER_STARTED event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.SERVER_STARTED);
-      });
-    });
-
-    describe('#getOptions', () => {
-      it('should return the options', () => {
-        expect(event.getOptions()).toEqual({ port: 8080 });
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
-    });
-  });
-
-  describe('AdapterServerStoppedEvent', () => {
-    const event = new AdapterServerStoppedEvent('dummy-adapter');
-
-    describe('#getType', () => {
-      it('should return the ADAPTER_EVENTS.SERVER_STOPPED event type', () => {
-        expect(event.getType()).toEqual(ADAPTER_EVENTS.SERVER_STOPPED);
-      });
-    });
-
-    describe('#getAdapter', () => {
-      it('should return the adapter', () => {
-        expect(event.getAdapter()).toEqual('dummy-adapter');
-      });
+    writable.forEach((key) => {
+      const value = { changed: key };
+      expect(event[accessor('set', key)](value)).toBe(event);
+      expect(event[accessor('get', key)]()).toBe(value);
     });
   });
 });

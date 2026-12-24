@@ -63,12 +63,18 @@ describe("rest-api", () => {
 
     describe("#getEventHandlers", () => {
       it("should listen to the load, post init, and the webserver events", () => {
-        expect(module.getEventHandlers()).toEqual({
-          [INIT_EVENTS.POST_INIT]: module.handlePostInitEvent,
-          [ADAPTER_EVENTS.PRE_REQUEST]: module.handlePreRequest,
-          [ADAPTER_EVENTS.POST_CONTROLLER]: module.handlePostController,
-          [ADAPTER_EVENTS.PRE_CONTROLLER]: module.handlePreController,
-        });
+        expect(module.getEventHandlers()).toEqual([
+          { type: INIT_EVENTS.POST_INIT, listener: module.handlePostInitEvent },
+          { type: ADAPTER_EVENTS.PRE_REQUEST, listener: module.handlePreRequest },
+          {
+            type: ADAPTER_EVENTS.POST_CONTROLLER,
+            listener: module.handlePostController,
+          },
+          {
+            type: ADAPTER_EVENTS.PRE_CONTROLLER,
+            listener: module.handlePreController,
+          },
+        ]);
       });
     });
 
@@ -352,7 +358,7 @@ describe("rest-api", () => {
           const response = createResponse();
 
           await restApiModule.handlePreRequest(
-            new AdapterPreRequestEvent(request, response, "express")
+            new AdapterPreRequestEvent({ request, response, adapter: "express" })
           );
 
           expect(response.setStatus).toHaveBeenCalledWith(204);
@@ -397,7 +403,7 @@ describe("rest-api", () => {
           const response = createResponse();
 
           await restApiModule.handlePreRequest(
-            new AdapterPreRequestEvent(request, response, "express")
+            new AdapterPreRequestEvent({ request, response, adapter: "express" })
           );
 
           expect(response.setStatus).toHaveBeenCalledWith(204);
@@ -432,7 +438,7 @@ describe("rest-api", () => {
           const response = createResponse();
 
           await restApiModule.handlePreRequest(
-            new AdapterPreRequestEvent(request, response, "express")
+            new AdapterPreRequestEvent({ request, response, adapter: "express" })
           );
 
           expect(response.setStatus).not.toHaveBeenCalled();
@@ -463,7 +469,7 @@ describe("rest-api", () => {
           const response = createResponse();
 
           await restApiModule.handlePreRequest(
-            new AdapterPreRequestEvent(request, response, "express")
+            new AdapterPreRequestEvent({ request, response, adapter: "express" })
           );
 
           expect(response.setStatus).not.toHaveBeenCalled();
@@ -495,7 +501,7 @@ describe("rest-api", () => {
           const response = createResponse();
 
           await restApiModule.handlePreRequest(
-            new AdapterPreRequestEvent(request, response, "express")
+            new AdapterPreRequestEvent({ request, response, adapter: "express" })
           );
 
           expect(response.setStatus).not.toHaveBeenCalled();
@@ -525,7 +531,7 @@ describe("rest-api", () => {
           const response = createResponse();
 
           await restApiModule.handlePreRequest(
-            new AdapterPreRequestEvent(request, response, "express")
+            new AdapterPreRequestEvent({ request, response, adapter: "express" })
           );
 
           expect(response.setStatus).not.toHaveBeenCalled();
@@ -538,14 +544,14 @@ describe("rest-api", () => {
           request: AbstractRequest,
           routeHandler: RouteHandler = handler
         ) {
-          return new AdapterPreControllerEvent(
+          return new AdapterPreControllerEvent({
             controller,
-            routeHandler,
+            handler: routeHandler,
             request,
-            createResponse(),
-            [request, "RESPONSE", "express"],
-            "express"
-          );
+            response: createResponse(),
+            arguments: [request, "RESPONSE", "express"],
+            adapter: "express",
+          });
         }
 
         function listen(eventManager: EventManager) {
@@ -692,14 +698,14 @@ describe("rest-api", () => {
           returnedValue: unknown,
           routeHandler: RouteHandler = handler
         ) {
-          return new AdapterPostControllerEvent(
+          return new AdapterPostControllerEvent({
             controller,
-            routeHandler,
-            createRequest(),
+            handler: routeHandler,
+            request: createRequest(),
             response,
             returnedValue,
-            "express"
-          );
+            adapter: "express",
+          });
         }
 
         function listen(eventManager: EventManager) {

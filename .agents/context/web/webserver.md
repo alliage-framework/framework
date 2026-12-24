@@ -69,10 +69,10 @@ whose `apply` declares the second parameter (`error`) is an error handler.
 
 ## Adapter events
 
-`ADAPTER_EVENTS` (`src/adapter/events.ts`) are **defined here and emitted by
-the adapter**: `PRE_REQUEST`, `PRE_CONTROLLER`, `POST_CONTROLLER`,
-`NOT_FOUND`, `POST_REQUEST`, and the three `SERVER_*` events from the web
-process. `PRE_CONTROLLER` is writable (the arguments passed to the action);
+The adapter events (`src/adapter/events.ts`, one class each: `AdapterPreRequestEvent`…)
+are **defined here and emitted by the adapter**: `PRE_REQUEST`,
+`PRE_CONTROLLER`, `POST_CONTROLLER`, `NOT_FOUND`, `POST_REQUEST`, and the
+three `SERVER_*` events from the web process. `PRE_CONTROLLER` is writable (the arguments passed to the action);
 `POST_CONTROLLER` carries the action's returned value. `rest-api` is built
 entirely on them. An adapter that skips one silently breaks the modules
 listening to it.

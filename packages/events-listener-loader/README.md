@@ -122,7 +122,7 @@ Each handler can be synchronous or asynchronous. Write the handlers as arrow fun
 
 ### Listening by event name (deprecated)
 
-`getEventHandlers()` can still return an object whose keys are event names and whose values are the handlers. Nothing is type-checked in this form, and it will be removed in a future version. It is the only way to listen to the events of a module that does not provide a class per event yet ([@alliage/webserver](../webserver) and [@alliage/rest-api](../rest-api)):
+`getEventHandlers()` can still return an object whose keys are event names and whose values are the handlers. Nothing is type-checked in this form, and it will be removed in a future version. Every Alliage module provides a class per event, so this form is only needed for the events of a third-party module that does not:
 
 ```ts
 import { AbstractEventsListener } from '@alliage/events-listener-loader';

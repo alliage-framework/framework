@@ -59,7 +59,7 @@ describe('module-installer/events', () => {
         extendedPropertiesSchemas: {},
         env: 'test',
       },
-      [],
+      ['extendedPropertiesSchemas'],
       ['nextPhases', 'manifest', 'extendedPropertiesSchemas'],
     ],
   ];
@@ -89,7 +89,7 @@ describe('module-installer/events', () => {
 
   describe('InstallationSchemaValidationEvent', () => {
     describe('#setExtendedPropertiesSchema', () => {
-      it('should replace the schemas of the extended properties', () => {
+      it('should replace the schemas of the extended properties, as setExtendedPropertiesSchemas does', () => {
         const schemas = { copyFiles: {} };
         const event = new InstallationSchemaValidationEvent({
           moduleName: 'dummy-module',

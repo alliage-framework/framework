@@ -97,9 +97,10 @@ export class BuilderBeforeAllTasksEvent extends defineEvent<BeforeAllTasksPayloa
 ) {}
 ```
 
-(In the modules that predate `defineEvent`, the name is still read from the
-module's enum, `BUILDER_EVENTS.BEFORE_ALL_TASKS`, so that it is not written
-twice while the enum exists. A new event writes its name in the class.)
+(In the modules that predate `defineEvent`, which is all of them, the name is
+still read from the module's enum, `BUILDER_EVENTS.BEFORE_ALL_TASKS`, so that
+it is not written twice while the enum exists. A new event writes its name in
+the class.)
 
 - `defineEvent` (`packages/lifecycle/src/events.ts`) gives the class a
   constructor taking the payload, a getter per field (`getConfig()`), a
@@ -139,24 +140,20 @@ twice while the enum exists. A new event writes its name in the class.)
 
 ## The name-based API, being removed
 
-`lifecycle` and the core modules (`config-loader`, `service-loader`,
-`module-installer`, `builder`, `process-manager`, `typescript`) declare their
-events with a class per event and only use the class-based API. The events of
-`webserver` (emitted by `webserver-express` too) and `rest-api` are still enums
-plus classes extending `AbstractEvent` / `AbstractWritableEvent` by hand,
-without a static `type`: they cannot be subscribed by class yet. Until they
-are migrated, the old API stays, deprecated and untyped:
+Every module of this repository declares its events with a class per event
+and only uses the class-based API. The old API is still there, deprecated and
+untyped, for the applications and third-party modules that use it:
 
-- `eventManager.on(name, listener)` and `emit(name, ...args)` (with
-  `Event.getParams()`);
+- `eventManager.on(name, listener)` and `emit(name, ...args)`;
 - a map `{ [name]: handler }` returned by `getEventHandlers()`;
-- the enums (`INIT_EVENTS`, `CONFIG_EVENTS`…), which the classes of the
-  migrated modules read their name from.
+- `AbstractEvent.getParams()`, and event classes without a static `type`;
+- the enums (`INIT_EVENTS`, `CONFIG_EVENTS`, `ADAPTER_EVENTS`…), which the
+  classes read their name from.
 
-Both forms meet in the same listeners, by name, so a module can be migrated
-without the modules listening to it. Do not write new code against the old
-form. What is left: migrate the web modules, then remove the list above along
-with the enums, and update the website, whose pages still teach the old form.
+Both forms meet in the same listeners, by name. Do not write new code against
+the old form. What is left: remove the list above along with the enums (each
+class then writes its name itself), and update the website, whose pages still
+teach the old form.
 
 Procedure: [add-module-event](/.agents/skills/add-module-event/SKILL.md).
 

@@ -645,24 +645,22 @@ And register them in your module:
 
 ```typescript
 // src/YourModule.ts
-import { AbstractModule } from '@alliage/framework';
-import { CONFIG_EVENTS, loadConfig, validators } from '@alliage/config-loader';
+import { AbstractLifeCycleAwareModule, on } from '@alliage/lifecycle';
+import { ConfigLoadEvent, loadConfig, validators } from '@alliage/config-loader';
 import { z } from 'zod';
 
-export default class YourModule extends AbstractModule {
+export default class YourModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
-      [CONFIG_EVENTS.LOAD]: [
-        loadConfig('cors-config', validators.zod(z.looseObject({
-          origin: z.array(z.string()),
-          credentials: z.boolean()
-        }))),
-        loadConfig('body-parser-config', validators.zod(z.looseObject({
-          strict: z.boolean(),
-          limit: z.string()
-        })))
-      ]
-    };
+    return [
+      on(ConfigLoadEvent, loadConfig('cors-config', validators.zod(z.looseObject({
+        origin: z.array(z.string()),
+        credentials: z.boolean()
+      })))),
+      on(ConfigLoadEvent, loadConfig('body-parser-config', validators.zod(z.looseObject({
+        strict: z.boolean(),
+        limit: z.string()
+      }))))
+    ];
   }
 }
 ```

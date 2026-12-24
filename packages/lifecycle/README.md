@@ -203,7 +203,7 @@ Before events had a class of their own, they were subscribed and emitted by name
 - a map of handlers by event name returned by `getEventHandlers()`: `{ [RUN_EVENTS.RUN]: this.handleRun }`
 - the `AbstractEvent` and `AbstractWritableEvent` classes extended by hand, and their `getParams()` static method
 
-The events of a module that does not provide a class per event yet can only be listened to this way.
+Every Alliage module provides a class per event; only the events of a third-party module that does not can still need this form.
 
 ### Events
 
