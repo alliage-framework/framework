@@ -1,0 +1,15 @@
+{
+  "name": "local-module",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "index.js",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": ["@alliage/lifecycle"],
+    "environments": ["development"],
+    "installationProcedures": {
+      "copyFiles": [["base-files/*.txt", "config/local-module.txt"]],
+      "writeNote": "Written by an installation procedure of the application"
+    }
+  }
+}

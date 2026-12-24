@@ -1,0 +1,5 @@
+basePath: 'src'
+paths:
+  - 'services/**/*'
+exclude:
+  - '**/*.excluded.ts'

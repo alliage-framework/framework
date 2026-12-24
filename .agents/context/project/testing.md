@@ -48,10 +48,25 @@ Four suites, each a `test:integration` script run by Nx with `--parallel=1`:
 
 | Suite | Covers |
 |---|---|
-| `integration-tests/core` | the ten core modules together: install, run a process, error display, shell build task |
-| `integration-tests/web` | `webserver` + `webserver-express`: controllers, middlewares, a real HTTP round trip |
-| `packages/typescript/integration-tests` | the TypeScript build task and `--use-typescript` |
-| `packages/rest-api/integration-tests` | validation and the generated OpenAPI specification |
+| `integration-tests/core` | the framework and the ten core modules, in two scenarios (below) |
+| `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the adapter events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start |
+| `packages/typescript/integration-tests` | the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
+| `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, the generated OpenAPI specification and its `enable` switch |
+
+The core suite has two scenarios, because they need two different
+applications:
+
+- `main-scenario` **installs** its modules with `alliage-scripts install`: the
+  registration and its hash, the copied files, the generated
+  `alliage-modules.d.ts`, the phases, a module and a compound installed from a
+  local path, an installation procedure of the application, invalid manifests.
+- `application-scenario` starts from an application that is already set up,
+  with **its own modules** registered by path: the order modules and lifecycle
+  events come in for each script, environments, configuration (placeholders,
+  schema defaults, every error), the four dependency kinds, processes
+  (arguments, exit codes, signals, a replaced process), build tasks and their
+  events. Its modules and listeners write `[trace] …` lines when `APP_TRACE` is
+  set, which is how the tests assert on an order.
 
 They drive a real application through
 [`@alliage/sandbox`](/.agents/context/sandbox/sandbox.md). Traps:
@@ -67,6 +82,33 @@ They drive a real application through
   `node_modules`, and pnpm only puts declared dependencies there.
 - They leave nothing behind when they pass; a crash can leave
   `.alliage-sandboxes/` directories (git-ignored) that are safe to delete.
+- `integration-tests/helpers.ts` is shared by the four suites: `execute()`
+  runs a script to its end and returns `stdout`, `stderr` and the exit code,
+  `withFile()` replaces a file of the sandbox for one test, `traces()` reads
+  the trace lines. It imports `@alliage/sandbox` as a type only, because it
+  sits outside every package and could not resolve it at run time.
+- `execute()` waits for the child's `close` event. `waitCompletion()` resolves
+  on `exit`, before the streams are flushed: assert on output after it and the
+  last lines can be missing.
+- **A signal is sent to the pid the application writes**, not to the child
+  process of the test: that one is the shell (and `tsx`) wrapping the
+  application, and whether a signal reaches the application through them
+  depends on the platform.
+- A test that needs another configuration or a broken file rewrites it in the
+  sandbox (`withFile()`), rather than adding a scenario.
+
+### What they deliberately do not assert
+
+Nothing is known to be wrong today. When a scenario runs into a defect, a
+test would either pin the wrong behaviour or fail: fix the code in the same
+change, or list the defect here and assert around it until it is fixed. That
+is how the exit code of a failing script, the exit code through
+`--use-typescript`, the middleware order, the errors of native middlewares
+and the export of the shell task events were found; each now has its
+assertion.
+
+`--watch` is not covered: the module blocks in `spawnSync`, so a test has no
+clean way to stop the `tsx watch` it started.
 
 Adding one: [add-integration-test](/.agents/skills/add-integration-test/SKILL.md).
 

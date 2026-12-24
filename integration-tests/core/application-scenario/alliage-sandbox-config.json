@@ -1,0 +1,20 @@
+{
+  "command": "tsx",
+  "copyFiles": [
+    "<scenarioRoot>/src",
+    "<scenarioRoot>/config",
+    "<scenarioRoot>/package.json",
+    "<scenarioRoot>/alliage-modules.json"
+  ],
+  "alliageModules": [
+    "@alliage/module-installer",
+    "@alliage/lifecycle",
+    "@alliage/di",
+    "@alliage/config-loader",
+    "@alliage/service-loader",
+    "@alliage/parameters-loader",
+    "@alliage/process-manager",
+    "@alliage/events-listener-loader",
+    "@alliage/error-handler"
+  ]
+}

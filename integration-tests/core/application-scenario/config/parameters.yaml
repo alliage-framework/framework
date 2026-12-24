@@ -1,0 +1,5 @@
+nested:
+  value: 42
+list:
+  - one
+  - two

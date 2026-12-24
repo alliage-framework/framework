@@ -2,6 +2,8 @@ import fs from 'fs';
 import { Sandbox } from '@alliage/sandbox';
 import { describe, beforeAll, afterAll, it, expect } from 'vitest';
 
+import { execute } from '../../../../integration-tests/helpers.js';
+
 describe('Main scenario', () => {
   const sandbox = new Sandbox({
     scenarioPath: __dirname,
@@ -62,6 +64,47 @@ describe('Main scenario', () => {
     expect(output).toContain(
       'Hello Alliage TypeScript ! - test - development\nabout to shut down...\nshutting down with signal: @process-manager/SIGNAL/SUCCESS_SHUTDOWN\n',
     );
+  });
+
+  it('should load the services from "src" with "tsconfig.json" by default', async () => {
+    const { stdout } = await execute(sandbox, 'run', [
+      'dummy-process',
+      'test',
+      '--use-typescript',
+      '--env=development',
+    ]);
+
+    expect(stdout).toContain('Hello Alliage TypeScript ! - test - development\n');
+  });
+
+  it('should exit with the code of the command executed with tsx', async () => {
+    // The process manager refuses a process it does not know
+    const { stderr, exitCode } = await execute(sandbox, 'run', [
+      'unknown-process',
+      '--use-typescript',
+      '--env=development',
+    ]);
+
+    expect(stderr).toContain('dummy-process');
+    expect(exitCode).toBe(1);
+  });
+
+  it('should fail the build when the code does not compile', async () => {
+    const brokenFile = `${sandbox.getPath()}/src/services/Broken.ts`;
+    fs.writeFileSync(brokenFile, "export const broken: number = 'not a number';\n");
+
+    const { stdout, stderr, exitCode } = await execute(sandbox, 'build', ['--env=development']);
+
+    fs.rmSync(brokenFile);
+    // tsc emits despite the error: the next build must start from nothing
+    fs.rmSync(`${sandbox.getPath()}/dist`, { recursive: true, force: true });
+
+    expect(stdout).toEqual('Running task: Compile TypeScript code...\n');
+    expect(stderr).toContain('CommandError: Command failed: ');
+    expect(stderr).toContain(
+      "src/services/Broken.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.",
+    );
+    expect(exitCode).toBe(1);
   });
 
   it('should compile the TypeScript code and run the compiled version', async () => {

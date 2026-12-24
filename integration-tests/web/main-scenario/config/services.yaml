@@ -2,3 +2,4 @@ basePath: 'src'
 paths:
   - 'controllers/**/*'
   - 'middlewares/**/*'
+  - 'listeners/**/*'
