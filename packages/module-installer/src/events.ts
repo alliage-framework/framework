@@ -61,11 +61,16 @@ export interface InstallationSchemaValidationEventPayload {
 
 export class InstallationSchemaValidationEvent extends defineEvent<InstallationSchemaValidationEventPayload>()(
   INSTALLATION_EVENTS.SCHEMA_VALIDATION,
-  { frozen: ['nextPhases', 'manifest', 'extendedPropertiesSchemas'] },
+  {
+    writable: ['extendedPropertiesSchemas'],
+    frozen: ['nextPhases', 'manifest', 'extendedPropertiesSchemas'],
+  },
 ) {
-  // Not generated: the setter has always been named in the singular
+  /**
+   * @deprecated The name the setter had before it was generated from the field:
+   * use `setExtendedPropertiesSchemas()`.
+   */
   setExtendedPropertiesSchema(extendedPropertiesSchemas: Record<string, z.ZodType>) {
-    this.getWritablePayload().extendedPropertiesSchemas = extendedPropertiesSchemas;
-    return this;
+    return this.setExtendedPropertiesSchemas(extendedPropertiesSchemas);
   }
 }

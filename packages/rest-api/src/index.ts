@@ -1,12 +1,11 @@
 import { allInstancesOf, defineService, instanceOf, parameter } from "@alliage/di";
 import {
-  INIT_EVENTS,
-  LifeCycleInitEvent,
   AbstractLifeCycleAwareModule,
   EventManager,
+  PostInitEvent,
+  on,
 } from "@alliage/lifecycle";
 import {
-  ADAPTER_EVENTS,
   AbstractController,
   AdapterPostControllerEvent,
   AdapterPreControllerEvent,
@@ -79,15 +78,15 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   private config!: MainConfig;
 
   getEventHandlers() {
-    return {
-      [INIT_EVENTS.POST_INIT]: this.handlePostInitEvent,
-      [ADAPTER_EVENTS.PRE_REQUEST]: this.handlePreRequest,
-      [ADAPTER_EVENTS.POST_CONTROLLER]: this.handlePostController,
-      [ADAPTER_EVENTS.PRE_CONTROLLER]: this.handlePreController,
-    };
+    return [
+      on(PostInitEvent, this.handlePostInitEvent),
+      on(AdapterPreRequestEvent, this.handlePreRequest),
+      on(AdapterPostControllerEvent, this.handlePostController),
+      on(AdapterPreControllerEvent, this.handlePreController),
+    ];
   }
 
-  handlePostInitEvent = (event: LifeCycleInitEvent) => {
+  handlePostInitEvent = (event: PostInitEvent) => {
     const serviceContainer = event.getServiceContainer();
     this.engine = serviceContainer.getInstanceOf(ORPCEngine);
     this.eventManager =
@@ -138,35 +137,23 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       this.config.validation.requests.enable &&
       contract.validateInput !== false
     ) {
-      const preValidateRequestEvent = new RestAPIPreValidateRequestEvent(
-        contract,
-        request
-      );
       await this.eventManager.emit(
-        preValidateRequestEvent.getType(),
-        preValidateRequestEvent
+        new RestAPIPreValidateRequestEvent({ contract, request })
       );
       const result = await this.engine.validateRequest(contract, request);
       if (!result.success) {
-        const invalidRequestEvent = new RestAPIInvalidRequestEvent(
-          contract,
-          request,
-          result.errors
-        );
-        await this.eventManager.emit(
-          invalidRequestEvent.getType(),
-          invalidRequestEvent
+        const invalidRequestEvent = await this.eventManager.emit(
+          new RestAPIInvalidRequestEvent({
+            contract,
+            request,
+            errors: result.errors,
+          })
         );
         throw createHttpError(400, invalidRequestEvent.getErrors());
       }
       input = result.value;
-      const postValidateRequestEvent = new RestAPIPostValidateRequestEvent(
-        contract,
-        request
-      );
       await this.eventManager.emit(
-        postValidateRequestEvent.getType(),
-        postValidateRequestEvent
+        new RestAPIPostValidateRequestEvent({ contract, request })
       );
     }
 
@@ -199,13 +186,8 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       return;
     }
 
-    const preValidateResponseEvent = new RestAPIPreValidateResponseEvent(
-      contract,
-      response
-    );
     await this.eventManager.emit(
-      preValidateResponseEvent.getType(),
-      preValidateResponseEvent
+      new RestAPIPreValidateResponseEvent({ contract, response })
     );
     const result = await this.engine.validateResponse(
       contract,
@@ -217,14 +199,12 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
     } else {
       const { returnErrors, statusCode } =
         this.config.validation.responses.errors;
-      const invalidResponseEvent = new RestAPIInvalidResponseEvent(
-        contract,
-        response,
-        result.errors
-      );
-      await this.eventManager.emit(
-        invalidResponseEvent.getType(),
-        invalidResponseEvent
+      const invalidResponseEvent = await this.eventManager.emit(
+        new RestAPIInvalidResponseEvent({
+          contract,
+          response,
+          errors: result.errors,
+        })
       );
       // Never sent as it is: it may hold what the contract does not declare
       throw createHttpError(
@@ -235,13 +215,8 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       );
     }
 
-    const postValidateResponseEvent = new RestAPIPostValidateResponseEvent(
-      contract,
-      response
-    );
     await this.eventManager.emit(
-      postValidateResponseEvent.getType(),
-      postValidateResponseEvent
+      new RestAPIPostValidateResponseEvent({ contract, response })
     );
   };
 }

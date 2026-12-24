@@ -15,25 +15,27 @@ export class ErrorMiddleware extends AbstractMiddleware {
     const request = context.getRequest();
     const response = context.getResponse();
 
-    const preErrorEvent = new RestAPIPreErrorEvent(
-      request,
-      error,
-      error instanceof HttpError ? error.code : 500,
-      error instanceof HttpError
-        ? error.payload
-        : {
-            message: "Internal error",
-            debug:
-              this.env === "development"
-                ? {
-                    name: error.name,
-                    message: error.message,
-                    stack: error.stack,
-                  }
-                : undefined,
-          }
+    const preErrorEvent = await this.eventManager.emit(
+      new RestAPIPreErrorEvent({
+        request,
+        error,
+        code: error instanceof HttpError ? error.code : 500,
+        body:
+          error instanceof HttpError
+            ? error.payload
+            : {
+                message: "Internal error",
+                debug:
+                  this.env === "development"
+                    ? {
+                        name: error.name,
+                        message: error.message,
+                        stack: error.stack,
+                      }
+                    : undefined,
+              },
+      })
     );
-    await this.eventManager.emit(preErrorEvent.getType(), preErrorEvent);
 
     const code = preErrorEvent.getCode();
     const body = preErrorEvent.getBody();
@@ -41,12 +43,8 @@ export class ErrorMiddleware extends AbstractMiddleware {
     response.setStatus(code).setBody(body);
     response.end();
 
-    const postErrorEvent = new RestAPIPostErrorEvent(
-      request,
-      error,
-      code,
-      body
+    await this.eventManager.emit(
+      new RestAPIPostErrorEvent({ request, error, code, body })
     );
-    await this.eventManager.emit(postErrorEvent.getType(), postErrorEvent);
   }
 }

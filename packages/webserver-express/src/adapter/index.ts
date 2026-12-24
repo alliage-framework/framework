@@ -81,7 +81,7 @@ export class ExpressAdapter extends AbstractAdapter {
       const request = this.getRequest(req);
       const response = this.getResponse(res);
       await this.eventManager.emit(
-        ...AdapterPreRequestEvent.getParams(request, response, ADAPTER_NAME),
+        new AdapterPreRequestEvent({ request, response, adapter: ADAPTER_NAME }),
       );
       next();
     });
@@ -105,28 +105,29 @@ export class ExpressAdapter extends AbstractAdapter {
             request.setExtraPayload('controller_matched', true);
             try {
               if (!response.isFinished()) {
-                const preControllerEvent = new AdapterPreControllerEvent(
-                  controller,
-                  handler,
-                  request,
-                  response,
-                  [request, response, ADAPTER_NAME],
-                  ADAPTER_NAME,
+                const preControllerEvent = await this.eventManager.emit(
+                  new AdapterPreControllerEvent({
+                    controller,
+                    handler,
+                    request,
+                    response,
+                    arguments: [request, response, ADAPTER_NAME],
+                    adapter: ADAPTER_NAME,
+                  }),
                 );
-                await this.eventManager.emit(preControllerEvent.getType(), preControllerEvent);
                 const returnedValue = await handler.call(
                   controller,
                   ...preControllerEvent.getArguments(),
                 );
                 await this.eventManager.emit(
-                  ...AdapterPostControllerEvent.getParams(
+                  new AdapterPostControllerEvent({
                     controller,
                     handler,
                     request,
                     response,
                     returnedValue,
-                    ADAPTER_NAME,
-                  ),
+                    adapter: ADAPTER_NAME,
+                  }),
                 );
               }
               next();
@@ -144,7 +145,7 @@ export class ExpressAdapter extends AbstractAdapter {
       if (!request.getExtraPayload('controller_matched')) {
         response.setStatus(404).setBody('Not found');
         await this.eventManager.emit(
-          ...AdapterNotFoundEvent.getParams(request, response, ADAPTER_NAME),
+          new AdapterNotFoundEvent({ request, response, adapter: ADAPTER_NAME }),
         );
         response.end();
       }
@@ -159,7 +160,7 @@ export class ExpressAdapter extends AbstractAdapter {
       const request = this.getRequest(req);
       response.end();
       await this.eventManager.emit(
-        ...AdapterPostRequestEvent.getParams(request, response, ADAPTER_NAME),
+        new AdapterPostRequestEvent({ request, response, adapter: ADAPTER_NAME }),
       );
     });
 

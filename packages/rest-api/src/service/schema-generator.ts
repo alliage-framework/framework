@@ -29,26 +29,33 @@ export class SchemaGenerator {
       return this.schema;
     }
 
-    const preEvent = new RestAPIPreGenerateSchemaEvent(
-      this.controllers.flatMap((controller) =>
-        controller.getRoutes().flatMap(([, , handler]): Contract[] => {
-          const contract = getContract(handler);
-          // An operation is identified by the name of its action by default
-          return contract
-            ? [{ ...contract, operationId: contract.operationId ?? handler.name }]
-            : [];
-        })
-      )
+    const preEvent = await this.eventManager.emit(
+      new RestAPIPreGenerateSchemaEvent({
+        contracts: this.controllers.flatMap((controller) =>
+          controller.getRoutes().flatMap(([, , handler]): Contract[] => {
+            const contract = getContract(handler);
+            // An operation is identified by the name of its action by default
+            return contract
+              ? [
+                  {
+                    ...contract,
+                    operationId: contract.operationId ?? handler.name,
+                  },
+                ]
+              : [];
+          })
+        ),
+      })
     );
-    await this.eventManager.emit(preEvent.getType(), preEvent);
 
     const contracts = [...preEvent.getContracts()];
 
-    const postEvent = new RestAPIPostGenerateSchemaEvent(
-      contracts,
-      await this.engine.generateSpecs(contracts, this.openApiSpecs)
+    const postEvent = await this.eventManager.emit(
+      new RestAPIPostGenerateSchemaEvent({
+        contracts,
+        schema: await this.engine.generateSpecs(contracts, this.openApiSpecs),
+      })
     );
-    await this.eventManager.emit(postEvent.getType(), postEvent);
 
     this.schema = postEvent.getSchema();
     return this.schema;

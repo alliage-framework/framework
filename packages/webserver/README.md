@@ -338,18 +338,18 @@ The webserver module emits several events during the request lifecycle that you 
 
 ### Adapter Events
 
-These events are emitted by adapters during request processing:
+These events are emitted by adapters during request processing. Each has its own class, which is what you listen with (see the [example](#event-usage-example) below); the name is what its events are emitted under:
 
-| Event Type | Event Object | Description |
-|------------|--------------|-------------|
-| `ADAPTER_EVENTS.PRE_REQUEST` | [AdapterPreRequestEvent](#adapterprerequestevent) | Triggered before processing a request |
-| `ADAPTER_EVENTS.PRE_CONTROLLER` | [AdapterPreControllerEvent](#adapterprecontrollerevent) | Triggered before executing a controller action |
-| `ADAPTER_EVENTS.POST_CONTROLLER` | [AdapterPostControllerEvent](#adapterpostcontrollerevent) | Triggered after executing a controller action |
-| `ADAPTER_EVENTS.POST_REQUEST` | [AdapterPostRequestEvent](#adapterpostrequestevent) | Triggered after processing a request |
-| `ADAPTER_EVENTS.NOT_FOUND` | [AdapterNotFoundEvent](#adapternotfoundevent) | Triggered when no route matches the request |
-| `ADAPTER_EVENTS.SERVER_INITIALIZED` | [AdapterServerInitializedEvent](#adapterserverinitializedevent) | Triggered when the server is initialized |
-| `ADAPTER_EVENTS.SERVER_STARTED` | [AdapterServerStartedEvent](#adapterserverstartedevent) | Triggered when the server starts |
-| `ADAPTER_EVENTS.SERVER_STOPPED` | [AdapterServerStoppedEvent](#adapterserverstopedevent) | Triggered when the server stops |
+| Event class | Name | Description |
+|---|---|---|
+| [AdapterPreRequestEvent](#adapterprerequestevent) | `ADAPTER_EVENTS.PRE_REQUEST` | Triggered before processing a request |
+| [AdapterPreControllerEvent](#adapterprecontrollerevent) | `ADAPTER_EVENTS.PRE_CONTROLLER` | Triggered before executing a controller action |
+| [AdapterPostControllerEvent](#adapterpostcontrollerevent) | `ADAPTER_EVENTS.POST_CONTROLLER` | Triggered after executing a controller action |
+| [AdapterPostRequestEvent](#adapterpostrequestevent) | `ADAPTER_EVENTS.POST_REQUEST` | Triggered after processing a request |
+| [AdapterNotFoundEvent](#adapternotfoundevent) | `ADAPTER_EVENTS.NOT_FOUND` | Triggered when no route matches the request |
+| [AdapterServerInitializedEvent](#adapterserverinitializedevent) | `ADAPTER_EVENTS.SERVER_INITIALIZED` | Triggered when the server is initialized |
+| [AdapterServerStartedEvent](#adapterserverstartedevent) | `ADAPTER_EVENTS.SERVER_STARTED` | Triggered when the server starts |
+| [AdapterServerStoppedEvent](#adapterserverstopedevent) | `ADAPTER_EVENTS.SERVER_STOPPED` | Triggered when the server stops |
 
 #### AdapterPreRequestEvent
 
@@ -357,7 +357,7 @@ Available methods for this event:
 
 - `getRequest(): AbstractRequest` - Returns the request object
 - `getResponse(): AbstractResponse` - Returns the response object  
-- `getAdapterName(): string` - Returns the name of the adapter
+- `getAdapter(): string` - Returns the name of the adapter
 
 #### AdapterPreControllerEvent
 
@@ -369,7 +369,7 @@ Available methods for this event:
 - `getResponse(): AbstractResponse` - Returns the response object
 - `getArguments(): unknown[]` - Returns the arguments that will be passed to the controller
 - `setArguments(args: unknown[]): void` - Allows modifying the arguments passed to the controller
-- `getAdapterName(): string` - Returns the name of the adapter
+- `getAdapter(): string` - Returns the name of the adapter
 
 #### AdapterPostControllerEvent
 
@@ -380,7 +380,7 @@ Available methods for this event:
 - `getRequest(): AbstractRequest` - Returns the request object
 - `getResponse(): AbstractResponse` - Returns the response object
 - `getReturnedValue(): unknown` - Returns the value returned by the controller
-- `getAdapterName(): string` - Returns the name of the adapter
+- `getAdapter(): string` - Returns the name of the adapter
 
 #### AdapterPostRequestEvent
 
@@ -388,7 +388,7 @@ Available methods for this event:
 
 - `getRequest(): AbstractRequest` - Returns the request object
 - `getResponse(): AbstractResponse` - Returns the response object
-- `getAdapterName(): string` - Returns the name of the adapter
+- `getAdapter(): string` - Returns the name of the adapter
 
 #### AdapterNotFoundEvent
 
@@ -396,60 +396,64 @@ Available methods for this event:
 
 - `getRequest(): AbstractRequest` - Returns the request object
 - `getResponse(): AbstractResponse` - Returns the response object
-- `getAdapterName(): string` - Returns the name of the adapter
+- `getAdapter(): string` - Returns the name of the adapter
 
 #### AdapterServerInitializedEvent
 
 Available methods for this event:
 
 - `getOptions(): ServerOptions` - Returns the server configuration options
-- `getAdapterName(): string` - Returns the name of the adapter
-- `getNativeServer(): http.Server | https.Server` - Returns the native HTTP server instance
+- `getAdapter(): string` - Returns the name of the adapter
+- `getServer(): http.Server | https.Server` - Returns the native HTTP server instance
 
 #### AdapterServerStartedEvent
 
 Available methods for this event:
 
 - `getOptions(): ServerOptions` - Returns the server configuration options
-- `getAdapterName(): string` - Returns the name of the adapter
+- `getAdapter(): string` - Returns the name of the adapter
 
 #### AdapterServerStoppedEvent
 
 Available methods for this event:
 
-- `getAdapterName(): string` - Returns the name of the adapter
+- `getAdapter(): string` - Returns the name of the adapter
 
 ### Event Usage Example
 
 ```typescript
-import { AbstractModule } from '@alliage/framework';
-import { ADAPTER_EVENTS } from '@alliage/webserver';
+import { AbstractLifeCycleAwareModule, on } from '@alliage/lifecycle';
+import {
+  AdapterNotFoundEvent,
+  AdapterPostRequestEvent,
+  AdapterPreRequestEvent,
+} from '@alliage/webserver';
 
-export default class LoggingModule extends AbstractModule {
+export default class LoggingModule extends AbstractLifeCycleAwareModule {
   getEventHandlers() {
-    return {
-      [ADAPTER_EVENTS.PRE_REQUEST]: this.onPreRequest,
-      [ADAPTER_EVENTS.POST_REQUEST]: this.onPostRequest,
-      [ADAPTER_EVENTS.NOT_FOUND]: this.onNotFound,
-    };
+    return [
+      on(AdapterPreRequestEvent, this.onPreRequest),
+      on(AdapterPostRequestEvent, this.onPostRequest),
+      // The event is inferred from the class
+      on(AdapterNotFoundEvent, (event) => {
+        console.log(`404 - Route not found: ${event.getRequest().getPath()}`);
+      }),
+    ];
   }
 
-  onPreRequest = async (event) => {
+  onPreRequest = async (event: AdapterPreRequestEvent) => {
     const request = event.getRequest();
     console.log(`${request.getMethod()} ${request.getPath()}`);
   };
 
-  onPostRequest = async (event) => {
+  onPostRequest = async (event: AdapterPostRequestEvent) => {
     const response = event.getResponse();
     console.log(`Response status: ${response.getStatus()}`);
   };
-
-  onNotFound = async (event) => {
-    const request = event.getRequest();
-    console.log(`404 - Route not found: ${request.getPath()}`);
-  };
 }
 ```
+
+An application does the same from an [events listener](../events-listener-loader). Listening by event name (`{ [ADAPTER_EVENTS.PRE_REQUEST]: handler }`) still works but is deprecated: nothing is type-checked in that form.
 
 ## Advanced Usage
 
