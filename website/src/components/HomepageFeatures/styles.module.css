@@ -1,12 +1,112 @@
 .features {
-  display: flex;
-  align-items: center;
-  padding: 2rem 0;
-  width: 100%;
-  background-color: var(--ifm-background-surface-color);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: 1.5rem;
 }
 
-.featureSvg {
-  height: 200px;
-  width: 200px;
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--al-border);
+  border-radius: 14px;
+  background: var(--al-card);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  border-color: var(--al-border-strong);
+  box-shadow: var(--al-shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* The specimen: a small piece of a real application, in monospace */
+
+.specimen {
+  display: flex;
+  align-items: center;
+  min-height: 8.25rem;
+  padding: 1.25rem;
+  border-bottom: 1px solid var(--al-border);
+  background: var(--al-surface);
+  font-family: var(--al-font-mono);
+  font-size: 0.75rem;
+}
+
+.specimen pre {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border-radius: 0;
+  background: none;
+  color: var(--al-text);
+  font-size: inherit;
+  line-height: 1.8;
+}
+
+.specimen b {
+  color: var(--al-copper-text);
+  font-weight: 400;
+}
+
+.specimen i {
+  color: var(--al-info-accent);
+  font-style: normal;
+}
+
+.specimen em {
+  color: var(--al-tip-accent);
+  font-style: normal;
+}
+
+.specimen small {
+  color: var(--al-text-subtle);
+  font-size: inherit;
+}
+
+.modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.modules span {
+  padding: 0.25rem 0.5625rem;
+  border: 1px solid var(--al-border-strong);
+  border-radius: 6px;
+  background: var(--al-bg);
+}
+
+.modules .yours {
+  border: 1px dashed var(--al-copper);
+  background: var(--al-copper-tint);
+  color: var(--al-copper-text);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1.5rem;
+}
+
+.body h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+
+.body p {
+  margin: 0;
+  color: var(--al-text-muted);
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover {
+    transform: none;
+  }
 }
