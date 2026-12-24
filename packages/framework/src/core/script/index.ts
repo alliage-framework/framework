@@ -34,11 +34,11 @@ export abstract class AbstractScript {
 
   public constructor(private primitiveContainerData: Record<string, unknown>) {}
 
-  public async init() {
-    this.kernel = await this.loadKernel(this.primitiveContainerData);
+  public async init(env?: string) {
+    this.kernel = await this.loadKernel(this.primitiveContainerData, env);
   }
 
-  private async loadKernel(primitiveContainerData: Record<string, unknown>) {
+  private async loadKernel(primitiveContainerData: Record<string, unknown>, env?: string) {
     const modulesDefinition: ModulesDefinition = (
       await import(pathToFileURL(path.resolve('./alliage-modules.json')).href, {
         with: {
@@ -47,13 +47,33 @@ export abstract class AbstractScript {
       })
     ).default;
 
+    // Only what the kernel will instantiate is imported, so that the rest does not have to be
+    // installed (ex: the development-only modules in production): the modules of the environment
+    // and, whatever their own environments, the dependencies of those.
+    const selected = new Set<string>();
+    const select = (name: string) => {
+      const def = modulesDefinition[name];
+      // A dependency that is not registered is left to the kernel, which reports it
+      if (def && !selected.has(name)) {
+        selected.add(name);
+        def.deps.forEach(select);
+      }
+    };
+    for (const [name, { envs = [] }] of Object.entries(modulesDefinition)) {
+      if (env === undefined || envs.length === 0 || envs.includes(env)) {
+        select(name);
+      }
+    }
+
     const loadedModules = await Promise.all(
-      Object.entries(modulesDefinition).map(async ([name, def]) => {
-        const module = LOCAL_MODULE_PATTERN.test(def.module)
-          ? await import(pathToFileURL(path.resolve(def.module)).href)
-          : await import(resolveFromProject(def.module));
-        return [name, [module.default, def.deps, def.envs ?? []]] as const;
-      }),
+      Object.entries(modulesDefinition)
+        .filter(([name]) => selected.has(name))
+        .map(async ([name, def]) => {
+          const module = LOCAL_MODULE_PATTERN.test(def.module)
+            ? await import(pathToFileURL(path.resolve(def.module)).href)
+            : await import(resolveFromProject(def.module));
+          return [name, [module.default, def.deps, def.envs ?? []]] as const;
+        }),
     );
 
     const modules: ModuleMap = loadedModules.reduce((acc, [name, [module, deps, envs]]) => {
@@ -73,8 +93,8 @@ export abstract class AbstractScript {
     return this.kernel;
   }
 
-  public async execute(_args?: Arguments, _env?: string) {
-    await this.init();
+  public async execute(_args?: Arguments, env?: string) {
+    await this.init(env);
   }
 }
 

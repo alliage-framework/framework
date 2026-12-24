@@ -43,10 +43,12 @@ selected module lists it in its `deps` — dependencies are loaded whatever
 their `envs` say. A `development`-only module is therefore loaded in
 production as soon as a production module depends on it.
 
-Before any of this, the script **imports every module** listed in
-`alliage-modules.json`, whatever the environment
-([scripts](/.agents/context/framework/scripts.md#how-modules-are-imported)):
-`envs` decides what is instantiated, not what must be installed.
+The script applies the same selection before the kernel exists: it **imports
+only what the kernel will instantiate**
+([scripts](/.agents/context/framework/scripts.md#how-modules-are-imported)).
+A module the environment excludes and no selected module depends on is never
+imported, so it does not have to be installed; one that a selected module
+lists in its `deps` does.
 
 ## The primitive container
 

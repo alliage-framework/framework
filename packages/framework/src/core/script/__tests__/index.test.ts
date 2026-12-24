@@ -67,6 +67,37 @@ describe('core/script', () => {
       expect(kernelMock).toBeInstanceOf(Kernel);
     });
 
+    it('should only import the modules of the given environment and their dependencies', async () => {
+      vi.resetModules();
+      vi.doMock(path.resolve('./alliage-modules.json'), () => ({
+        default: {
+          // Not installed: importing it would fail
+          devModule: { module: 'not-installed-module', deps: ['module3'], envs: ['dev'] },
+          module1: {
+            module: './relative/path/1',
+            deps: ['module2', 'module3'],
+            envs: ['production'],
+          },
+          // Excluded by its environments, but a dependency of module1
+          module2: { module: '../relative/path/2', deps: ['unregistered'], envs: ['dev'] },
+          module3: { module: '/relative/path/3', deps: [] },
+        },
+      }));
+
+      class ConcreteScript extends AbstractScript {}
+
+      await new ConcreteScript({ initial_value: 'test' }).execute(undefined, 'production');
+
+      expect(Kernel).toHaveBeenLastCalledWith(
+        {
+          module1: [{ name: 'module1' }, ['module2', 'module3'], ['production']],
+          module2: [{ name: 'module2' }, ['unregistered'], ['dev']],
+          module3: [{ name: 'module3' }, [], []],
+        },
+        { initial_value: 'test' },
+      );
+    });
+
     it('should throw an error if the kernel is not initialized', async () => {
       class ConcreteScript extends AbstractScript {
         async execute() {

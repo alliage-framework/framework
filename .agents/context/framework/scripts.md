@@ -1,6 +1,6 @@
 ---
 name: framework-scripts
-description: 'alliage-scripts: the three scripts, how modules are imported (resolved from the project root), and the Arguments / CommandBuilder / ArgumentsParser helpers every module uses for its CLI.'
+description: 'alliage-scripts: the three scripts, which modules are imported (those of the environment) and how (resolved from the project root), and the Arguments / CommandBuilder / ArgumentsParser helpers every module uses for its CLI.'
 ---
 
 # Scripts and the CLI helpers
@@ -21,7 +21,18 @@ importing `@alliage/framework` never starts a script.
 
 ## How modules are imported
 
-For each entry of `alliage-modules.json`:
+Only the entries of `alliage-modules.json` the
+[kernel](/.agents/context/framework/kernel.md#ordering-and-environments) will
+instantiate are imported: those whose `envs` is empty or contains the
+environment, and the `deps` of those, transitively, whatever their own `envs`.
+The rest is not imported, so that an application starts when the modules
+limited to another environment are not installed — the `development`-only ones
+after a production install (`npm ci --omit=dev`, `yarn install --production`).
+The environment reaches `AbstractScript` through `execute(args, env)`, which
+passes it to `init(env)`; without one (a subclass calling `init()` itself)
+every entry is imported.
+
+For each imported entry:
 
 - a `module` starting with `./`, `../` or `/` is resolved against the current
   directory;

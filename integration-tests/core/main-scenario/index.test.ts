@@ -213,4 +213,27 @@ tasks:
     expect(errorOutput).toContain('CommandError: Command failed: exit 3');
     expect(childProcess.exitCode).toEqual(1);
   });
+
+  // Last: the entry it adds cannot be imported, which the development environment would do
+  it('should run in production without its development-only modules installed', async () => {
+    const modulesFile = `${sandbox.getPath()}/alliage-modules.json`;
+    fs.writeFileSync(
+      modulesFile,
+      JSON.stringify({
+        ...JSON.parse(fs.readFileSync(modulesFile).toString()),
+        'not-installed': { module: 'not-installed', deps: [], envs: ['development'] },
+      }),
+    );
+
+    const { waitCompletion, process: childProcess } = sandbox.run(['dummy-process', 'test']);
+
+    let output = '';
+    childProcess.stdout.on('data', (chunk) => {
+      output += chunk;
+    });
+    await waitCompletion();
+
+    expect(output).toContain('Hello Alliage Core ! - test - production\n');
+    expect(childProcess.exitCode).toEqual(0);
+  });
 });
