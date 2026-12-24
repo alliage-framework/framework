@@ -84,6 +84,23 @@ describe('dependency-injection/service-container', () => {
         expect(() => sc.getService('circular_ref')).toThrow(CircularReferenceError);
       });
 
+      it('should throw the original error on every lookup of a service that fails to instanciate', () => {
+        const error = new Error('constructor failure');
+        class FailingService {
+          constructor() {
+            throw error;
+          }
+        }
+        sc.registerService('failing_service', FailingService);
+        sc.registerService('failing_dependency', DummyService2, [service('failing_service')]);
+
+        expect(() => sc.getService('failing_service')).toThrow(error);
+        expect(() => sc.getService('failing_service')).toThrow(error);
+
+        expect(() => sc.getService('failing_dependency')).toThrow(error);
+        expect(() => sc.getService('failing_dependency')).toThrow(error);
+      });
+
       it('should throw an error is the service is already registered', () => {
         expect(() => sc.registerService('dummy_service_3', DummyService3)).toThrow(
           AlreadyRegisteredError,
