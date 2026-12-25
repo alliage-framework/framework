@@ -22,7 +22,17 @@ Run the following command to install the package:
 yarn install @alliage/typescript
 ```
 
-The package should be automatically registered in the `alliage-modules.json` file and a `tsconfig.json` file should be created at the root of your project.
+Then install the module in your application, if your package manager did not do it:
+
+```bash
+alliage-scripts install @alliage/typescript --env=development
+```
+
+The module is registered in the `alliage-modules.json` file, and the installation sets your project up:
+
+- a `tsconfig.json` file is created at the root of your project;
+- the `typescript` build task is added to your `config/builder.yaml` ([Compile for production](#compile-for-production));
+- the `basePath` of your `config/services.yaml` is replaced, if you accept it ([Service loader](#service-loader)).
 
 It includes `src` and the `alliage-modules.d.ts` file that `@alliage/module-installer` generates, which types the names of the services of your modules; keep that file included if you change it. You can update the rest to fit your needs. If you want to know more about this file, you can read the official TypeScript [documentation](https://www.typescriptlang.org/docs/handbook/tsconfig-json.html).
 
@@ -40,7 +50,7 @@ The command ends with the exit code of what it runs: a failing build or process 
 
 ### Compile for production
 
-To compile the code for production, you'll need to add the following configuration to your `config/builder.yaml` file.
+To compile the code for production, the installation adds the following task to your `config/builder.yaml` file, keeping the tasks that are already there:
 
 ```yaml
 tasks:
@@ -50,15 +60,17 @@ tasks:
       projectPath: './tsconfig.json'
 ```
 
+It is added once: change it or remove it as you wish, the next versions of the module leave it as you made it.
+
 ### Service loader
 
-If you're using the `@alliage/service-loader` module, then you'll need to update your `config/services.yaml` in order to make it load services from the right directory depending on the context.
-
-Update the `basePath` configuration variable like so:
+If you're using the `@alliage/service-loader` module, your `config/services.yaml` must load the services from the right directory depending on the context. The installation sets its `basePath` configuration variable like so:
 
 ```yaml
 basePath: '$(ALLIAGE_TS_SERVICES_BASEPATH?dist)'
 ```
+
+As this replaces the value you had, the installation asks first. Without a terminal to ask on (a `postinstall` script, a CI), nothing is replaced and the output says so: make the change yourself, or install the module again with `--force --yes`. The same goes if `@alliage/service-loader` is installed after this module.
 
 This way in dev mode (and especially when you use the `--use-typescript` option) the `ALLIAGE_TS_SERVICES_BASEPATH` env variable will target the folder where the uncompiled version of your code is located whereas, in production mode, it will fallback on the `dist` folder which, as configured by default in the `tsconfig.json`, will contain the compiled version of your code.
 

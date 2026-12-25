@@ -41,6 +41,16 @@ export class InstallationPhaseEndEvent extends defineEvent<InstallationPhaseEven
   { frozen: ['packageInfo', 'manifest', 'nextPhases'] },
 ) {}
 
+export interface ModuleUninstalledEventPayload {
+  /** The name the module was registered under */
+  moduleName: string;
+  env: string;
+}
+
+export class ModuleUninstalledEvent extends defineEvent<ModuleUninstalledEventPayload>()(
+  '@module-installer/EVENTS/UNINSTALLED',
+) {}
+
 export interface InstallationSchemaValidationEventPayload {
   moduleName: string;
   currentPhase: string;

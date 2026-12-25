@@ -102,7 +102,8 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
 - **Alliage modules are `peerDependencies`**, mirrored in `devDependencies`,
   always as `workspace:^`. pnpm is strict: declare what you import.
 - **`alliageManifest.dependencies` is kept in sync by hand** with the peer
-  dependencies; nothing checks it.
+  dependencies; the only check is a warning of the module installer, when a
+  module is installed.
 - **Event, service, config, process, task and log scope names are public API.** Never
   rename one; a change to a module's surface also updates its README, the
   templates and the website (concept pages and tutorials).

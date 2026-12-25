@@ -4,13 +4,23 @@ import { createHash } from 'crypto';
 import { Sandbox } from '@alliage/sandbox';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
-import { execute } from '../../helpers.js';
+import { execute, withFile } from '../../helpers.js';
 
-const HASH = createHash('md5')
-  .update(
-    JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../packages/lifecycle/package.json')).toString()).version,
-  )
-  .digest('hex');
+const md5 = (content: string | Buffer) => createHash('md5').update(content).digest('hex');
+
+const HASH = md5(
+  JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../packages/lifecycle/package.json')).toString()).version,
+);
+
+// What the "copyFiles" procedure keeps in a registration: the default file each destination
+// was installed from
+const copied = (module: string, destination: string) => ({
+  copyFiles: {
+    [destination]: md5(
+      fs.readFileSync(path.resolve(__dirname, `../../../packages/${module}/base-files/config.yaml`)),
+    ),
+  },
+});
 
 describe('Main scenario', () => {
   const sandbox = new Sandbox({
@@ -27,8 +37,15 @@ describe('Main scenario', () => {
 
   const readFile = (file: string) => fs.readFileSync(`${sandbox.getPath()}/${file}`).toString();
   const readModules = () => JSON.parse(readFile('alliage-modules.json'));
-  const writeModules = (modules: object) =>
-    fs.writeFileSync(`${sandbox.getPath()}/alliage-modules.json`, JSON.stringify(modules));
+  const writeFile = (file: string, content: string) =>
+    fs.writeFileSync(`${sandbox.getPath()}/${file}`, content);
+  const writeModules = (modules: object) => writeFile('alliage-modules.json', JSON.stringify(modules));
+  /** Makes the local module a new version, with another default file */
+  const releaseLocalModule = (version: string, defaultFile: string) => {
+    const packageInfo = JSON.parse(readFile('local-module/package.json'));
+    writeFile('local-module/package.json', JSON.stringify({ ...packageInfo, version }));
+    writeFile('local-module/base-files/local.txt', defaultFile);
+  };
   const install = (...args: string[]) => execute(sandbox, 'install', [...args, '--env=development']);
 
   it('should install correctly all the modules by updating the alliage-modules.json and copying the configuration files', async () => {
@@ -98,6 +115,7 @@ describe('Main scenario', () => {
         ],
         envs: [],
         hash: HASH,
+        procedures: copied('logger', 'config/logger.yaml'),
       },
       '@alliage/builder': {
         module: '@alliage/builder',
@@ -110,6 +128,7 @@ describe('Main scenario', () => {
         ],
         envs: ['development'],
         hash: HASH,
+        procedures: copied('builder', 'config/builder.yaml'),
       },
       '@alliage/service-loader': {
         module: '@alliage/service-loader',
@@ -122,6 +141,7 @@ describe('Main scenario', () => {
         ],
         envs: [],
         hash: HASH,
+        procedures: copied('service-loader', 'config/services.yaml'),
       },
       '@alliage/parameters-loader': {
         module: '@alliage/parameters-loader',
@@ -133,6 +153,9 @@ describe('Main scenario', () => {
         ],
         envs: [],
         hash: HASH,
+        // The file of the application was there before: it is kept, and compared with this
+        // default the next time
+        procedures: copied('parameters-loader', 'config/parameters.yaml'),
       },
       '@alliage/process-manager': {
         module: '@alliage/process-manager',
@@ -335,15 +358,20 @@ tasks:
   it('should only run the requested installation phases', async () => {
     const { stdout } = await install('./local-module', 'procedures');
 
-    // The "copyFiles" procedure, and the one the application adds
-    expect(stdout).toMatch(/^Copy .*\/local-module\/base-files\/local\.txt -> config\/local-module\.txt\n$/);
+    // The built-in procedures, in the order they are registered, and the one the application adds
+    expect(stdout).toMatch(
+      /^Copy .*\/local-module\/base-files\/local\.txt -> config\/local-module\.txt\nUpdate config\/parameters\.yaml\nThe local module is installed\n$/,
+    );
     expect(readFile('config/local-module.txt')).toEqual('Copied from the local module\n');
+    expect(readFile('config/parameters.yaml')).toEqual(
+      'welcomeMessage: Hello Alliage Core !\nlocalModule:\n  enabled: true\n',
+    );
     expect(readFile('note.txt')).toEqual('Written by an installation procedure of the application');
     expect(readModules()).not.toHaveProperty('local-module');
   });
 
   it('should install the dependencies of a compound without registering it', async () => {
-    await install('./local-bundle');
+    const { stderr } = await install('./local-bundle');
 
     const modules = readModules();
     expect(modules).not.toHaveProperty('local-bundle');
@@ -351,10 +379,92 @@ tasks:
       module: './local-module',
       deps: ['@alliage/lifecycle'],
       envs: ['development'],
-      hash: createHash('md5').update('1.0.0').digest('hex'),
+      hash: md5('1.0.0'),
+      // What its procedures returned, for its next installation and its removal
+      procedures: {
+        copyFiles: { 'config/local-module.txt': md5('Copied from the local module\n') },
+        mergeYaml: {
+          'config/parameters.yaml': {
+            hash: md5(JSON.stringify({ localModule: { enabled: true } })),
+            replaced: [],
+          },
+        },
+      },
     });
     // A module registered by its path can't be imported by TypeScript as it is
     expect(readFile('alliage-modules.d.ts')).not.toContain('local-module');
+    // Its package.json has no dependency at all
+    expect(stderr).toEqual(
+      'The manifest of "local-module" depends on @alliage/lifecycle, which its package.json does not list in "dependencies" or "peerDependencies".\n',
+    );
+  });
+
+  it('should replace a default file nobody modified when a new version changes it', async () => {
+    releaseLocalModule('1.1.0', 'Second version\n');
+
+    const { stdout } = await install('./local-module');
+
+    expect(stdout).toMatch(/^Copy .*\/local\.txt -> config\/local-module\.txt\nThe local module is installed\n$/);
+    expect(readFile('config/local-module.txt')).toEqual('Second version\n');
+    expect(readModules()['local-module'].hash).toEqual(md5('1.1.0'));
+  });
+
+  it('should keep a modified file whose default changed, unless it is told to overwrite it', async () => {
+    writeFile('config/local-module.txt', 'Mine\n');
+    releaseLocalModule('1.2.0', 'Third version\n');
+
+    // Nobody to ask: these tests have no terminal
+    const kept = await install('./local-module');
+
+    expect(kept.stdout).toEqual(
+      [
+        'config/local-module.txt was modified, and the module changed its default file:',
+        '- Mine',
+        '+ Third version',
+        'Overwrite config/local-module.txt with the new default file? no (no terminal to ask: use --yes or --no)',
+        'The local module is installed\n',
+      ].join('\n'),
+    );
+    expect(readFile('config/local-module.txt')).toEqual('Mine\n');
+
+    // The question is not asked again for the same default file
+    const again = await install('./local-module', '--force');
+    expect(again.stdout).toEqual('The local module is installed\n');
+
+    releaseLocalModule('1.3.0', 'Fourth version\n');
+    const overwritten = await install('./local-module', '--yes');
+
+    expect(overwritten.stdout).toContain(
+      'Overwrite config/local-module.txt with the new default file? yes\n',
+    );
+    expect(readFile('config/local-module.txt')).toEqual('Fourth version\n');
+  });
+
+  it('should refuse a module whose dependencies are not modules of the project', async () => {
+    const packageInfo = JSON.parse(readFile('local-module/package.json'));
+    const modules = readModules();
+
+    await withFile(
+      sandbox,
+      'local-module/package.json',
+      JSON.stringify({
+        ...packageInfo,
+        version: '2.0.0',
+        alliageManifest: {
+          ...packageInfo.alliageManifest,
+          dependencies: ['@alliage/lifecycle', 'not-installed'],
+        },
+      }),
+      async () => {
+        const { stderr, exitCode } = await install('./local-module');
+
+        expect(stderr).toContain(
+          '"not-installed", which "local-module" depends on, is not an Alliage module of the project: add it first',
+        );
+        expect(exitCode).toBe(1);
+      },
+    );
+    expect(readModules()).toEqual(modules);
   });
 
   it('should tell what an installation does', async () => {
@@ -392,6 +502,120 @@ tasks:
     expect(production.stdout).toMatch(/^Test pre execute\n/);
   });
 
+  describe('with the modules the project depends on', () => {
+    // The scenario depends on nothing: what it registered is all there is to install
+    const withDependencies = (callback: () => Promise<void>) =>
+      withFile(
+        sandbox,
+        'package.json',
+        JSON.stringify({
+          name: 'main-scenario',
+          type: 'module',
+          dependencies: { '@alliage/parameters-loader': '*', '@alliage/framework': '*' },
+          devDependencies: { '@alliage/builder': '*', 'not-installed': '*' },
+        }),
+        callback,
+      );
+
+    it('should tell what is not installed, and fail, without installing it', async () => {
+      const { '@alliage/parameters-loader': _removed, ...modules } = readModules();
+      writeModules({
+        ...modules,
+        '@alliage/builder': { ...modules['@alliage/builder'], hash: 'outdated' },
+      });
+      writeFile('alliage-modules.d.ts', '// Edited\n');
+
+      await withDependencies(async () => {
+        const { stdout, stderr, exitCode } = await install('--check');
+
+        expect(stdout).toEqual('');
+        expect(stderr).toEqual(
+          [
+            '@alliage/parameters-loader is not installed',
+            '@alliage/builder is installed in another version',
+            './alliage-modules.d.ts is out of date',
+            'Run "alliage-scripts install" to fix it.\n',
+          ].join('\n'),
+        );
+        expect(exitCode).toBe(1);
+      });
+      expect(readModules()).not.toHaveProperty('@alliage/parameters-loader');
+      expect(readFile('alliage-modules.d.ts')).toEqual('// Edited\n');
+    });
+
+    it('should install every module of the project when none is given', async () => {
+      await withDependencies(async () => {
+        const { stdout, stderr, exitCode } = await install();
+
+        // Their configuration files are there already
+        expect(stdout).toEqual('');
+        expect(stderr).toEqual('');
+        expect(exitCode).toBe(0);
+
+        const modules = readModules();
+        expect(modules['@alliage/parameters-loader'].hash).toEqual(HASH);
+        expect(modules['@alliage/builder'].hash).toEqual(HASH);
+        expect(readFile('alliage-modules.d.ts')).toContain("from '@alliage/parameters-loader';");
+
+        const checked = await install('--check');
+        expect(checked.stderr).toEqual('');
+        expect(checked.exitCode).toBe(0);
+      });
+    });
+  });
+
+  describe('removing a module', () => {
+    it('should refuse to remove a module that others depend on', async () => {
+      const { stderr, exitCode } = await install('@alliage/lifecycle', '--remove');
+
+      expect(stderr).toContain(
+        '"@alliage/lifecycle" can\'t be removed, as long as what depends on it is installed: @alliage/module-installer, ',
+      );
+      expect(exitCode).toBe(1);
+      expect(readModules()).toHaveProperty('@alliage/lifecycle');
+    });
+
+    it('should undo what its installation did, and tell it', async () => {
+      const { stdout, stderr, exitCode } = await execute(
+        sandbox,
+        'install',
+        ['./local-module', '--remove', '--env=development'],
+        { LOG_LEVEL: 'info' },
+      );
+
+      // In the opposite order of the installation. The file is the default one: nothing to ask
+      expect(stdout).toEqual('Update config/parameters.yaml\nRemove config/local-module.txt\n');
+      expect(exitCode).toBe(0);
+      expect(fs.existsSync(`${sandbox.getPath()}/config/local-module.txt`)).toBe(false);
+      expect(readFile('config/parameters.yaml')).toEqual('welcomeMessage: Hello Alliage Core !\n');
+      expect(readModules()).not.toHaveProperty('local-module');
+      // The procedure of the application does not say how to revert what it did
+      expect(readFile('note.txt')).toEqual('Written by an installation procedure of the application');
+      expect(stderr.trim().split('\n').map((line) => JSON.parse(line))).toEqual([
+        {
+          level: 'info',
+          time: expect.any(String),
+          scope: 'module-installer',
+          module: 'local-module',
+          message: 'Module uninstalled',
+        },
+      ]);
+    });
+
+    it('should find nothing left to undo the second time, and refuse what is not a module', async () => {
+      // Its package is still there, which may be a compound: what it did is undone again
+      const { stdout, stderr, exitCode } = await install('./local-module', '--remove', '--yes');
+
+      expect(stdout).toEqual('');
+      expect(stderr).toEqual('');
+      expect(exitCode).toBe(0);
+
+      const unknown = await install('not-a-package', '--remove');
+      expect(unknown.stderr).toContain('"not-a-package" is not an installed module');
+      expect(unknown.exitCode).toBe(1);
+    });
+  });
+
   // Last: the entry it adds cannot be imported, which the development environment would do
   it('should run in production without its development-only modules installed', async () => {
     writeModules({
@@ -403,5 +627,39 @@ tasks:
 
     expect(stdout).toContain('Hello Alliage Core ! - test - production\n');
     expect(exitCode).toEqual(0);
+  });
+});
+
+// The scenario above runs with tsx, which resolves more than Node.js does: this one does not
+describe('Main scenario, run by Node.js itself', () => {
+  const sandbox = new Sandbox({
+    scenarioPath: __dirname,
+    sandboxConfig: 'alliage-sandbox-config.node.json',
+  });
+
+  beforeAll(async () => {
+    await sandbox.init();
+  });
+
+  afterAll(async () => {
+    await sandbox.clear();
+  });
+
+  it('should load a module registered by the path of its directory', async () => {
+    const modulesFile = `${sandbox.getPath()}/alliage-modules.json`;
+    fs.writeFileSync(
+      modulesFile,
+      JSON.stringify({
+        ...JSON.parse(fs.readFileSync(modulesFile).toString()),
+        // As the installer registers it: Node.js does not import a directory
+        'local-module': { module: './local-module', deps: ['@alliage/lifecycle'] },
+      }),
+    );
+
+    const { stdout, stderr, exitCode } = await execute(sandbox, 'run', []);
+
+    expect(stderr).toEqual('');
+    expect(stdout).toEqual('Local module loaded\n');
+    expect(exitCode).toBe(0);
   });
 });

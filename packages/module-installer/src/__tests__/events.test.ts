@@ -5,6 +5,7 @@ import {
   InstallationPhaseStartEvent,
   InstallationPhaseEndEvent,
   InstallationSchemaValidationEvent,
+  ModuleUninstalledEvent,
 } from '../events';
 
 describe('module-installer/events', () => {
@@ -60,6 +61,13 @@ describe('module-installer/events', () => {
       },
       ['extendedPropertiesSchemas'],
       ['nextPhases', 'manifest', 'extendedPropertiesSchemas'],
+    ],
+    [
+      ModuleUninstalledEvent,
+      '@module-installer/EVENTS/UNINSTALLED',
+      { moduleName: 'dummy-module', env: 'test' },
+      [],
+      [],
     ],
   ];
 

@@ -151,6 +151,7 @@ The `alliageManifest` section in `package.json` is a crucial part of any Alliage
      - `@alliage/lifecycle`: For lifecycle event handling
      - `@alliage/config-loader`: For configuration management
    - A module goes in this list as soon as yours uses its services, listens to its events or needs its configuration loaded. We will add one more in the next section.
+   - Each of them is also one of your `peerDependencies`, as set above: the installer warns when the manifest names a module the package does not declare.
 
 3. **`installationProcedures`**
    - Defines actions to perform when your module is installed

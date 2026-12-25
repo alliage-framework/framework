@@ -1,6 +1,6 @@
 ---
 name: modules-typescript
-description: 'The TypeScript module: the typescript build task, how --use-typescript re-executes the command through tsx, --watch, ALLIAGE_TS_SERVICES_BASEPATH, and why the base tsconfig targets ES2022 without legacy decorators.'
+description: 'The TypeScript module: the typescript build task, how --use-typescript re-executes the command through tsx, --watch, ALLIAGE_TS_SERVICES_BASEPATH, why the base tsconfig targets ES2022 without legacy decorators, and what its installation sets up in the configuration of the other modules.'
 ---
 
 # TypeScript
@@ -90,6 +90,34 @@ The typescript integration suite covers this — it compiles a `@Service` class
 with the copied file and runs the output — and snapshots the copied file, so a
 change of `base-files/tsconfig.json` needs the snapshot updated
 (`pnpm --filter @alliage/typescript test:integration -u`).
+
+## What the installation sets up
+
+Besides the `tsconfig.json`, the manifest uses the two other
+[built-in procedures](/.agents/context/modules/module-installer.md#the-built-in-ones)
+for what the README used to ask the user to do by hand:
+
+- `mergeYaml` adds the `typescript` task to `config/builder.yaml` (the builder
+  is a dependency, so the file is there) and sets the `basePath` of
+  `config/services.yaml` to `$(ALLIAGE_TS_SERVICES_BASEPATH?dist)`. That
+  second file belongs to `service-loader`, which is **not** a dependency: the
+  merge is skipped when the file does not exist, and tried again at the next
+  installation. Replacing the existing `basePath` is a question
+  ([questions](/.agents/context/modules/module-installer.md#questions)):
+  refused without a terminal, the line printed tells what was not done.
+- `message` tells to add `--use-typescript` to the scripts of `package.json`,
+  which no procedure edits.
+
+The task is compared as a whole with the items of `tasks`: an application
+whose `typescript` task differs from the default one (another `projectPath`)
+gets the default one **appended** the first time a version with this manifest
+is installed. It is merged once: removed, it does not come back.
+
+The integration suite starts from the default files of the two modules
+(`tasks: []`, a plain `basePath`) and builds and runs the application with
+what the installation merged. Its `basePath` starts as `dist`, not `src`: the
+installation is run by Node.js, which would try to load the TypeScript
+services.
 
 ## Related
 

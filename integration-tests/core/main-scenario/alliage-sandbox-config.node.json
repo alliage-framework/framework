@@ -1,0 +1,4 @@
+{
+  "copyFiles": ["<scenarioRoot>/package.json", "<scenarioRoot>/local-module"],
+  "alliageModules": ["@alliage/lifecycle", "@alliage/di"]
+}
