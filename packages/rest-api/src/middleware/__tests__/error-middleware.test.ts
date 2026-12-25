@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { EventManager } from "@alliage/lifecycle";
+import { LoggerFactory } from "@alliage/logger";
 import {
   REQUEST_PHASE,
   AbstractRequest,
@@ -26,7 +27,13 @@ function createDummyResponse() {
 describe("middleware/error-middleware", () => {
   describe("ErrorMiddleware", () => {
     const eventManager = new EventManager();
-    const errorMiddleware = new ErrorMiddleware(eventManager, "production");
+    const loggers = new LoggerFactory();
+    const log = vi.spyOn(loggers, "log");
+    const errorMiddleware = new ErrorMiddleware(
+      eventManager,
+      "production",
+      loggers.getLogger("rest-api")
+    );
 
     describe("#getRequestPhase", () => {
       it("should apply after the controllers", () => {
@@ -46,9 +53,14 @@ describe("middleware/error-middleware", () => {
       });
 
       it("should set the status to 500 if the error is not an HttpError", async () => {
-        await errorMiddleware.apply(context, new Error("test"));
+        const error = new Error("test");
+        await errorMiddleware.apply(context, error);
         expect(response.setStatus).toHaveBeenCalledWith(500);
         expect(response.end).toHaveBeenCalledTimes(1);
+        // The client is not told what happened: the log is where the error is kept
+        expect(log.mock.calls).toEqual([
+          ["error", "rest-api", "Unexpected error", undefined, { error }],
+        ]);
       });
 
       it('should not add debug information if the env is "production"', async () => {
@@ -62,7 +74,8 @@ describe("middleware/error-middleware", () => {
       it('should add debug information if the environment is "development"', async () => {
         const devErrorMiddleware = new ErrorMiddleware(
           eventManager,
-          "development"
+          "development",
+          loggers.getLogger("rest-api")
         );
         await devErrorMiddleware.apply(context, new Error("test"));
         expect(response.setBody).toHaveBeenCalledWith({
@@ -80,6 +93,10 @@ describe("middleware/error-middleware", () => {
         await errorMiddleware.apply(context, new HttpError(404, "test"));
         expect(response.setStatus).toHaveBeenCalledWith(404);
         expect(response.end).toHaveBeenCalledTimes(1);
+        // An answer the application chose: a detail, without the error
+        expect(log.mock.calls).toEqual([
+          ["debug", "rest-api", "HTTP error returned", undefined, { status: 404 }],
+        ]);
       });
 
       it("should set the body to the error payload if the error is an HttpError", async () => {

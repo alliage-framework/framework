@@ -1,12 +1,13 @@
 /* eslint-disable max-classes-per-file */
 import * as http from 'http';
 import * as https from 'https';
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 import getPort from 'get-port';
 import * as bodyParser from 'body-parser';
 import axios, { AxiosError } from 'axios';
 import { EventManager } from '@alliage/lifecycle';
+import { LoggerFactory, LogRecord } from '@alliage/logger';
 
 const EXPRESS_VERSION = require('express/package.json').version;
 
@@ -129,6 +130,29 @@ describe('webserver/adapter', () => {
     eventManager.on(AdapterPreControllerEvent, preControllerEventHandler);
     eventManager.on(AdapterPostControllerEvent, postControllerEventHandler);
 
+    // Everything the adapter and the services it calls log, as it reaches a transport
+    const records: LogRecord[] = [];
+    const loggers = new LoggerFactory();
+    loggers.configure(
+      {
+        level: 'trace',
+        scopes: {},
+        fields: {},
+        redact: [],
+        transports: [{ type: 'memory' }],
+      },
+      [
+        {
+          getName: () => 'memory',
+          getParamsSchema: () => ({ safeParse: () => ({ success: true, data: {} }) }) as any,
+          createWriter: () => ({ write: (record: LogRecord) => void records.push(record) }),
+        },
+      ],
+      [],
+    );
+    const logged = () =>
+      records.map(({ level, scope, message, fields }) => ({ level, scope, message, ...fields }));
+
     function createAdapter(options: ServerOptions, initialize = true) {
       const a = new ExpressAdapter(
         {
@@ -137,6 +161,7 @@ describe('webserver/adapter', () => {
           },
         },
         eventManager,
+        loggers,
       );
 
       if (initialize) {
@@ -165,6 +190,7 @@ describe('webserver/adapter', () => {
 
     beforeEach(() => {
       vi.resetAllMocks();
+      records.length = 0;
     });
 
     describe('unsecured server', () => {
@@ -356,6 +382,7 @@ describe('webserver/adapter', () => {
               },
             },
             eventManager,
+            loggers,
           );
           try {
             await newAdapter.stop();
@@ -476,7 +503,7 @@ ezJ2DuJUnGLk5wyLyEau5cQ=
 
       async function request(method: 'get' | 'delete', path: string, env?: string) {
         const requestPort = await getPort();
-        const a = new ExpressAdapter({ settings: {} }, new EventManager(), env);
+        const a = new ExpressAdapter({ settings: {} }, new EventManager(), loggers, env);
         a.initialize({
           controllers: [new OverlappingController()],
           middlewares: path === '/secret' ? [new GuardMiddleware()] : [],
@@ -532,6 +559,140 @@ ezJ2DuJUnGLk5wyLyEau5cQ=
 
         expect(requests).toBeInstanceOf(WeakMap);
         expect(responses).toBeInstanceOf(WeakMap);
+      });
+    });
+
+    describe('logs', () => {
+      const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+      class LoggingController extends AbstractController {
+        @Get('/logged/:id')
+        async logged(req: Request, res: Response) {
+          loggers.bind({ userId: req.getParams().id });
+          // Lets the other requests in
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          loggers.getLogger('app').info('In the action');
+          res.setBody('ok');
+        }
+
+        @Get('/slow')
+        async slow() {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+
+        @Get('/failure')
+        failure() {
+          throw new Error('internal detail');
+        }
+      }
+
+      let logPort: number;
+      let loggingAdapter: ExpressAdapter;
+      const get = (path: string, options = {}) =>
+        axios.get(`http://localhost:${logPort}${path}`, { validateStatus: () => true, ...options });
+      const ended = (count = 1) =>
+        vi.waitFor(() => {
+          const requests = logged().filter(({ scope, message }) =>
+            scope === 'webserver.request' && message !== 'Request failed',
+          );
+          expect(requests).toHaveLength(count);
+          return requests;
+        });
+
+      beforeAll(async () => {
+        logPort = await getPort();
+        loggingAdapter = new ExpressAdapter({ settings: {} }, new EventManager(), loggers);
+        loggingAdapter.initialize({
+          controllers: [new LoggingController()],
+          middlewares: [],
+          options: { port: logPort },
+        });
+        await loggingAdapter.start({ port: logPort });
+      });
+
+      afterAll(async () => {
+        await loggingAdapter.stop();
+      });
+
+      it('should log each request once it is answered, without its query string', async () => {
+        await get('/logged/1?token=secret');
+
+        expect(await ended()).toEqual([
+          expect.objectContaining({
+            level: 'info',
+            scope: 'webserver.request',
+            message: 'Request handled',
+            requestId: expect.stringMatching(UUID),
+            method: 'GET',
+            path: '/logged/1',
+            status: 200,
+            durationMs: expect.any(Number),
+          }),
+        ]);
+        expect(JSON.stringify(logged())).not.toContain('secret');
+      });
+
+      it('should log the status that was sent, whatever answered', async () => {
+        await get('/unknown');
+
+        expect(await ended()).toEqual([
+          expect.objectContaining({ level: 'info', message: 'Request handled', status: 404 }),
+        ]);
+      });
+
+      it('should give each request a branch of its own, shared by everything it goes through', async () => {
+        await Promise.all([get('/logged/1'), get('/logged/2')]);
+        const requests = await ended(2);
+        const actions = logged().filter(({ message }) => message === 'In the action');
+
+        // What the action logs carries what it bound, and the id of its own request
+        expect(actions.map(({ userId }) => userId).sort()).toEqual(['1', '2']);
+        actions.forEach((action) => {
+          expect(action.requestId).toEqual(
+            requests.find(({ path }) => path === `/logged/${action.userId}`)!.requestId,
+          );
+        });
+        expect(requests[0].requestId).not.toEqual(requests[1].requestId);
+      });
+
+      it('should log the error nothing handled, and the request as failed', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        await get('/failure');
+        const [request] = await ended();
+        const failure = logged().find(({ message }) => message === 'Request failed')!;
+
+        expect(failure).toEqual(
+          expect.objectContaining({
+            level: 'error',
+            scope: 'webserver.request',
+            requestId: request.requestId,
+          }),
+        );
+        expect((failure.error as Error).message).toEqual('internal detail');
+        expect(request).toEqual(
+          expect.objectContaining({ level: 'error', message: 'Request handled', status: 500 }),
+        );
+      });
+
+      it('should log a request the client did not wait for', async () => {
+        await get('/slow', { signal: AbortSignal.timeout(20) }).catch(() => undefined);
+
+        const [request] = await ended();
+        expect(request).toEqual(
+          expect.objectContaining({ level: 'warn', message: 'Request aborted', path: '/slow' }),
+        );
+        expect(request).not.toHaveProperty('status');
+      });
+
+      it('should log an error of the server once it is started', () => {
+        const error = new Error('EMFILE');
+
+        loggingAdapter.getNativeServer().emit('error', error);
+
+        expect(logged()).toEqual([
+          { level: 'error', scope: 'webserver-express', message: 'Server error', error },
+        ]);
       });
     });
 

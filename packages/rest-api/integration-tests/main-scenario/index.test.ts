@@ -1,5 +1,5 @@
 import fs from "fs";
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 
 import { Sandbox } from "@alliage/sandbox";
 import { WebserverSandbox } from "@alliage/webserver-sandbox";
@@ -342,6 +342,132 @@ describe("Main scenario", () => {
 
       expect(res.status).toEqual(404);
       expect(res.data).toEqual("Not found");
+    });
+  });
+
+  describe("Logs", () => {
+    const loggingWebserverSandbox = new WebserverSandbox(sandbox);
+    let stderr = "";
+    const records = () =>
+      stderr
+        .split("\n")
+        .filter((line) => line !== "")
+        .map((line) => JSON.parse(line));
+    // The line of the request is the last one to be written
+    const requestLogs = () =>
+      vi.waitFor(() => {
+        const logs = records();
+        expect(logs.at(-1)?.message).toEqual("Request handled");
+        return logs;
+      });
+
+    beforeAll(async () => {
+      await loggingWebserverSandbox.start({
+        commandOptions: { env: { LOG_LEVEL: "debug" } },
+      });
+      loggingWebserverSandbox.getProcess().stderr?.on("data", (chunk) => {
+        stderr += chunk;
+      });
+    }, 8000);
+
+    beforeEach(() => {
+      stderr = "";
+    });
+
+    afterAll(async () => {
+      await loggingWebserverSandbox.stop();
+    });
+
+    it("should tell why a request is rejected, without what it held", async () => {
+      await loggingWebserverSandbox
+        .getClient()
+        .post(
+          "/api/hello/John?language=fr",
+          { age: "twenty-six" },
+          { validateStatus: () => true }
+        );
+
+      const logs = await requestLogs();
+      const { requestId } = logs.at(-1);
+
+      expect(
+        logs.map(({ level, scope, message }) => `${level} ${scope} ${message}`)
+      ).toEqual([
+        "debug rest-api Request validation failed",
+        "debug rest-api HTTP error returned",
+        "info webserver.request Request handled",
+      ]);
+      expect(logs[0]).toEqual(
+        expect.objectContaining({
+          requestId,
+          method: "POST",
+          path: "/api/hello/:name",
+          issues: [
+            {
+              source: "body",
+              path: "age",
+              message: "Invalid input: expected number, received string",
+            },
+          ],
+        })
+      );
+      expect(logs[1]).toEqual(expect.objectContaining({ requestId, status: 400 }));
+      expect(logs[2]).toEqual(
+        expect.objectContaining({ path: "/api/hello/John", status: 400 })
+      );
+      expect(stderr).not.toContain("twenty-six");
+    });
+
+    it("should keep the error the client is not told about", async () => {
+      const res = await loggingWebserverSandbox
+        .getClient()
+        .get("/api/failing-item", { validateStatus: () => true });
+
+      const logs = await requestLogs();
+
+      expect(res.data).toEqual({ message: "Internal error" });
+      expect(logs).toEqual([
+        expect.objectContaining({
+          level: "error",
+          scope: "rest-api",
+          message: "Unexpected error",
+          error: expect.objectContaining({
+            type: "Error",
+            message: "The database is down",
+            stack: expect.stringContaining("ItemsController"),
+          }),
+        }),
+        expect.objectContaining({
+          level: "error",
+          scope: "webserver.request",
+          message: "Request handled",
+          status: 500,
+        }),
+      ]);
+      expect(logs[0].requestId).toEqual(logs[1].requestId);
+    });
+
+    it("should tell that an action does not honour its contract", async () => {
+      await loggingWebserverSandbox
+        .getClient()
+        .get("/api/broken-item", { validateStatus: () => true });
+
+      const logs = await requestLogs();
+
+      expect(
+        logs.map(({ level, scope, message }) => `${level} ${scope} ${message}`)
+      ).toEqual([
+        "error rest-api Response validation failed",
+        "debug rest-api HTTP error returned",
+        "error webserver.request Request handled",
+      ]);
+      expect(logs[0]).toEqual(
+        expect.objectContaining({
+          method: "GET",
+          path: "/api/broken-item",
+          issues: [expect.objectContaining({ source: "body" })],
+        })
+      );
     });
   });
 

@@ -4,6 +4,7 @@ import fs from "fs";
 
 import yaml from "js-yaml";
 import { allInstancesOf, DEPENDENCY, instanceOf, ServiceContainer } from "@alliage/di";
+import { LoggerFactory } from "@alliage/logger";
 import { EventManager, PostInitEvent } from "@alliage/lifecycle";
 import {
   AdapterPostControllerEvent,
@@ -117,6 +118,10 @@ describe("rest-api", () => {
           instanceOf(ORPCEngine),
           allInstancesOf(AbstractController as never),
           { openapi: "3.1.0" },
+          expect.objectContaining({
+            type: DEPENDENCY.DERIVED,
+            source: instanceOf(LoggerFactory),
+          }),
         ]);
       });
 
@@ -149,7 +154,17 @@ describe("rest-api", () => {
         expect(injected("rest-error-middleware")).toEqual([
           instanceOf(EventManager),
           "test",
+          expect.objectContaining({
+            type: DEPENDENCY.DERIVED,
+            source: instanceOf(LoggerFactory),
+          }),
         ]);
+        // Their own logger, under the scope of the module
+        expect(
+          (injected("rest-error-middleware").at(-1) as any)
+            .derive(new LoggerFactory())
+            .getScope()
+        ).toEqual("rest-api");
       });
 
       it("should register the CORS middleware", () => {
@@ -249,8 +264,12 @@ describe("rest-api", () => {
         } satisfies RestEngine);
         const serviceContainer = new ServiceContainer();
 
+        const loggers = new LoggerFactory();
+        const log = vi.spyOn(loggers, "log");
+
         serviceContainer.addService("rest-engine", engine);
         serviceContainer.addService("event_manager", eventManager);
+        serviceContainer.addService("logger_factory", loggers);
         serviceContainer.setParameter("rest-api", config);
 
         const module = new AlliageRestAPIModule();
@@ -264,7 +283,7 @@ describe("rest-api", () => {
           })
         );
         return {
-          services: { eventManager, engine, serviceContainer },
+          services: { eventManager, engine, serviceContainer, log },
           restApiModule: module,
         };
       }
@@ -328,7 +347,10 @@ describe("rest-api", () => {
 
       describe("#handlePreRequest", () => {
         it("should add the access control headers and return a 204 status code when the method is OPTION and a CORS config is defined", async () => {
-          const { restApiModule } = await createServicesAndModule({
+          const {
+            restApiModule,
+            services: { log },
+          } = await createServicesAndModule({
             config: {
               ...DEFAULT_CONFIG,
               allowedOrigins: [
@@ -355,6 +377,15 @@ describe("rest-api", () => {
             new AdapterPreRequestEvent({ request, response, adapter: "express" })
           );
 
+          expect(log.mock.calls).toEqual([
+            [
+              "debug",
+              "rest-api",
+              "Preflight request answered",
+              undefined,
+              { origin: "https://acme.com" },
+            ],
+          ]);
           expect(response.setStatus).toHaveBeenCalledWith(204);
           expect(response.end).toHaveBeenCalled();
           expect(response.setHeader).toHaveBeenCalledWith(
@@ -598,11 +629,46 @@ describe("rest-api", () => {
         it("should send an error if the request is not valid", async () => {
           const {
             restApiModule,
-            services: { eventManager, engine },
+            services: { eventManager, engine, log },
           } = createServicesAndModule();
           const listeners = listen(eventManager);
           const request = createRequest();
           const event = createEvent(request);
+          engine.validateRequest.mockResolvedValueOnce({
+            success: false,
+            errors: [
+              {
+                source: ERROR_SOURCE.BODY,
+                errors: [
+                  { message: "Invalid input", path: ["user", 0, "age"], received: "secret" },
+                ],
+              },
+            ],
+          });
+
+          const rejected = await restApiModule
+            .handlePreController(event)
+            .catch((e) => e);
+
+          // Where and why, without what the client sent
+          expect(rejected).toMatchObject({ code: 400 });
+          expect(log.mock.calls).toEqual([
+            [
+              "debug",
+              "rest-api",
+              "Request validation failed",
+              undefined,
+              {
+                method: "POST",
+                path: "/api/check-age/:country",
+                issues: [{ source: "body", path: "user.0.age", message: "Invalid input" }],
+              },
+            ],
+          ]);
+
+          log.mockClear();
+          listeners.pre.mockClear();
+          listeners.invalid.mockClear();
           engine.validateRequest.mockResolvedValueOnce({
             success: false,
             errors: ERRORS,
@@ -772,7 +838,7 @@ describe("rest-api", () => {
         it("should send an error without the validation errors if the response is not valid and the errors must not be returned", async () => {
           const {
             restApiModule,
-            services: { eventManager, engine },
+            services: { eventManager, engine, log },
           } = createServicesAndModule();
           const listeners = listen(eventManager);
           const response = createResponse();
@@ -788,6 +854,20 @@ describe("rest-api", () => {
             )
             .catch((e) => e);
 
+          // The application's mistake, told to whoever runs it
+          expect(log.mock.calls).toEqual([
+            [
+              "error",
+              "rest-api",
+              "Response validation failed",
+              undefined,
+              {
+                method: "POST",
+                path: "/api/check-age/:country",
+                issues: [{ source: "body", path: "age", message: "Invalid input" }],
+              },
+            ],
+          ]);
           expect(error).toBeInstanceOf(HttpError);
           expect(error).toMatchObject({
             code: 500,

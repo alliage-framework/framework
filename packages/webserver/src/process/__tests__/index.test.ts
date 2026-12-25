@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll, vi } from 'vitest';
 
 import { Arguments, CommandBuilder } from '@alliage/framework';
 import { EventManager } from '@alliage/lifecycle';
+import { LoggerFactory } from '@alliage/logger';
 import {
   AdapterServerInitializedEvent,
   AdapterServerStartedEvent,
@@ -31,7 +32,14 @@ class DummyAdapter extends AbstractAdapter {
   stop = vi.fn().mockResolvedValue(undefined);
 }
 
-class DummyController1 extends AbstractController {}
+class DummyController1 extends AbstractController {
+  getRoutes() {
+    return [
+      ['GET', '/dummy', () => undefined],
+      ['POST', '/dummy/:id', () => undefined],
+    ] as ReturnType<AbstractController['getRoutes']>;
+  }
+}
 class DummyController2 extends AbstractController {}
 
 function createMiddleware(
@@ -100,6 +108,8 @@ describe('webserver/process', () => {
     const adapter = new DummyAdapter();
 
     const eventManager = new EventManager();
+    const loggers = new LoggerFactory();
+    const log = vi.spyOn(loggers, 'log');
 
     const processWriteSpy = vi.spyOn(process.stdout, 'write');
 
@@ -120,6 +130,7 @@ describe('webserver/process', () => {
       [middleware3, middleware2, middleware4, middleware1, middleware5, middleware6],
       [controller1, controller2],
       eventManager,
+      loggers.getLogger('webserver'),
     );
 
     describe('#getName', () => {
@@ -202,6 +213,39 @@ describe('webserver/process', () => {
       it('should display a message containing the port when the server is started', () => {
         expect(processWriteSpy).toHaveBeenCalledWith('Webserver started - Listening on: 4242\n');
       });
+
+      it('should tell the routes, the order of the middlewares and that the server is started', () => {
+        expect(log.mock.calls).toEqual([
+          [
+            'debug',
+            'webserver',
+            'Route mapped',
+            undefined,
+            { method: 'GET', path: '/dummy', controller: 'DummyController1' },
+          ],
+          [
+            'debug',
+            'webserver',
+            'Route mapped',
+            undefined,
+            { method: 'POST', path: '/dummy/:id', controller: 'DummyController1' },
+          ],
+          [
+            'debug',
+            'webserver',
+            'Middlewares ordered',
+            undefined,
+            { middlewares: Array(6).fill('Middleware') },
+          ],
+          [
+            'info',
+            'webserver',
+            'Server started',
+            undefined,
+            { adapter: 'dummy_adapter', port: 4242, host: 'localhost', secured: false },
+          ],
+        ]);
+      });
     });
 
     describe('order of the middlewares', () => {
@@ -213,6 +257,7 @@ describe('webserver/process', () => {
           middlewares,
           [],
           new EventManager(),
+          new LoggerFactory().getLogger('webserver'),
         );
         setTimeout(() => orderedProcess.shutdown(true), 1);
         await orderedProcess.execute(Arguments.create({ port: 4242 }));
@@ -258,8 +303,12 @@ describe('webserver/process', () => {
 
     describe('#terminate', () => {
       it('should stop the adapter', async () => {
+        log.mockClear();
         await webProcess.terminate();
         expect(adapter.stop).toHaveBeenCalled();
+        expect(log.mock.calls).toEqual([
+          ['info', 'webserver', 'Server stopped', undefined, { adapter: 'dummy_adapter' }],
+        ]);
       });
 
       it('should have triggered the ADAPTER_EVENT.SERVER_STOPPED event', () => {

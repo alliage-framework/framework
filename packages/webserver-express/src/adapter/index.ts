@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import http, { Server } from 'http';
 import https, { Server as SecureServer } from 'https';
 import { createRequire } from 'module';
@@ -22,7 +23,9 @@ import {
   AdapterPreControllerEvent,
   AdapterPreRequestEvent,
 } from '@alliage/webserver';
+import { fork } from '@alliage/di';
 import { EventManager } from '@alliage/lifecycle';
+import { Logger, LoggerFactory } from '@alliage/logger';
 
 import { Request } from '../network/request.js';
 import { Response } from '../network/response.js';
@@ -49,14 +52,22 @@ export class ExpressAdapter extends AbstractAdapter {
 
   private responses = new WeakMap<NativeResponse, Response>();
 
+  private log: Logger;
+
+  private requestLog: Logger;
+
   constructor(
     config: Config,
     eventManager: EventManager,
+    private loggers: LoggerFactory,
     private env = 'production',
   ) {
     super();
     this.eventManager = eventManager;
     this.config = config;
+    this.log = loggers.getLogger('webserver-express');
+    // The scope of the web server, whatever the adapter: applications filter on it
+    this.requestLog = loggers.getLogger('webserver.request');
     this.app = express();
   }
 
@@ -77,14 +88,22 @@ export class ExpressAdapter extends AbstractAdapter {
       [[], []] as [AbstractMiddleware[], AbstractMiddleware[]],
     );
 
-    this.app.use(async (req, res, next) => {
-      const request = this.getRequest(req);
-      const response = this.getResponse(res);
-      await this.eventManager.emit(
-        new AdapterPreRequestEvent({ request, response, adapter: ADAPTER_NAME }),
-      );
-      next();
-    });
+    this.app.use((req, res, next) =>
+      // One branch per request: what is bound in it is in everything logged while the request
+      // is handled, whichever service logs it
+      fork(async () => {
+        const requestId = randomUUID();
+        this.loggers.bind({ requestId });
+        this.logRequest(req, res, requestId);
+
+        const request = this.getRequest(req);
+        const response = this.getResponse(res);
+        await this.eventManager.emit(
+          new AdapterPreRequestEvent({ request, response, adapter: ADAPTER_NAME }),
+        );
+        next();
+      }),
+    );
 
     this.registerMiddlewares(preMiddlewares);
 
@@ -164,6 +183,13 @@ export class ExpressAdapter extends AbstractAdapter {
       );
     });
 
+    // An error that nothing handled: told with the request it belongs to, then left to
+    // Express, which answers it
+    this.app.use((error: Error, _req: NativeRequest, _res: NativeResponse, next: NextFunction) => {
+      this.requestLog.error('Request failed', { error });
+      next(error);
+    });
+
     this.server = options.isSecured
       ? https.createServer(
           {
@@ -180,8 +206,11 @@ export class ExpressAdapter extends AbstractAdapter {
   start({ port, host }: ServerOptions) {
     const server = this.getNativeServer();
     return new Promise<void>((resolve, reject) => {
-      server.on('error', (error) => reject(error));
+      server.once('error', reject);
       server.listen(port, host, async () => {
+        // Once it listens, nothing waits for the promise anymore: an error is logged
+        server.off('error', reject);
+        server.on('error', (error) => this.log.error('Server error', { error }));
         this.serverStarted = true;
         resolve();
       });
@@ -241,6 +270,29 @@ export class ExpressAdapter extends AbstractAdapter {
           : (req: NativeRequest, res: NativeResponse, next: NextFunction) =>
               handler(req, res, next),
       );
+    });
+  }
+
+  /**
+   * Logs how the request ends, from the native response: it is the only one that sees every
+   * end (a native middleware that answers, an error left to Express, a client that goes away)
+   * and the status that was really sent
+   */
+  private logRequest(req: NativeRequest, res: NativeResponse, requestId: string) {
+    const startedAt = Date.now();
+    // Without the query string, where secrets travel
+    const { method, path } = req;
+    res.once('close', () => {
+      // Given explicitly: this listener can be called outside the branch of the request
+      const fields = { requestId, method, path, durationMs: Date.now() - startedAt };
+      if (!res.writableFinished) {
+        this.requestLog.warn('Request aborted', fields);
+      } else {
+        this.requestLog[res.statusCode >= 500 ? 'error' : 'info']('Request handled', {
+          ...fields,
+          status: res.statusCode,
+        });
+      }
     });
   }
 

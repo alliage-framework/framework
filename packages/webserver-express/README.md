@@ -5,6 +5,7 @@ Express.js adapter for the Alliage Webserver module, providing full Express.js i
 ## Dependencies
 
 - [@alliage/webserver](../webserver/) - Core webserver functionality
+- [@alliage/logger](../logger/) - Logging
 - [express](https://expressjs.com/) - Express.js framework (peer dependency)
 
 ## Installation
@@ -38,13 +39,14 @@ Otherwise, update your `alliage-modules.json` file:
     "deps": [
       "@alliage/config-loader",
       "@alliage/module-installer", 
-      "@alliage/process-manager"
+      "@alliage/process-manager",
+      "@alliage/logger"
     ],
     "envs": []
   },
   "@alliage/webserver-express": {
     "module": "@alliage/webserver-express",
-    "deps": ["@alliage/webserver"],
+    "deps": ["@alliage/webserver", "@alliage/logger"],
     "envs": []
   }
 }
@@ -500,6 +502,14 @@ export default Service('logging-middleware')(
   })
 );
 ```
+
+## Logs
+
+The adapter writes the request logs described in [@alliage/webserver](../webserver#logs): one `Request handled` line per request under the `webserver.request` scope, and a `requestId` added to everything logged while a request is handled.
+
+Under its own `webserver-express` scope, it logs `Server error` (`error`) when the HTTP server reports an error after it started.
+
+An error that no error middleware handles is logged (`Request failed`), then left to Express, which answers with a `500`. Express also prints the stack of that error on the standard error by itself, outside the logs: add an error middleware to your application to answer these errors your own way.
 
 ## Running the Server
 

@@ -559,6 +559,9 @@ importers:
       '@alliage/lifecycle':
         specifier: workspace:^
         version: link:../lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../logger
       '@alliage/module-installer':
         specifier: workspace:^
         version: link:../module-installer
@@ -584,6 +587,9 @@ importers:
       '@alliage/lifecycle':
         specifier: workspace:^
         version: link:../lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../logger
       '@alliage/webserver':
         specifier: workspace:^
         version: link:../webserver

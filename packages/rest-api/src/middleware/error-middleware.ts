@@ -1,11 +1,16 @@
 import { EventManager } from "@alliage/lifecycle";
+import { Logger } from "@alliage/logger";
 import { REQUEST_PHASE, AbstractMiddleware, Context } from "@alliage/webserver";
 
 import { RestAPIPostErrorEvent, RestAPIPreErrorEvent } from "../events.js";
 import { HttpError } from "../error.js";
 
 export class ErrorMiddleware extends AbstractMiddleware {
-  constructor(private eventManager: EventManager, private env: string) {
+  constructor(
+    private eventManager: EventManager,
+    private env: string,
+    private log: Logger
+  ) {
     super();
   }
 
@@ -14,6 +19,14 @@ export class ErrorMiddleware extends AbstractMiddleware {
   async apply(context: Context, error: Error) {
     const request = context.getRequest();
     const response = context.getResponse();
+
+    if (error instanceof HttpError) {
+      // What the application chose to answer
+      this.log.debug("HTTP error returned", { status: error.code });
+    } else {
+      // The client only gets "Internal error": this is where the reason is kept
+      this.log.error("Unexpected error", { error });
+    }
 
     const preErrorEvent = await this.eventManager.emit(
       new RestAPIPreErrorEvent({

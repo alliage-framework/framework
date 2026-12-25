@@ -24,8 +24,8 @@ Public API: `packages/webserver/README.md`.
 The module itself only loads `config/webserver.yaml` (`port`, `host`,
 `isSecured` + `privateKey` / `certificate`) and registers the `web-process`
 service with these dependencies: the config, `instanceOf(AbstractAdapter)`,
-`allInstancesOf(AbstractMiddleware)`, `allInstancesOf(AbstractController)` and
-the event manager. Controllers and middlewares are ordinary services of the
+`allInstancesOf(AbstractMiddleware)`, `allInstancesOf(AbstractController)`,
+the event manager and its logger (`logger('webserver')`). Controllers and middlewares are ordinary services of the
 application; being one is a matter of extending the class
 ([lookup by class](/.agents/context/modules/dependency-injection.md#how-it-behaves)).
 
@@ -44,7 +44,20 @@ Webserver started - Listening on: <port>
 and waits to be shut down; `terminate()` stops the adapter and emits
 `SERVER_STOPPED`. **That stdout line is a contract**:
 [`webserver-sandbox`](/.agents/context/sandbox/webserver-sandbox.md) waits for
-it to know the server is up.
+it to know the server is up. It is not a log, and the log that says the same
+(`Server started`) does not replace it.
+
+Under the `webserver` scope it logs each route (`Route mapped`, `debug`) and
+the order of the middlewares once the adapter is initialized, then
+`Server started` (adapter, port, host, secured) and `Server stopped` at
+`info`. **Never the options as a whole**: they hold the private key.
+
+The requests are logged under **`webserver.request`** by the adapter, the
+only one that sees them
+([how](/.agents/context/web/express-adapter.md#logs-and-the-branch-of-a-request)).
+The scope belongs to this module so that it is the same whatever the adapter:
+an adapter must log `Request handled` there, with `method`, `path`, `status`,
+`durationMs` and `requestId`.
 
 ## Route decorators
 

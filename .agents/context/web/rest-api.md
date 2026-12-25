@@ -94,6 +94,26 @@ Two config files: `config/rest-api.yaml` and `config/rest-api-openapi-specs.yaml
 (the static part of the OpenAPI document: `info`, `servers`…; paths are
 generated, and the ones of the file win on overlap).
 
+## Logs
+
+Under the `rest-api` scope. The module gets its logger on `PostInitEvent`; the
+error middleware and the schema generator take `logger('rest-api')`.
+
+| Level | Message | When |
+|---|---|---|
+| `debug` | `Request validation failed` | a `400`: the client's mistake, a detail for whoever runs the API |
+| `error` | `Response validation failed` | the action does not honour its contract |
+| `error` | `Unexpected error` | the error middleware got something that is not an `HttpError`: the client only receives `Internal error`, **this record is where the reason is kept** |
+| `debug` | `HTTP error returned` | an `HttpError`, with its status: what the application chose to answer |
+| `debug` | `Preflight request answered`, `OpenAPI specification generated` | |
+
+- Validation issues are logged as `{ source, path, message }` only: the other
+  properties of an issue can hold the value that was received, which is the
+  client's body or what the action returned.
+- The line of the request itself, with its status, is the adapter's
+  ([logs of a request](/.agents/context/web/express-adapter.md#logs-and-the-branch-of-a-request));
+  all of these carry its `requestId`.
+
 ## oRPC stays behind an interface
 
 Validation, type coercion of what comes from the URL, and the OpenAPI

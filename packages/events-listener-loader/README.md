@@ -124,7 +124,7 @@ Each handler can be synchronous or asynchronous. Write the handlers as arrow fun
 
 ## Logs
 
-Under the `events-listener-loader` scope, at the `debug` level: `Listener subscribed`, with the class of the `listener` and the `events` it handles. A class decorated with `@Service` is named `<Class>ServiceWrapper` there. Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
+Under the `events-listener-loader` scope, at the `debug` level: `Listener subscribed`, with the class of the `listener` and the `events` it handles. The class is named as it is at run time, which can be `<Class>ServiceWrapper` for a class decorated with `@Service`. Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
 
 ## Limitations
 

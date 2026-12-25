@@ -36,7 +36,8 @@
     "dependencies": [
       "@alliage/module-installer",
       "@alliage/config-loader",
-      "@alliage/process-manager"
+      "@alliage/process-manager",
+      "@alliage/logger"
     ],
     "installationProcedures": {
       "copyFiles": [
@@ -50,6 +51,7 @@
   "peerDependencies": {
     "@alliage/config-loader": "workspace:^",
     "@alliage/framework": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^",
     "@alliage/process-manager": "workspace:^"
   },
@@ -61,6 +63,7 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^",
     "@alliage/process-manager": "workspace:^"
   }

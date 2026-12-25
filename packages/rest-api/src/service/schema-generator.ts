@@ -1,4 +1,5 @@
 import { EventManager } from "@alliage/lifecycle";
+import { Logger } from "@alliage/logger";
 import { AbstractController } from "@alliage/webserver";
 
 import { Config as OpenApiSpecs } from "../config/openapi-specs.js";
@@ -17,7 +18,8 @@ export class SchemaGenerator {
     private eventManager: EventManager,
     private engine: RestEngine,
     private controllers: AbstractController[],
-    private openApiSpecs: OpenApiSpecs
+    private openApiSpecs: OpenApiSpecs,
+    private log: Logger
   ) {}
 
   /**
@@ -28,6 +30,7 @@ export class SchemaGenerator {
     if (this.schema) {
       return this.schema;
     }
+    const startedAt = Date.now();
 
     const preEvent = await this.eventManager.emit(
       new RestAPIPreGenerateSchemaEvent({
@@ -58,6 +61,10 @@ export class SchemaGenerator {
     );
 
     this.schema = postEvent.getSchema();
+    this.log.debug("OpenAPI specification generated", {
+      contracts: contracts.length,
+      durationMs: Date.now() - startedAt,
+    });
     return this.schema;
   }
 }
