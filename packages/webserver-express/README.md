@@ -23,7 +23,7 @@ npm install @alliage/webserver-express express
 
 ## Registration
 
-If you've already installed [@alliage/module-installer](https://github.com/alliage-framework/core/beta/main/packages/module-installer), simply run:
+If you've already installed [@alliage/module-installer](../module-installer), simply run:
 
 ```bash
 npx alliage-scripts install @alliage/webserver-express
