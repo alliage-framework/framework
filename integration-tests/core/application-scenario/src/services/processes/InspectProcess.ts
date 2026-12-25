@@ -1,4 +1,12 @@
-import { instanceOf, parameter, service, ServiceContainer } from '@alliage/di';
+import {
+  BranchState,
+  derived,
+  fork,
+  instanceOf,
+  parameter,
+  service,
+  ServiceContainer,
+} from '@alliage/di';
 import { AbstractProcess } from '@alliage/process-manager';
 import { Service } from '@alliage/service-loader';
 
@@ -20,6 +28,7 @@ import { toJSON } from '../helpers.js';
   parameter('parameters.nested.value'),
   parameter((parameters) => parameters.parameters.list.length),
   parameter('environment'),
+  derived(instanceOf(Greeter), (greeter) => greeter.greet('derived')),
 ])
 export default class InspectProcess extends AbstractProcess {
   constructor(
@@ -32,6 +41,7 @@ export default class InspectProcess extends AbstractProcess {
     private nestedValue: number,
     private listLength: number,
     private environment: string,
+    private derivedGreeting: string,
   ) {
     super();
   }
@@ -43,6 +53,16 @@ export default class InspectProcess extends AbstractProcess {
   async execute() {
     const lazyInstancesBefore = LazyService.instances;
     const lazy = this.serviceContainer.getService('lazy');
+    const branch = new BranchState('root');
+    const branchValues = await Promise.all(
+      ['first', 'second'].map((name) =>
+        fork(async () => {
+          branch.set(name);
+          await new Promise((resolve) => setImmediate(resolve));
+          return branch.get();
+        }),
+      ),
+    );
 
     process.stdout.write(
       toJSON({
@@ -58,6 +78,9 @@ export default class InspectProcess extends AbstractProcess {
         nestedValue: this.nestedValue,
         listLength: this.listLength,
         environment: this.environment,
+        derivedGreeting: this.derivedGreeting,
+        branchValues,
+        rootBranchValue: branch.get(),
       }),
     );
     return true;

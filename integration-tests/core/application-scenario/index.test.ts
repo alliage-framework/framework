@@ -219,6 +219,21 @@ describe('Application scenario', () => {
       );
     });
 
+    it('should inject a value derived from another dependency', async () => {
+      const { derivedGreeting, greeterInstances } = await inspect();
+
+      expect(derivedGreeting).toEqual('Hello derived');
+      // Derived from the one greeter, which is not built again
+      expect(greeterInstances).toEqual(1);
+    });
+
+    it('should keep the state of a branch out of the others', async () => {
+      const { branchValues, rootBranchValue } = await inspect();
+
+      expect(branchValues).toEqual(['first', 'second']);
+      expect(rootBranchValue).toEqual('root');
+    });
+
     it('should only instantiate a service when it is needed, once', async () => {
       const result = await inspect();
 

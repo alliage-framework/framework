@@ -102,7 +102,7 @@ During the [initialization](./lifecycle.md#the-initialization-step-by-step), the
 Every matching file is imported, so it is executed. Keep scripts and test files out of these folders, or list them in `exclude`.
 :::
 
-## The four kinds of dependencies
+## The five kinds of dependencies
 
 All of them come from `@alliage/di`.
 
@@ -112,11 +112,13 @@ All of them come from `@alliage/di`.
 | `allInstancesOf(AbstractFormatter)` | An array of **all** the services that are instances of this class |
 | `service("event_manager")` | The service registered under this name |
 | `parameter("parameters.greeting")` | A configuration value ([next page](./configuration.md)) |
+| `derived(instanceOf(MessageFactory), (factory) => factory.createHelloMessage("you"))` | What the function returns from another dependency, computed for this service only |
 
 Which one to use?
 
 - For **your own services**, use `instanceOf`. The class is the reference, and renaming it is safe.
 - For a **service provided by a module**, `instanceOf(EventManager)` and `service("event_manager")` both work. The service names of the modules you installed are checked and autocompleted, thanks to the generated `alliage-modules.d.ts`.
+- `derived` is for the rare case where a shared service must give each service something of its own. The four others inject what every service shares.
 - `allInstancesOf` deserves its own section.
 
 ## "All the services of this kind"
@@ -146,6 +148,31 @@ The modules work exactly like this:
 
 This is why the `MainProcess` of your application could be run without being declared anywhere as a process: being a service that extends `AbstractProcess` is the declaration.
 
+## When a value must not be shared
+
+A service is shared by everything that runs. A web server handling two requests at the same time calls the same instances for both, so a service cannot keep "the current user" in a plain property: the second request would overwrite the first.
+
+For that, `@alliage/di` has **branches**. `fork` runs a function in a branch of its own, and a `BranchState` is a value that each branch sees separately:
+
+```typescript
+import { BranchState, fork } from "@alliage/di";
+
+const recipient = new BranchState("nobody");
+
+await Promise.all([
+  fork(async () => {
+    recipient.set("Ada"); // everything called from here reads "Ada"…
+  }),
+  fork(async () => {
+    recipient.set("Linus"); // …and from here, "Linus"
+  }),
+]);
+
+recipient.get(); // "nobody"
+```
+
+The services stay single instances; only the value follows the execution. The cost is that it travels invisibly: when passing an argument does the job, pass the argument. The [README of `@alliage/di`](https://github.com/alliage-framework/framework/tree/beta/packages/di#branches) has the details.
+
 ## What you get in return: testability
 
 A service never reaches for its dependencies, so nothing has to be intercepted or patched to test it. You build it by hand with whatever you want:
@@ -171,6 +198,7 @@ You almost never talk to the container directly. If you find yourself wanting to
 - **`@Service(name, dependencies)`** declares one; **`config/services.yaml`** says where to look for them.
 - Dependencies are explicit and **checked against the constructor** by TypeScript.
 - **`allInstancesOf`** and base classes are how a service becomes a process, a listener, a controller.
+- What must differ between two things running at the same time goes in a **`BranchState`**, inside a **`fork`**.
 - Classes written this way are tested with a simple `new`.
 
 **Practise it:** [Separating concerns with services](../tutorial/separating-concerns-with-services.md) and [Unit testing](../tutorial/unit-testing.md) in the CLI tutorial.

@@ -7,6 +7,7 @@ export enum DEPENDENCY {
   PARAMETER = 'DEPENDENCY/PARAMETER',
   INSTANCE_OF = 'DEPENDENCY/INSTANCE_OF',
   ALL_INSTANCES_OF = 'DEPENDENCY/ALL_INSTANCES_OF',
+  DERIVED = 'DEPENDENCY/DERIVED',
 }
 
 export type Constructor = {
@@ -126,11 +127,21 @@ export interface AllInstancesOfDependency<T = unknown> {
   readonly [TYPE]?: T;
 }
 
+export interface DerivedDependency<T = unknown> {
+  type: DEPENDENCY.DERIVED;
+  source: Dependency;
+  // The source is checked by `derived()`, which is what ties it to its type
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  derive: (source: any) => T;
+  readonly [TYPE]?: T;
+}
+
 export type Dependency<T = unknown> =
   | ServiceDependency<T>
   | ParameterDependency<T>
   | InstanceOfDependency<T>
-  | AllInstancesOfDependency<T>;
+  | AllInstancesOfDependency<T>
+  | DerivedDependency<T>;
 
 /**
  * The dependencies a constructor requires, from its parameters: one for each,
@@ -214,6 +225,23 @@ export function allInstancesOf<T extends object>(ctor: Class<T>): AllInstancesOf
   return {
     type: DEPENDENCY.ALL_INSTANCES_OF,
     ctor,
+  };
+}
+
+/**
+ * A value computed from another dependency **each time it is injected**: the
+ * source is resolved as usual (a service stays a singleton), and every
+ * consumer gets its own result — its own logger out of the one factory, its
+ * own client out of the one pool.
+ */
+export function derived<S, T>(
+  source: Dependency<S>,
+  derive: (source: S) => T,
+): DerivedDependency<T> {
+  return {
+    type: DEPENDENCY.DERIVED,
+    source,
+    derive,
   };
 }
 
