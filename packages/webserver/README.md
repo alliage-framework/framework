@@ -4,9 +4,9 @@ Add web server capabilities to your Alliage application with automatic controlle
 
 ## Dependencies
 
-- [@alliage/config-loader](https://github.com/alliage-framework/core/beta/main/packages/configuration-loader) - Configuration management
-- [@alliage/module-installer](https://github.com/alliage-framework/core/beta/main/packages/module-installer) - Module installation utilities
-- [@alliage/process-manager](https://github.com/alliage-framework/core/beta/main/packages/process-manager) - Process management
+- [@alliage/config-loader](../config-loader) - Configuration management
+- [@alliage/module-installer](../module-installer) - Module installation utilities
+- [@alliage/process-manager](../process-manager) - Process management
 
 ## Installation
 
@@ -23,7 +23,7 @@ npm install @alliage/webserver
 
 ## Registration
 
-If you've already installed [@alliage/module-installer](https://github.com/alliage-framework/core/beta/main/packages/module-installer), simply run:
+If you've already installed [@alliage/module-installer](../module-installer), simply run:
 
 ```bash
 npx alliage-scripts install @alliage/webserver
@@ -373,7 +373,7 @@ Once the server listens, the process logs `Webserver started - Listening on: <po
 
 ### Integration with Service Loader
 
-Controllers and middlewares are automatically discovered and registered when using [@alliage/service-loader](https://github.com/alliage-framework/core/tree/main/packages/service-loader):
+Controllers and middlewares are automatically discovered and registered when using [@alliage/service-loader](../service-loader):
 
 1. Place controllers in files matching the service loader patterns (e.g., `src/controllers/**/*`)
 2. Export them as default exports with the `@Service` decorator
@@ -396,7 +396,7 @@ These events are emitted by the webserver module around each request and around 
 | [AdapterNotFoundEvent](#adapternotfoundevent) | `@webserver/ADAPTER_EVENTS/NOT_FOUND` | Triggered when no route matches the request |
 | [AdapterServerInitializedEvent](#adapterserverinitializedevent) | `@webserver/ADAPTER_EVENTS/SERVER_INITIALIZED` | Triggered when the server is initialized |
 | [AdapterServerStartedEvent](#adapterserverstartedevent) | `@webserver/ADAPTER_EVENTS/SERVER_STARTED` | Triggered when the server starts |
-| [AdapterServerStoppedEvent](#adapterserverstopedevent) | `@webserver/ADAPTER_EVENTS/SERVER_STOPPED` | Triggered when the server stops |
+| [AdapterServerStoppedEvent](#adapterserverstoppedevent) | `@webserver/ADAPTER_EVENTS/SERVER_STOPPED` | Triggered when the server stops |
 
 #### AdapterPreRequestEvent
 

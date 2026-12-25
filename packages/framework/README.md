@@ -391,27 +391,27 @@ While Alliage provides the core foundation, its true power is unlocked through i
 
 ### Core Functionality: Alliage Core
 
-For a set of foundational features that many applications will benefit from, the [Alliage Core](https://github.com/alliage-framework/core) modules provide robust solutions, including:
+For a set of foundational features that many applications will benefit from, the Alliage Core modules provide robust solutions, including:
 
--   Event management
--   Dependency injection
--   Build pipelines
--   Configuration loader
--   Autoloading
--   Automatic module installation
--   And more...
+-   [Event management](../lifecycle)
+-   [Dependency injection](../di)
+-   [Build pipelines](../builder)
+-   [Configuration loader](../config-loader)
+-   [Autoloading](../service-loader)
+-   [Automatic module installation](../module-installer)
+-   [And more...](..)
 
 ### TypeScript Support
 
-If you prefer developing your applications in TypeScript, the official [Alliage TypeScript module](https://github.com/alliage-framework/typescript) offers seamless integration and type safety.
+If you prefer developing your applications in TypeScript, the official [Alliage TypeScript module](../typescript) offers seamless integration and type safety.
 
 ### API Development
 
 Building APIs with Alliage is straightforward with these dedicated modules:
 
--   **[Alliage Web](https://github.com/alliage-framework/web)**: Provides the essential tools for building a web server.
--   **[Alliage REST](https://github.com/alliage-framework/rest)**: Extends Alliage Web with capabilities tailored for creating RESTful APIs.
+-   **[Alliage Web](../webserver)**: Provides the essential tools for building a web server.
+-   **[Alliage REST](../rest-api)**: Extends Alliage Web with capabilities tailored for creating RESTful APIs.
 
 ### Ready-to-Use Solutions: Alliage Distributions
 
-For a more opinionated, ready-to-use setup, explore the [Alliage distributions](https://github.com/alliage-framework/dists). These provide pre-configured project structures and common module combinations to get you started quickly.
+For a more opinionated, ready-to-use setup, explore the [Alliage distributions](../../dists). These provide pre-configured project structures and common module combinations to get you started quickly.

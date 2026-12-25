@@ -22,7 +22,7 @@ This distribution comes bundled with three powerful components:
 
 Ready to build your web application? Start by exploring your main entry point:
 
-📁 **[`src/controllers/main.ts`](./src/processes/main.ts)** - Your application's starting point
+📁 **[`src/controllers/main.ts`](./src/controllers/main.ts)** - Your application's starting point
 
 ### 🔥 Development Mode
 

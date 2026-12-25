@@ -4,7 +4,7 @@ Tool to perform integration tests on Alliage webserver applications.
 
 ## Description
 
-`@alliage/webserver-sandbox` extends the [`@alliage/sandbox`](https://github.com/alliage-framework/sandbox) package to provide specialized testing capabilities for Alliage webserver applications. It allows you to:
+`@alliage/webserver-sandbox` extends the [`@alliage/sandbox`](../sandbox) package to provide specialized testing capabilities for Alliage webserver applications. It allows you to:
 
 - Start and stop webserver instances in isolated sandbox environments
 - Make HTTP requests to the server
@@ -110,7 +110,7 @@ new WebserverSandbox(sandbox: Sandbox)
 
 | Parameter | Type    | Description                                    |
 |-----------|---------|------------------------------------------------|
-| sandbox   | Sandbox | The [Sandbox](https://github.com/alliage-framework/sandbox) instance to wrap. It must be initialized (`sandbox.init()`) before `start()` is called |
+| sandbox   | Sandbox | The [Sandbox](../sandbox) instance to wrap. It must be initialized (`sandbox.init()`) before `start()` is called |
 
 `WebserverSandbox.create(sandbox)` does the same.
 
