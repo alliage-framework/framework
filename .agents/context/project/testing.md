@@ -50,7 +50,7 @@ Four suites, each a `test:integration` script run by Nx with `--parallel=1`:
 | Suite | Covers |
 |---|---|
 | `integration-tests/core` | the framework and the ten core modules, in two scenarios (below) |
-| `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the adapter events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start |
+| `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the request events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start |
 | `packages/typescript/integration-tests` | the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
 | `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, the generated OpenAPI specification and its `enable` switch |
 

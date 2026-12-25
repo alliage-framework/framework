@@ -1,10 +1,12 @@
 import { AbstractMiddleware, REQUEST_PHASE, Context } from '@alliage/webserver';
 import { Service } from '@alliage/service-loader';
 
-// Declaring the "error" parameter is what makes a middleware handle the errors
 @Service('error-middleware')
 export default class ErrorMiddleware extends AbstractMiddleware {
   getRequestPhase = () => REQUEST_PHASE.POST_CONTROLLER;
+
+  // What makes a middleware handle the errors, and nothing else
+  handlesErrors = () => true;
 
   apply(context: Context, error: Error & { status?: number }) {
     context

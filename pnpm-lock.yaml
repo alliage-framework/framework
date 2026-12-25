@@ -526,24 +526,21 @@ importers:
       '@alliage/lifecycle':
         specifier: workspace:^
         version: link:../lifecycle
+      '@alliage/sandbox':
+        specifier: workspace:^
+        version: link:../sandbox
       '@alliage/webserver':
         specifier: workspace:^
         version: link:../webserver
+      '@alliage/webserver-sandbox':
+        specifier: workspace:^
+        version: link:../webserver-sandbox
       '@types/express':
         specifier: ^5.0.2
         version: 5.0.6
-      axios:
-        specifier: ^1.9.0
-        version: 1.23.0
-      body-parser:
-        specifier: ^2.2.0
-        version: 2.4.0
       express:
         specifier: ^5.1.0
         version: 5.3.0
-      get-port:
-        specifier: ^7.1.0
-        version: 7.2.0
 
   packages/webserver-sandbox:
     dependencies:

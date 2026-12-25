@@ -11,6 +11,8 @@ export class ErrorMiddleware extends AbstractMiddleware {
 
   getRequestPhase = () => REQUEST_PHASE.POST_CONTROLLER;
 
+  handlesErrors = () => true;
+
   async apply(context: Context, error: Error) {
     const request = context.getRequest();
     const response = context.getResponse();

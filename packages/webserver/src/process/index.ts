@@ -1,3 +1,7 @@
+import { once } from 'events';
+import http from 'http';
+import https from 'https';
+
 import { EventManager } from '@alliage/lifecycle';
 import { AbstractProcess } from '@alliage/process-manager';
 import { Arguments, CommandBuilder } from '@alliage/framework';
@@ -7,12 +11,17 @@ import {
   AdapterServerStartedEvent,
   AdapterServerStoppedEvent,
   AbstractAdapter,
+  ServerOptions,
 } from '../adapter/index.js';
 import { Config } from '../config.js';
 import { AbstractController } from '../controller/index.js';
 import { AbstractMiddleware } from '../middleware/index.js';
 
+import { createRequestHandlers } from './pipeline.js';
+
 export class WebProcess extends AbstractProcess {
+  private server?: http.Server | https.Server;
+
   constructor(
     private config: Config,
     private adapter: AbstractAdapter,
@@ -36,26 +45,30 @@ export class WebProcess extends AbstractProcess {
   async execute(args: Arguments) {
     const port = args.get<number>('port');
 
-    const options = {
+    const options: ServerOptions = {
       ...this.config,
       port,
     };
-
-    this.adapter.initialize({
-      controllers: this.controllers,
-      middlewares: this.getSortedMiddlewares(),
-      options,
-    });
     const adapter = this.adapter.getName();
-    await this.eventManager.emit(
-      new AdapterServerInitializedEvent({
-        options,
+
+    const listener = await this.adapter.createRequestListener(
+      createRequestHandlers({
+        controllers: this.controllers,
+        middlewares: this.getSortedMiddlewares(),
+        eventManager: this.eventManager,
         adapter,
-        server: this.adapter.getNativeServer(),
       }),
     );
+    const server = options.isSecured
+      ? https.createServer({ cert: options.certificate, key: options.privateKey }, listener)
+      : http.createServer(listener);
+    this.server = server;
+    await this.eventManager.emit(new AdapterServerInitializedEvent({ options, adapter, server }));
 
-    await this.adapter.start(options);
+    await new Promise<void>((resolve, reject) => {
+      server.on('error', reject);
+      server.listen(port, options.host, resolve);
+    });
     await this.eventManager.emit(new AdapterServerStartedEvent({ options, adapter }));
 
     process.stdout.write(`Webserver started - Listening on: ${port}\n`);
@@ -64,7 +77,10 @@ export class WebProcess extends AbstractProcess {
   }
 
   async terminate() {
-    await this.adapter.stop();
+    if (this.server?.listening) {
+      this.server.close();
+      await once(this.server, 'close');
+    }
     await this.eventManager.emit(
       new AdapterServerStoppedEvent({ adapter: this.adapter.getName() }),
     );

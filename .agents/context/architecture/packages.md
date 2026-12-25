@@ -20,9 +20,9 @@ packages/
   events-listener-loader/ # services extending AbstractEventsListener → listeners
   error-handler/          # prints uncaught errors
   typescript/             # TypeScript build task, `--use-typescript`
-  webserver/              # HTTP abstractions and the `web` process; no server
+  webserver/              # the HTTP server, the request pipeline and the `web` process; needs an adapter
   webserver-express/      # the Express adapter
-  webserver-sandbox/      # test helper: starts a web app in a sandbox
+  webserver-sandbox/      # test helpers: starts a web app in a sandbox; the adapter conformance cases
   rest-api/               # contracts: validation + OpenAPI for the actions implementing them
   sandbox/                # test helper: runs a real app in a temporary directory
   create-app-cli/         # `create-alliage-app`: scaffolds an app from dists/
@@ -39,7 +39,7 @@ framework ← di ← lifecycle ← config-loader, module-installer
                            ← service-loader, parameters-loader, builder, process-manager,
                              events-listener-loader
                            ← webserver ← webserver-express, rest-api
-sandbox ← webserver-sandbox            (test helpers, no module code)
+sandbox, webserver ← webserver-sandbox (test helpers, no module code; a devDependency of the adapters)
 ```
 
 Dependencies point one way. A lower package never imports a higher one — not

@@ -18,13 +18,13 @@ npx @alliage/create-app-cli@beta rest my-api       # a web server and the REST l
 
 | Module | Role |
 |---|---|
-| `@alliage/webserver` | Defines what a web server **is**: controllers, routes, middlewares, requests, responses. It starts no server by itself. |
-| `@alliage/webserver-express` | An **adapter**: it implements those definitions with [Express](https://expressjs.com). |
+| `@alliage/webserver` | Defines what a web server **is** — controllers, routes, middlewares, requests, responses — and what every request goes through. It cannot read HTTP by itself. |
+| `@alliage/webserver-express` | An **adapter**: it plugs an HTTP library, [Express](https://expressjs.com), into those definitions. It matches the routes, reads the requests and writes the responses. |
 | `@alliage/rest-api` | Adds **contracts**: validation of requests and responses, and the OpenAPI documentation. |
 
 ### Why separate the web server from Express?
 
-Your controllers and middlewares are written against `@alliage/webserver`, never against Express. The HTTP library becomes a detail that one module hides: another adapter could replace it without a change in your code, and modules such as `@alliage/rest-api` work with any adapter because they only rely on the definitions.
+Your controllers and middlewares are written against `@alliage/webserver`, never against Express. The HTTP library becomes a detail that one module hides: another adapter could replace it without a change in your code, and modules such as `@alliage/rest-api` work with any adapter because they only rely on the definitions. [The path of a request](#the-path-of-a-request) belongs to `@alliage/webserver` too, so it does not change with the adapter either.
 
 It is the [philosophy](./philosophy.md) applied one level up: the module that defines a feature and the module that implements it are two different things.
 
@@ -65,7 +65,7 @@ yarn alliage:run:dev web
 Webserver started - Listening on: 8080
 ```
 
-It is a long-running process: it hands the controllers and the middlewares to the adapter, starts it, and waits to be shut down. Its settings are in `config/webserver.yaml`:
+It is a long-running process: it starts the HTTP server, sends each request the adapter matched to a route down [the path described below](#the-path-of-a-request), and waits to be shut down. Its settings are in `config/webserver.yaml`:
 
 ```yaml title="config/webserver.yaml"
 port: 8080
@@ -95,7 +95,7 @@ export default class RequestIdMiddleware extends AbstractMiddleware {
 
 - `getRequestPhase()` says **when** it runs: `PRE_CONTROLLER` or `POST_CONTROLLER`.
 - `applyBefore()` and `applyAfter()` return other middleware classes, to **order** it relative to them.
-- An `apply(context, error)` with a second parameter makes it an **error handler**.
+- `handlesErrors()` returning `true` makes it an **error middleware**: it only runs after an action or another middleware threw, and receives the error as the second argument of `apply`.
 
 ## The path of a request
 
@@ -182,7 +182,7 @@ Events and services, nothing else. Anything this module does, a module of yours 
 
 ## What to remember
 
-- `@alliage/webserver` **defines** the web server, an **adapter** such as `@alliage/webserver-express` implements it.
+- `@alliage/webserver` **defines** the web server and the path of a request; an **adapter** such as `@alliage/webserver-express` plugs an HTTP library into it.
 - **Controllers** and **middlewares** are services extending a base class; routes are decorators.
 - The server is the **`web` process**.
 - With `@alliage/rest-api`, a **contract** gives typing, validation and OpenAPI documentation from one declaration.

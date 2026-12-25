@@ -124,7 +124,7 @@ describe('Main scenario', () => {
       HEADER: 'test',
       SECURE: false,
       REQUESTID: 'request-1',
-      ADAPTER: expect.stringMatching(/^express-\d+\.\d+\.\d+$/),
+      ADAPTER: 'express',
     });
     expect(res.headers['x-request-id']).toEqual('request-1');
   });

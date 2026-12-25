@@ -1,5 +1,5 @@
-import { defineService, instanceOf, parameter } from '@alliage/di';
-import { EventManager, AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
+import { defineService, parameter } from '@alliage/di';
+import { AbstractLifeCycleAwareModule } from '@alliage/lifecycle';
 
 import { ExpressAdapter } from './adapter/index.js';
 import { config } from './config.js';
@@ -9,7 +9,6 @@ export default class WebserverExpressModule extends AbstractLifeCycleAwareModule
     config,
     defineService('webserver-express-adapter', ExpressAdapter, [
       parameter(config),
-      instanceOf(EventManager),
       parameter('environment'),
     ]),
   ];

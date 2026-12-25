@@ -1,8 +1,8 @@
-import http from 'http';
-import https from 'https';
+import { RequestListener } from 'http';
 
-import { AbstractMiddleware } from '../middleware/index.js';
-import { AbstractController } from '../controller/index.js';
+import { AbstractRequest } from '../network/request.js';
+import { AbstractResponse } from '../network/response.js';
+import { HTTP_METHOD } from '../network/http.js';
 
 export enum REQUEST_PHASE {
   PRE_CONTROLLER = 'PRE_CONTROLLER',
@@ -23,37 +23,46 @@ export type ServerOptions = {
     }
 );
 
-export interface InitializeParameters {
-  middlewares: AbstractMiddleware[];
-  controllers: AbstractController[];
-  options: ServerOptions;
+/**
+ * Runs a request through the events, the middlewares and the action, and ends the response.
+ * Never rejects
+ */
+export type RequestHandler = (request: AbstractRequest, response: AbstractResponse) => Promise<void>;
+
+export interface AdapterRoute {
+  method: HTTP_METHOD;
+  /**
+   * Literal segments and `:name` parameters (`/items/:id`), which end up in
+   * `request.getParams()`. Anything else is the engine's own syntax
+   */
+  path: string;
+  handle: RequestHandler;
+}
+
+export interface RequestListenerParameters {
+  /**
+   * In the order they were registered: when several match a request, the first one gets it
+   */
+  routes: AdapterRoute[];
+  /**
+   * Gets the requests that no route matches
+   */
+  fallback: RequestHandler;
 }
 
 export abstract class AbstractAdapter {
   /**
-   * Returns adapter's name
+   * Returns adapter's name, which must not change from a version of the engine to another
    */
   abstract getName(): string;
 
   /**
-   * Sets up the server with the controllers and the middlewares
+   * Builds what the HTTP server calls for each request. Each request must be given exactly
+   * once to the handler of the route it matches, or to the fallback, with a request and a
+   * response created for it
    * @param parameters
    */
-  abstract initialize(parameters: InitializeParameters): this;
-
-  /**
-   * Starts the server
-   * @param options
-   */
-  abstract start(options: ServerOptions): Promise<void>;
-
-  /**
-   * Stops the server
-   */
-  abstract stop(): Promise<void>;
-
-  /**
-   * Returns the native HTTP server
-   */
-  abstract getNativeServer(): http.Server | https.Server;
+  abstract createRequestListener(
+    parameters: RequestListenerParameters,
+  ): RequestListener | Promise<RequestListener>;
 }

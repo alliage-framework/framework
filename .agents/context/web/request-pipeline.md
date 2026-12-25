@@ -1,0 +1,77 @@
+---
+name: web-request-pipeline
+description: 'What every HTTP request goes through in the webserver module, whatever the adapter: the steps in order, what a finished response skips, how errors reach the error middlewares, what happens to an error nobody handles.'
+---
+
+# Request pipeline
+
+`packages/webserver/src/process/pipeline.ts`. `createRequestHandlers()` turns
+the controllers, the ordered middlewares and the event manager into what an
+[adapter](/.agents/context/web/webserver.md#the-adapter-contract) is given:
+one `handle` per route and one `fallback`. They are the only code that emits
+the request events and applies the middlewares, so the behaviour below is the
+same with every adapter. It is not exported: nothing outside the web process
+builds a pipeline.
+
+## The steps
+
+Built once per route at startup; the order *is* the behaviour:
+
+1. the `PRE_REQUEST` event;
+2. the `PRE_CONTROLLER` middlewares;
+3. the action. Matched route: `PRE_CONTROLLER` event → the action, called on
+   its controller with the event's (writable) arguments, `request, response,
+   adapterName` by default → `POST_CONTROLLER` event with the returned value.
+   Fallback: status `404`, body `Not found`, `NOT_FOUND` event, then the
+   response is ended;
+4. the `POST_CONTROLLER` middlewares;
+5. always: the response is ended (which sends the body set with `setBody`) and
+   `POST_REQUEST` is emitted.
+
+## Rules that are easy to break
+
+- **The route is matched before step 1**, by the adapter. A `PRE_CONTROLLER`
+  middleware can read the parameters, and cannot change which action runs
+  (rewriting the URL or the method in a middleware does nothing).
+- **A finished response skips to step 5.** It is checked before each step, so
+  a `PRE_REQUEST` listener can answer by itself (CORS preflight in
+  `rest-api`), and a middleware refuses a request by ending the response.
+  Consequences: the fallback's `NOT_FOUND` is not emitted for a request that
+  was already answered, and the `POST_CONTROLLER` middlewares do not see the
+  `404` responses.
+- **The pipeline never uses an action's returned value.** It only passes it to
+  `POST_CONTROLLER`. A plain web application writes to the `response`;
+  returning a value does something only when a module such as
+  [`rest-api`](/.agents/context/web/rest-api.md) listens.
+- **An action that threw has no `POST_CONTROLLER` event.**
+- **One request, one response.** The adapter creates the pair and calls one
+  handler once; every step sees the same instances and their
+  `setExtraPayload` data. Nothing is kept after the request.
+
+## Errors
+
+Whatever throws in steps 1 to 4 — a listener, a middleware, the action — the
+pipeline goes on **with the error middlewares only**
+([`handlesErrors()`](/.agents/context/web/webserver.md#middleware-order)),
+each given the error, until one returns without throwing. The ordinary steps
+resume from there: an error handled by a `PRE_CONTROLLER` error middleware
+that does not end the response still runs the action. An error middleware
+that throws passes its own error on. Without an error, error middlewares are
+skipped.
+
+An error nobody handled is **logged with `console.error` and never sent**:
+the response gets the `status` of the error when it is a 4xx or a 5xx one
+(what `http-errors`, hence `body-parser`, set), `500` otherwise, with the
+standard text of that status as body. Nothing changes with the environment —
+a stack trace does not belong in a response, and the terminal has it. If the
+headers are already sent, the error is only logged.
+
+Step 5 has its own guard: when the body cannot be sent or a `POST_REQUEST`
+listener throws, the error is logged and the native response ended, so that a
+client is never left waiting. That is why a handler never rejects.
+
+## Related
+
+- [web/webserver.md](/.agents/context/web/webserver.md)
+- [web/express-adapter.md](/.agents/context/web/express-adapter.md)
+- [web/rest-api.md](/.agents/context/web/rest-api.md)

@@ -1,6 +1,6 @@
 ---
 name: sandbox-webserver-sandbox
-description: 'WebserverSandbox: starts the web process of a sandboxed app on a free port, detects readiness from stdout, exposes an HTTP client; timeouts and what they mean.'
+description: 'WebserverSandbox: starts the web process of a sandboxed app on a free port, detects readiness from stdout, exposes an HTTP client; timeouts and what they mean. The adapter conformance cases: what they pin and how they are built.'
 ---
 
 # Webserver sandbox
@@ -58,6 +58,34 @@ Two details matter in assertions:
 - the server sees the client as a loopback address whose form (`::1`,
   `127.0.0.1`, `::ffff:127.0.0.1`) depends on how the machine resolves
   `localhost`. Do not assert on one of them.
+
+## Adapter conformance cases
+
+`src/adapter-conformance.ts` exports `adapterConformanceCases`: the
+executable form of the
+[adapter contract](/.agents/context/web/webserver.md#the-adapter-contract).
+Each case (`name`, `run(createAdapter)`) builds a request listener with the
+adapter, serves it with a plain `http.createServer` on a free port, sends
+real requests with `fetch` and rejects with an `AssertionError`. No sandbox,
+no application, no test runner: `it.each(adapterConformanceCases)` is all an
+adapter's test needs, and `webserver-express` runs them that way.
+
+They live here, not in `webserver`, because this is the published test helper
+of the web modules: `webserver` would ship test code in every application.
+
+Rules when touching them:
+
+- A case tests **the adapter alone**: its handlers are stand-ins for the
+  [pipeline](/.agents/context/web/request-pipeline.md), which has its own unit
+  tests in `webserver`. Events and middlewares do not belong here.
+- A handler's failed assertion is collected and thrown after the exchange —
+  thrown inside the handler it would be an unanswered request and a timeout.
+- Only what every adapter must answer the same way is asserted. Content
+  negotiation, request cookies, freshness, proxies and attachments depend on
+  the library and its settings and are left out.
+- The suite's own tests run it against a ~100-line adapter over bare Node.js
+  (proof that the contract needs no library) and against adapters with one
+  mistake each. A new case comes with the mistake it catches.
 
 ## Related
 

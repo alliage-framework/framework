@@ -1,6 +1,6 @@
  
 import { Writable, Duplex } from 'stream';
-import { OutgoingMessage } from 'http';
+import { ServerResponse } from 'http';
 
 import { ParamsValue } from './http.js';
 
@@ -24,56 +24,151 @@ export class BodyAlreadySetError extends Error {
   }
 }
 
+/**
+ * What `http.ServerResponse` settles by itself is implemented here; an adapter implements
+ * what depends on its engine: how a body is sent, redirections, cookies, attachments
+ */
 export abstract class AbstractResponse<B = string | Buffer | object> {
-  // Express response
-  abstract headersAreSent(): boolean;
+  private closed = false;
 
-  abstract append(field: string, value: string | string[]): this;
+  private body?: B;
+
+  constructor(protected nativeResponse: ServerResponse) {
+    nativeResponse.on('close', () => {
+      this.closed = true;
+    });
+  }
+
+  headersAreSent() {
+    return this.nativeResponse.headersSent;
+  }
+
+  append(field: string, value: string | string[]) {
+    this.nativeResponse.appendHeader(field, value);
+    return this;
+  }
 
   abstract addAttachment(filename?: string): this;
 
+  /**
+   * `maxAge` is in milliseconds
+   */
   abstract setCookie(name: string, value: ParamsValue, options: CookieOptions): this;
 
   abstract clearCookie(name: string, options: CookieOptions): this;
 
-  abstract end(): void;
+  /**
+   * Sends the body set with `setBody`, if any, and ends the response. Does nothing on a
+   * response that is already finished
+   */
+  end() {
+    if (!this.isFinished()) {
+      if (this.body !== undefined) {
+        this.sendBody(this.body);
+      }
+      this.nativeResponse.end();
+    }
+  }
 
-  abstract getHeader(name: string): string | number | string[] | undefined;
+  getHeader(name: string) {
+    return this.nativeResponse.getHeader(name);
+  }
 
-  abstract setHeader(name: string, value: string): this;
+  setHeader(name: string, value: string) {
+    this.nativeResponse.setHeader(name, value);
+    return this;
+  }
 
-  abstract removeHeader(name: string): this;
+  removeHeader(name: string) {
+    this.nativeResponse.removeHeader(name);
+    return this;
+  }
 
+  /**
+   * Answers at once with a redirection to the URL; permanent (301) unless a code is given
+   */
   abstract redirect(url: string, code?: number): this;
 
-  abstract send(body: string | Buffer | object): this;
+  /**
+   * Sends the body at once and ends the response, unless a body was set with `setBody`:
+   * that one is sent when the response ends
+   */
+  send(body: string | Buffer | object) {
+    if (this.body !== undefined) {
+      throw new BodyAlreadySetError();
+    }
+    this.sendBody(body);
+    return this;
+  }
 
-  abstract setBody(body: B): this;
+  /**
+   * Keeps the body to send when the response ends, so that it can still be read and replaced
+   */
+  setBody(body: B) {
+    this.body = body;
+    return this;
+  }
 
-  abstract getBody(): B | undefined;
+  getBody() {
+    return this.body;
+  }
 
-  abstract setStatus(status: number): this;
+  setStatus(status: number) {
+    this.nativeResponse.statusCode = status;
+    return this;
+  }
 
-  abstract getStatus(): number;
+  getStatus() {
+    return this.nativeResponse.statusCode;
+  }
 
-  // Http.ServerResponse
-  abstract onClose(callback: () => any): this;
+  onClose(callback: () => any) {
+    this.nativeResponse.on('close', callback);
+    return this;
+  }
 
-  abstract onFinish(callback: () => any): this;
+  onFinish(callback: () => any) {
+    this.nativeResponse.on('finish', callback);
+    return this;
+  }
 
-  abstract isFinished(): boolean;
+  isFinished() {
+    return this.nativeResponse.writableEnded;
+  }
 
-  abstract isClosed(): boolean;
+  isClosed() {
+    return this.closed;
+  }
 
-  abstract getWritableStream(): Writable;
+  getWritableStream(): Writable {
+    return this.nativeResponse;
+  }
 
-  abstract addTrailers(headers: { [name: string]: string }): this;
+  addTrailers(headers: { [name: string]: string }) {
+    this.nativeResponse.addTrailers(headers);
+    return this;
+  }
 
-  abstract getConnection(): Duplex | null;
+  getConnection(): Duplex | null {
+    return this.nativeResponse.socket;
+  }
 
-  abstract writeHeaders(code: number, headers: { [name: string]: string }): this;
+  writeHeaders(code: number, headers: { [name: string]: string }) {
+    this.nativeResponse.writeHead(code, headers);
+    return this;
+  }
 
-  abstract flushHeaders(): this;
+  flushHeaders() {
+    this.nativeResponse.flushHeaders();
+    return this;
+  }
 
-  abstract getNativeResponse(): OutgoingMessage;
+  getNativeResponse() {
+    return this.nativeResponse;
+  }
+
+  /**
+   * Sends a body the way the engine does (serialization, content type) and ends the response
+   */
+  protected abstract sendBody(body: unknown): void;
 }

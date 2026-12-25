@@ -62,13 +62,14 @@ The shape of a module package and the core modules: events, services, configurat
 
 ## Web
 
-The web server abstractions, the Express adapter and the REST API module.
+The web server and its request pipeline, the Express adapter and the REST API module.
 
 | Doc | Summary |
 |---|---|
-| [web/express-adapter.md](/.agents/context/web/express-adapter.md) | How the Express adapter maps controllers, middlewares and events onto an Express app: the request pipeline in order, one Request/Response per native request, native middlewares. |
+| [web/express-adapter.md](/.agents/context/web/express-adapter.md) | The Express adapter: how little of Express is used (router, request, response), the settings and the env setting, what its Request and Response override and why, native Express middlewares. |
+| [web/request-pipeline.md](/.agents/context/web/request-pipeline.md) | What every HTTP request goes through in the webserver module, whatever the adapter: the steps in order, what a finished response skips, how errors reach the error middlewares, what happens to an error nobody handles. |
 | [web/rest-api.md](/.agents/context/web/rest-api.md) | The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, the schema of the base specs. |
-| [web/webserver.md](/.agents/context/web/webserver.md) | The webserver module: abstractions only, the web process, controllers and route decorators, middlewares and their ordering, the adapter contract and its events, and what a change ripples into. |
+| [web/webserver.md](/.agents/context/web/webserver.md) | The webserver module: the web process and the HTTP server it owns, controllers and route decorators, middlewares and their ordering, the adapter contract and what stays out of it, the base request and response, and what a change ripples into. |
 
 ## Sandboxes
 
@@ -77,7 +78,7 @@ The published test helpers that run a real application.
 | Doc | Summary |
 |---|---|
 | [sandbox/sandbox.md](/.agents/context/sandbox/sandbox.md) | How @alliage/sandbox runs a real application for a test: the scenario and its config file, the linked node_modules, generated alliage-modules.json, how alliage-scripts is located, and the traps. |
-| [sandbox/webserver-sandbox.md](/.agents/context/sandbox/webserver-sandbox.md) | WebserverSandbox: starts the web process of a sandboxed app on a free port, detects readiness from stdout, exposes an HTTP client; timeouts and what they mean. |
+| [sandbox/webserver-sandbox.md](/.agents/context/sandbox/webserver-sandbox.md) | WebserverSandbox: starts the web process of a sandboxed app on a free port, detects readiness from stdout, exposes an HTTP client; timeouts and what they mean. The adapter conformance cases: what they pin and how they are built. |
 
 ## Distribution
 
@@ -106,6 +107,7 @@ Procedures. Each `SKILL.md` carries `when-to-use` in its front matter; `.claude/
 | [add-integration-test](/.agents/skills/add-integration-test/SKILL.md) | Add an integration scenario that runs a real Alliage application with the sandbox — scenario directory, sandbox config, dependencies of the suite, assertions on output or HTTP. |
 | [add-module](/.agents/skills/add-module/SKILL.md) | Add a new Alliage module package to the monorepo — package manifest and alliageManifest, tsconfig and Vitest files, module class, release group, tests and docs. |
 | [add-module-event](/.agents/skills/add-module-event/SKILL.md) | Add an event to a module — its class declared once with defineEvent (name, payload, writable fields), emission at the right point, tests, README and docs. |
+| [add-webserver-adapter](/.agents/skills/add-webserver-adapter/SKILL.md) | Add a webserver adapter for an HTTP library — the module package, the two methods of AbstractAdapter, the Request and Response subclasses, the conformance cases, tests and docs. |
 | [add-website-page](/.agents/skills/add-website-page/SKILL.md) | Add or change a page of the documentation website — Markdown file, sidebar entry, links, local preview and build. |
 | [release-packages](/.agents/skills/release-packages/SKILL.md) | Publish one or several release groups through the manual Release workflow — pre-flight checks, dry run, real run, and what to verify afterwards. |
 | [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md) | Bring the agent docs in line with a change — update the owning leaf, add or split leaves, refresh the context index and AGENTS.md pointers, run docs:check. |

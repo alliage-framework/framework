@@ -48,7 +48,7 @@ Otherwise, update your `alliage-modules.json` file by adding:
 
 ## Usage
 
-This module provides a web server process that can handle HTTP requests through controllers and process them through middlewares. It uses an adapter pattern to support different HTTP server implementations.
+This module provides a web server process that can handle HTTP requests through controllers and process them through middlewares. It owns the HTTP server and everything a request goes through — events, middlewares, actions, errors — and relies on an adapter for what belongs to an HTTP library: matching the routes, reading the requests and writing the responses.
 
 ### Configuration
 
@@ -72,7 +72,7 @@ isSecured: false
 
 ### Adapters
 
-The webserver module requires an adapter to handle the actual HTTP server implementation. Adapters translate between the Alliage webserver abstractions and specific HTTP server libraries.
+The webserver module requires exactly one adapter. An adapter plugs an HTTP library into the module: it matches each request to a route and wraps the native request and response. What happens to the request from there is the same whatever the adapter (see [the request pipeline](#the-request-pipeline)).
 
 #### Available Adapters
 
@@ -180,7 +180,9 @@ Available HTTP method decorators:
 - `@Connect(path)` - Handle CONNECT requests
 - `@Trace(path)` - Handle TRACE requests
 
-Path parameters are supported using Express-style syntax: `/users/:id`, `/posts/:postId/comments/:commentId`
+A path is made of literal segments and `:name` parameters: `/users/:id`, `/posts/:postId/comments/:commentId`. Every adapter understands those, and gives the decoded parameters to `request.getParams()`. Anything else (wildcards, optional segments, patterns) is the syntax of the adapter's HTTP library: it works, but only with that adapter.
+
+When several routes match a request, the first one that was registered gets it, and only that one.
 
 ### Defining Middlewares
 
@@ -258,6 +260,49 @@ The constraints hold whatever other middlewares are registered between the two. 
 
 - `REQUEST_PHASE.PRE_CONTROLLER`: Execute before controller actions
 - `REQUEST_PHASE.POST_CONTROLLER`: Execute after controller actions
+
+#### Error Middlewares
+
+A middleware handles the errors when it says so with `handlesErrors`. It is then applied **only** after an action, a middleware or an event listener threw, and receives the error:
+
+```typescript
+import { AbstractMiddleware, REQUEST_PHASE, Context } from '@alliage/webserver';
+import { Service } from '@alliage/service-loader';
+
+@Service('error-middleware')
+export default class ErrorMiddleware extends AbstractMiddleware {
+  getRequestPhase = () => REQUEST_PHASE.POST_CONTROLLER;
+
+  handlesErrors = () => true;
+
+  apply(context: Context, error: Error) {
+    context.getResponse().setStatus(500).setBody({ error: error.message });
+  }
+}
+```
+
+Declaring an `error` parameter is not enough: without `handlesErrors`, the middleware is an ordinary one and never receives an error.
+
+After an error, the ordinary middlewares are skipped until an error middleware returns without throwing; the following middlewares are then applied as usual. An error that no error middleware handles is logged on the standard error output and answered with a bare `500 Internal Server Error` (or with the `status` the error carries, when it is a 4xx or a 5xx one, as the errors of `http-errors` and `body-parser` do). The error itself is never sent to the client.
+
+### The Request Pipeline
+
+Every request goes through the same steps, in this order, whatever the adapter:
+
+1. the [`PRE_REQUEST`](#adapterprerequestevent) event;
+2. the `PRE_CONTROLLER` middlewares;
+3. for a request matching a route: the [`PRE_CONTROLLER`](#adapterprecontrollerevent) event, the action — called with the arguments of that event, `request, response, adapterName` unless a listener changed them — then the [`POST_CONTROLLER`](#adapterpostcontrollerevent) event, which carries what the action returned. For any other request: a `404 Not found` response and the [`NOT_FOUND`](#adapternotfoundevent) event;
+4. the `POST_CONTROLLER` middlewares;
+5. the response is ended, which sends the body set with `setBody`, and the [`POST_REQUEST`](#adapterpostrequestevent) event is emitted.
+
+Two rules apply all along:
+
+- **A finished response stops the pipeline.** As soon as a listener, a middleware or an action has ended the response (`response.end()`, `response.send()`, `response.redirect()`), everything up to step 5 is skipped. This is how a middleware refuses a request, and why the `POST_CONTROLLER` middlewares do not see the `404` responses.
+- **An error skips to the error middlewares** (see [above](#error-middlewares)), wherever it was thrown in steps 1 to 4.
+
+The route is matched before the pipeline starts: the `PRE_CONTROLLER` middlewares can read `request.getParams()`, and cannot change which action will run.
+
+What an action returns is not sent: an action writes to the `response`. The returned value is only given to the `POST_CONTROLLER` event, for modules such as [@alliage/rest-api](../rest-api) to use.
 
 ### Request and Response Objects
 
@@ -338,7 +383,7 @@ The webserver module emits several events during the request lifecycle that you 
 
 ### Adapter Events
 
-These events are emitted by adapters during request processing. Each has its own class, which is what you listen with (see the [example](#event-usage-example) below); the name is what its events are emitted under:
+These events are emitted by the webserver module around each request and around the life of the server, with the name of the adapter in use. Each has its own class, which is what you listen with (see the [example](#event-usage-example) below); the name is what its events are emitted under:
 
 | Event class | Name | Description |
 |---|---|---|
@@ -459,256 +504,79 @@ An application does the same from an [events listener](../events-listener-loader
 
 ### Custom Adapters
 
-You can create custom adapters by extending `AbstractAdapter`:
+An adapter is a service extending `AbstractAdapter`. It has two methods to implement:
 
 ```typescript
-import { AbstractAdapter, InitializeParameters, ServerOptions } from '@alliage/webserver';
-import http from 'http';
+import { RequestListener } from 'http';
+import { AbstractAdapter, RequestListenerParameters } from '@alliage/webserver';
 
 export class CustomAdapter extends AbstractAdapter {
-  private server?: http.Server;
-
+  // Passed to the actions, the middlewares and the events: it must not change with the version of the library
   getName() {
-    return 'custom-adapter';
+    return 'custom';
   }
 
-  initialize({ middlewares, controllers, options }: InitializeParameters) {
-    // Set up your HTTP server with controllers and middlewares
-    this.server = http.createServer(/* your implementation */);
-    return this;
-  }
+  createRequestListener({ routes, fallback }: RequestListenerParameters): RequestListener {
+    const router = createRouterOfMyLibrary();
 
-  async start(options: ServerOptions) {
-    return new Promise<void>((resolve, reject) => {
-      this.server!.listen(options.port, options.host, () => resolve());
+    routes.forEach(({ method, path, handle }) => {
+      router.on(method, path, (req, res, params) => {
+        handle(new CustomRequest(req, params), new CustomResponse(res));
+      });
     });
-  }
 
-  async stop() {
-    return new Promise<void>((resolve) => {
-      this.server!.close(() => resolve());
-    });
-  }
-
-  getNativeServer() {
-    return this.server!;
-  }
-}
-```
-
-### Adapter Development Guide
-
-Creating a custom adapter requires understanding the theoretical rules and patterns that govern how adapters should handle requests, middlewares, controllers, and events.
-
-#### Core Principles
-
-1. **Request/Response Abstraction**: Adapters must implement concrete Request and Response classes that extend `AbstractRequest` and `AbstractResponse`
-2. **Event-Driven Architecture**: Adapters must emit specific events at precise moments in the request lifecycle
-3. **Middleware Chain**: Adapters must respect middleware ordering and phases (PRE_CONTROLLER vs POST_CONTROLLER)
-4. **Controller Routing**: Adapters must route requests to the appropriate controller methods based on HTTP method and path
-5. **Error Handling**: Adapters must handle errors thrown by controllers and middlewares gracefully
-6. **Resource Management**: Adapters must manage request/response object lifecycle to prevent memory leaks
-
-#### Request Lifecycle and Event Flow
-
-Every request processed by an adapter must follow this exact sequence:
-
-```
-1. Request arrives at adapter
-2. Create Request/Response abstractions
-3. Emit PRE_REQUEST event
-4. Execute PRE_CONTROLLER middlewares (in order)
-5. Route matching and controller selection
-6. Emit PRE_CONTROLLER event
-7. Execute controller handler
-8. Emit POST_CONTROLLER event
-9. Execute POST_CONTROLLER middlewares (in order)
-10. If no route matched, emit NOT_FOUND event
-11. End response if not already ended
-12. Emit POST_REQUEST event
-13. Clean up Request/Response objects
-```
-
-#### Required Event Emissions
-
-Adapters **MUST** emit these events at the specified times, each created with its payload and given to the event manager:
-
-```typescript
-const adapter = this.getName();
-
-// 1. Before processing any request
-await this.eventManager.emit(new AdapterPreRequestEvent({ request, response, adapter }));
-
-// 2. Before calling a controller (if route matches)
-const preControllerEvent = await this.eventManager.emit(
-  new AdapterPreControllerEvent({
-    controller,
-    handler,
-    request,
-    response,
-    arguments: [request, response, adapter], // Default arguments
-    adapter,
-  }),
-);
-// A listener may have replaced the arguments: read them back from the event
-const returnedValue = await handler.call(controller, ...preControllerEvent.getArguments());
-
-// 3. After calling a controller
-await this.eventManager.emit(
-  new AdapterPostControllerEvent({ controller, handler, request, response, returnedValue, adapter }),
-);
-
-// 4. When no route matches
-await this.eventManager.emit(new AdapterNotFoundEvent({ request, response, adapter }));
-
-// 5. After processing request
-await this.eventManager.emit(new AdapterPostRequestEvent({ request, response, adapter }));
-```
-
-The three server events (`AdapterServerInitializedEvent`, `AdapterServerStartedEvent`, `AdapterServerStoppedEvent`) are not the adapter's to emit: the web process emits them after calling the adapter's `initialize()`, `start()` and `stop()`.
-
-#### Middleware Handling Rules
-
-Middlewares must be processed according to these rules:
-
-1. **Phase Separation**: Split middlewares into PRE_CONTROLLER and POST_CONTROLLER phases
-2. **Ordering**: Respect `applyBefore()` and `applyAfter()` constraints within each phase
-3. **Context**: Always pass a `Context` object containing request, response, and adapter name
-4. **Error Handling**: Check middleware arity to determine if it handles errors (2+ parameters)
-5. **Response State**: Check `response.isFinished()` before calling middleware
-6. **Error Propagation**: Catch middleware errors and pass them to the next middleware in the chain
-
-```typescript
-// Example middleware processing
-private async processMiddlewares(middlewares: AbstractMiddleware[], request: AbstractRequest, response: AbstractResponse, error?: Error) {
-  for (const middleware of middlewares) {
-    if (response.isFinished()) break;
-    
-    try {
-      const context = new Context(request, response, this.getName());
-      const handlesError = middleware.apply.length > 1;
-      
-      if (handlesError && error) {
-        await middleware.apply(context, error);
-        error = undefined; // Error was handled
-      } else if (!handlesError && !error) {
-        await middleware.apply(context);
+    return (req, res) => {
+      if (!router.lookup(req, res)) {
+        fallback(new CustomRequest(req), new CustomResponse(res));
       }
-    } catch (e) {
-      error = e; // Propagate error to next middleware
-    }
-  }
-  
-  if (error) {
-    // Handle unprocessed error (e.g., send 500 response)
+    };
   }
 }
 ```
 
-#### Controller Handling Rules
+Register it as a service from a module; the webserver module finds it by its class.
 
-Controllers must be processed according to these rules:
+#### What an Adapter Does
 
-1. **Route Registration**: Register all routes from all controllers during initialization
-2. **Route Matching**: Match incoming requests to registered routes by HTTP method and path
-3. **Parameter Extraction**: Extract path parameters and make them available via `request.getParams()`
-4. **Controller Execution**: Call the matched handler with the arguments from PRE_CONTROLLER event
-5. **Error Handling**: Catch controller errors and handle them appropriately
-6. **Response Management**: Ensure response is ended if controller doesn't end it
+`createRequestListener` returns the function the HTTP server calls for each request, or a promise of it. The webserver module creates the server (HTTP or HTTPS, from `config/webserver.yaml`), starts it and stops it: an adapter never listens on a port.
+
+For each request, the adapter must call **exactly one handler, exactly once**, with a request and a response created for that request:
+
+- `handle` of the **first** route, in the order of `routes`, whose `method` and `path` match the request;
+- `fallback` when no route matches. An adapter never answers such a request by itself.
+
+A `path` is made of literal segments and `:name` parameters, which the adapter decodes and returns from `request.getParams()`.
+
+That is all. The handlers run [the request pipeline](#the-request-pipeline): they emit the events, apply the middlewares, call the action, handle the errors and end the response. They never reject, so an adapter has nothing to catch and nothing to do once it has called one.
+
+#### What an Adapter Implements
+
+`AbstractRequest` and `AbstractResponse` are built on the `IncomingMessage` and the `ServerResponse` of Node.js, which they take in their constructor. They implement everything those two settle by themselves — method, URL, path, headers, status, body, streams, extra payload — so that a request and a response behave the same with every adapter.
+
+An adapter extends them with what depends on its HTTP library:
+
+| Class | To implement |
+|---|---|
+| `AbstractRequest` | `getParams()`, `getQuery()`, `getProtocol()`, `getHostName()`, `getIP()`, `getIPs()`, `getSubdomains()`, `getBaseUrl()`, `getCookies()`, `getSignedCookies()`, `isFresh()`, `accepts()`, `acceptsCharsets()`, `acceptsEncodings()`, `acceptsLanguages()`, `is()` |
+| `AbstractResponse` | `sendBody(body)` — sends a string, a buffer or an object the way the library does, and ends the response — `redirect()`, `setCookie()`, `clearCookie()`, `addAttachment()` |
+
+Any other method can be overridden when the library knows better (a proxy-aware `getHeader()`, a body stored where its own middlewares expect it...).
+
+#### Checking an Adapter
+
+[@alliage/webserver-sandbox](../webserver-sandbox#adapter-conformance) ships the cases every adapter must pass: routing, parameters, request, response, redirections, cookies. Run them in the tests of the adapter:
 
 ```typescript
-// Example controller processing
-controllers.forEach((controller: AbstractController) => {
-  const routes = controller.getRoutes();
-  routes.forEach(([method, path, handler]) => {
-    this.registerRoute(method, path, async (req, res) => {
-      const request = this.getRequest(req);
-      const response = this.getResponse(res);
-      
-      try {
-        // Mark that a controller was matched
-        request.setExtraPayload('controller_matched', true);
-        
-        if (!response.isFinished()) {
-          const preControllerEvent = await this.eventManager.emit(
-            new AdapterPreControllerEvent({
-              controller,
-              handler,
-              request,
-              response,
-              arguments: [request, response, this.getName()],
-              adapter: this.getName(),
-            }),
-          );
+import { adapterConformanceCases } from '@alliage/webserver-sandbox';
 
-          const returnedValue = await handler.call(
-            controller,
-            ...preControllerEvent.getArguments()
-          );
-
-          await this.eventManager.emit(
-            new AdapterPostControllerEvent({
-              controller,
-              handler,
-              request,
-              response,
-              returnedValue,
-              adapter: this.getName(),
-            }),
-          );
-        }
-      } catch (error) {
-        // Handle controller error
-        if (!response.isFinished()) {
-          response.setStatus(500).setBody({ error: 'Internal Server Error' });
-        }
-      }
-    });
-  });
-});
+it.each(adapterConformanceCases)('$name', ({ run }) => run(() => new CustomAdapter()));
 ```
-
-#### Request/Response Object Management
-
-Adapters must manage Request/Response object lifecycle:
-
-1. **Object Creation**: Create one Request/Response pair per HTTP request
-2. **Object Reuse**: Reuse the same objects throughout the request lifecycle
-3. **Object Storage**: Store objects in a way that allows retrieval by native request/response
-4. **Object Cleanup**: Remove objects after request processing to prevent memory leaks
-
-```typescript
-private requests = new Map<NativeRequest, Request>();
-private responses = new Map<NativeResponse, Response>();
-
-private getRequest(nativeReq: NativeRequest): Request {
-  let request = this.requests.get(nativeReq);
-  if (!request) {
-    request = new Request(nativeReq);
-    this.requests.set(nativeReq, request);
-  }
-  return request;
-}
-
-private removeRequest(nativeReq: NativeRequest) {
-  this.requests.delete(nativeReq);
-}
-```
-
-#### Error Handling Strategies
-
-Adapters should implement comprehensive error handling:
-
-1. **Controller Errors**: Catch and convert to HTTP error responses
-2. **Middleware Errors**: Pass to error-handling middlewares or convert to HTTP responses
-3. **System Errors**: Log and send generic 500 responses
-4. **Response State**: Never modify finished responses
 
 #### Complete Request and Response API
 
 ##### AbstractRequest Interface
 
-The `AbstractRequest` class provides access to HTTP request data and must be implemented by all adapters. Here's the complete API organized by functionality:
+The `AbstractRequest` class provides access to HTTP request data. Here's the complete API organized by functionality:
 
 ###### Basic Request Information
 
@@ -728,7 +596,7 @@ The `AbstractRequest` class provides access to HTTP request data and must be imp
 |--------|-------------|-------------|
 | `getQuery<Q = Params>()` | `Q` | Returns query string parameters as an object |
 | `getParams<P = Params>()` | `P` | Returns path parameters extracted from route (e.g., {id: "123"}) |
-| `getBody<B = any>()` | `B` | Returns the parsed request body |
+| `getBody<B = any>()` | `B` | Returns the request body, once a middleware has parsed it and set it (`undefined` until then) |
 | `setBody<B>(body: B)` | `this` | Sets the request body (useful in middlewares) |
 | `getCookies()` | `{ [key: string]: string }` | Returns request cookies as key-value pairs |
 | `getSignedCookies()` | `Params` | Returns cryptographically signed cookies |
@@ -792,7 +660,7 @@ The `AbstractRequest` class provides access to HTTP request data and must be imp
 
 | Method | Return Type | Description |
 |--------|-------------|-------------|
-| `getNativeRequest<N = any>()` | `N` | Returns the underlying native request object |
+| `getNativeRequest()` | `IncomingMessage` | Returns the underlying native request object (the adapter's own subclass of the Node.js one) |
 
 ##### AbstractResponse Interface
 
@@ -803,7 +671,7 @@ The `AbstractResponse` class provides methods to build and send HTTP responses. 
 | Method | Return Type | Description |
 |--------|-------------|-------------|
 | `setStatus(status: number)` | `this` | Sets the HTTP status code |
-| `getStatus()` | `number` | Gets the current status code |
+| `getStatus()` | `number` | Gets the current status code, whoever set it |
 | `setHeader(name: string, value: string)` | `this` | Sets a response header |
 | `getHeader(name: string)` | `string \| number \| string[] \| undefined` | Gets a header value |
 | `removeHeader(name: string)` | `this` | Removes a response header |
@@ -814,9 +682,9 @@ The `AbstractResponse` class provides methods to build and send HTTP responses. 
 
 | Method | Return Type | Description |
 |--------|-------------|-------------|
-| `setBody<B>(body: B)` | `this` | Sets the response body (object, string, or buffer) |
+| `setBody<B>(body: B)` | `this` | Keeps the body (object, string, or buffer) to send when the response ends: it can still be read and replaced |
 | `getBody<B = any>()` | `B \| undefined` | Gets the current response body |
-| `send(body: string \| Buffer \| object)` | `this` | Sends the response body and ends the response |
+| `send(body: string \| Buffer \| object)` | `this` | Sends the body at once and ends the response. Throws a `BodyAlreadySetError` when a body was set with `setBody` |
 
 ###### Cookies
 
@@ -832,7 +700,7 @@ interface CookieOptions {
   encode?: (value: string) => string;  // Custom encoding function
   expires?: Date;           // Expiration date
   httpOnly?: boolean;       // HTTP-only flag (prevents client-side access)
-  maxAge?: number;          // Maximum age in milliseconds
+  maxAge?: number;          // Maximum age in milliseconds, whatever the adapter
   path?: string;            // Cookie path
   secure?: boolean;         // Secure flag (HTTPS only)
   signed?: boolean;         // Signed cookie flag
@@ -844,8 +712,8 @@ interface CookieOptions {
 
 | Method | Return Type | Description |
 |--------|-------------|-------------|
-| `end()` | `void` | Ends the response (sends to client) |
-| `redirect(url: string, code?: number)` | `this` | Sends a redirect response |
+| `end()` | `void` | Sends the body set with `setBody`, if any, and ends the response. Does nothing on a finished response |
+| `redirect(url: string, code?: number)` | `this` | Answers at once with a redirection; permanent (`301`) unless a code is given |
 | `addAttachment(filename?: string)` | `this` | Sets Content-Disposition header for file download |
 
 ###### Response State
@@ -876,7 +744,7 @@ interface CookieOptions {
 
 | Method | Return Type | Description |
 |--------|-------------|-------------|
-| `getNativeResponse<N = any>()` | `N` | Returns the underlying native response object |
+| `getNativeResponse()` | `ServerResponse` | Returns the underlying native response object (the adapter's own subclass of the Node.js one) |
 
 ##### Usage Examples
 

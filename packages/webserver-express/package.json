@@ -55,12 +55,11 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
     "@alliage/webserver": "workspace:^",
+    "@alliage/webserver-sandbox": "workspace:^",
     "@types/express": "^5.0.2",
-    "axios": "^1.9.0",
-    "body-parser": "^2.2.0",
-    "express": "^5.1.0",
-    "get-port": "^7.1.0"
+    "express": "^5.1.0"
   },
   "dependencies": {
     "zod": "^4.6.7"

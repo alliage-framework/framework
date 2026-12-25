@@ -84,6 +84,8 @@ its `Related` links:
 | Changing the application templates | [update-templates](.agents/skills/update-templates/SKILL.md) |
 | Publishing packages | [release-packages](.agents/skills/release-packages/SKILL.md) |
 | New or changed website page | [add-website-page](.agents/skills/add-website-page/SKILL.md) |
+| New webserver adapter | [add-webserver-adapter](.agents/skills/add-webserver-adapter/SKILL.md) |
+| What happens to an HTTP request? | [web/request-pipeline.md](.agents/context/web/request-pipeline.md) |
 | Where does this code go? | [architecture/packages.md](.agents/context/architecture/packages.md) |
 | How does a module work? | [modules/module-anatomy.md](.agents/context/modules/module-anatomy.md) |
 | What runs when, at startup? | [modules/lifecycle-events.md](.agents/context/modules/lifecycle-events.md) |

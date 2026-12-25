@@ -1,14 +1,16 @@
 ---
 name: web-webserver
-description: 'The webserver module: abstractions only, the web process, controllers and route decorators, middlewares and their ordering, the adapter contract and its events, and what a change ripples into.'
+description: 'The webserver module: the web process and the HTTP server it owns, controllers and route decorators, middlewares and their ordering, the adapter contract and what stays out of it, the base request and response, and what a change ripples into.'
 ---
 
 # Webserver
 
-`packages/webserver` defines what an HTTP server *is* in Alliage and starts
-none. Listening on a port is an **adapter**'s job;
-[`webserver-express`](/.agents/context/web/express-adapter.md) is the only one.
-Public API: `packages/webserver/README.md`.
+`packages/webserver` defines what an HTTP server *is* in Alliage, owns the
+server and runs every request through
+[one pipeline](/.agents/context/web/request-pipeline.md). What it cannot do
+is read HTTP: matching a route and wrapping the native request and response is
+an **adapter**'s job; [`webserver-express`](/.agents/context/web/express-adapter.md)
+is the only one. Public API: `packages/webserver/README.md`.
 
 ## The pieces
 
@@ -16,9 +18,9 @@ Public API: `packages/webserver/README.md`.
 |---|---|
 | `AbstractController` | holds routes (`addRoute`, `getRoutes`) filled by the decorators |
 | `@Get` / `@Post` / `@Put` / `@Delete` / `@Head` / `@Options` / `@Connect` / `@Trace` | method decorators registering a route on the instance |
-| `AbstractMiddleware` | `getRequestPhase()` (`PRE_CONTROLLER` or `POST_CONTROLLER`), `apply(context, error?)`, `applyBefore()` / `applyAfter()` |
-| `AbstractRequest` / `AbstractResponse` | adapter-independent request and response |
-| `AbstractAdapter` | `initialize({ controllers, middlewares, options })`, `start`, `stop`, `getNativeServer` |
+| `AbstractMiddleware` | `getRequestPhase()` (`PRE_CONTROLLER` or `POST_CONTROLLER`), `apply(context, error?)`, `applyBefore()` / `applyAfter()`, `handlesErrors()` |
+| `AbstractRequest` / `AbstractResponse` | request and response over Node's own, completed by the adapter |
+| `AbstractAdapter` | `getName()`, `createRequestListener({ routes, fallback })` |
 | `WebProcess` | the `web` [process](/.agents/context/modules/processes.md) |
 
 The module itself only loads `config/webserver.yaml` (`port`, `host`,
@@ -34,17 +36,79 @@ application; being one is a matter of extending the class
 ## The web process
 
 `alliage-scripts run web [port]` — the port argument defaults to the config.
-It sorts the middlewares, calls `adapter.initialize`, emits
-`SERVER_INITIALIZED`, awaits `adapter.start`, emits `SERVER_STARTED`, writes
+It sorts the middlewares, builds the handlers of the
+[pipeline](/.agents/context/web/request-pipeline.md), asks the adapter for a
+request listener, **creates the server itself** (`http` or `https` from the
+config), emits `SERVER_INITIALIZED` (the server exists, not listening yet),
+listens, emits `SERVER_STARTED`, writes
 
 ```text
 Webserver started - Listening on: <port>
 ```
 
-and waits to be shut down; `terminate()` stops the adapter and emits
+and waits to be shut down; `terminate()` closes the server and emits
 `SERVER_STOPPED`. **That stdout line is a contract**:
 [`webserver-sandbox`](/.agents/context/sandbox/webserver-sandbox.md) waits for
 it to know the server is up.
+
+The server lives here and not in the adapter because TLS, listening and
+closing are the same for every HTTP library built on `node:http`: each adapter
+would rewrite them, and get shutdown or a listen error slightly differently.
+
+## The adapter contract
+
+`src/adapter/interface.ts`. An adapter is deliberately left with nothing it
+can get subtly wrong:
+
+- `getName()` — a constant. It reaches every action (third argument), every
+  `Context` and every event, so it must not carry the version of the library:
+  whoever compares it would break on an upgrade.
+- `createRequestListener({ routes, fallback })` — returns a `node:http`
+  request listener (or a promise of one, for a library that initializes
+  asynchronously). Each request must be given **exactly once** to the `handle`
+  of the **first** matching route, in the order of `routes`, or to `fallback`;
+  with a request and a response created for it. The handlers never reject.
+
+What is **not** the adapter's: the events, the middlewares, the phases, the
+errors, the 404, ending the response, the server. All of that used to be
+spelled out in prose for adapter authors and re-implemented by each adapter;
+an adapter that got one detail wrong silently broke the modules listening to
+the events (`rest-api` is built entirely on them). Keep it that way: a new
+need of the pipeline is met in `src/process/pipeline.ts`, not by a new duty of
+the adapter.
+
+Route paths: literal segments and `:name` parameters are the portable
+grammar, decoded into `request.getParams()`. Anything else is passed as it is
+and means what the adapter's library says.
+
+The contract is `node:http` only, on purpose: `getNativeRequest()` is an
+`IncomingMessage`, the server an `http.Server`. A runtime that is not built on
+it (uWebSockets, a fetch-style server) is out of reach.
+
+What an adapter must do is pinned by executable cases, not by this text: the
+[conformance cases](/.agents/context/sandbox/webserver-sandbox.md#adapter-conformance-cases).
+
+## Request and response
+
+`src/network/`. `AbstractRequest` and `AbstractResponse` take the native
+request and response and implement **what Node settles by itself** (method,
+URL, path, headers, status, body, streams, extra payload). What needs a policy
+or a library stays abstract: parameters, query, what depends on proxies
+(protocol, host, IPs), cookies, freshness, content negotiation; and on the
+response `sendBody()` (how a body is serialized and sent), `redirect()`,
+cookies and attachments. Nothing here adds a dependency to do it for the
+adapter.
+
+The semantics an adapter used to define by accident are fixed in the base
+classes:
+
+- `setBody()` only keeps the body; `end()` sends it. `send()` sends at once
+  and throws `BodyAlreadySetError` when a body was set. "Set" means
+  `!== undefined`: `''`, `0`, `false` and `null` are bodies.
+- `getStatus()` reads the native `statusCode`, so it is right whoever set it
+  (a native middleware included).
+- `getBody()` of a request is `undefined` until a middleware set it: parsing
+  is never the adapter's job.
 
 ## Route decorators
 
@@ -58,40 +122,47 @@ there is no `context` and they throw
 
 Within a phase, order comes from `applyBefore()` / `applyAfter()`, which return
 middleware **classes**; the web process orders the list with them before
-handing it to the adapter. It is a dependency order (each middleware after
+building the pipeline. It is a dependency order (each middleware after
 everything that must precede it), not an `Array.prototype.sort` with a
 comparator: constraints only relate some pairs, and a comparator answering
 "equal" for the others ignored a constraint as soon as an unrelated middleware
 sat between the two. Circular constraints are an error at startup. Middlewares
 that declare nothing keep their relative order from the container, which is
-not something to rely on. A middleware
-whose `apply` declares the second parameter (`error`) is an error handler.
+not something to rely on.
+
+A middleware is an error middleware when `handlesErrors()` returns `true`. It
+is declared, not guessed from the number of parameters of `apply`: that count
+changes with a default value, a rest parameter or a wrapper, and every adapter
+had to sniff it.
 
 ## Adapter events
 
 The adapter events (`src/adapter/events.ts`, one class each: `AdapterPreRequestEvent`…)
-are **defined here and emitted by the adapter**: `PRE_REQUEST`,
-`PRE_CONTROLLER`, `POST_CONTROLLER`, `NOT_FOUND`, `POST_REQUEST`, and the
-three `SERVER_*` events from the web process. `PRE_CONTROLLER` is writable (the arguments passed to the action);
-`POST_CONTROLLER` carries the action's returned value. `rest-api` is built
-entirely on them. An adapter that skips one silently breaks the modules
-listening to it.
+are **defined and emitted here**, by the pipeline: `PRE_REQUEST`,
+`PRE_CONTROLLER`, `POST_CONTROLLER`, `NOT_FOUND`, `POST_REQUEST`; and the
+three `SERVER_*` events by the web process. `PRE_CONTROLLER` is writable (the
+arguments passed to the action); `POST_CONTROLLER` carries the action's
+returned value. `rest-api` is built entirely on them. They keep "adapter" in
+their names, which are public.
 
 ## What a change ripples into
 
-`webserver-express` implements these abstractions, `webserver-sandbox` drives
-the process, `rest-api` registers its routes with `addRoute` and listens to
-the events, the `web` and `rest` templates and two website tutorials use the
-public API. The three `webserver*` packages are released together
+`webserver-express` implements the adapter contract, `webserver-sandbox`
+drives the process and holds the conformance cases, `rest-api` registers its
+routes with `addRoute` and listens to the events, the `web` and `rest`
+templates and two website tutorials use the public API. The three `webserver*`
+packages are released together
 ([release groups](/.agents/context/project/releasing.md#release-groups)); their
 cross-package tests are in `integration-tests/web`.
+
+A change of the adapter contract is not done until a conformance case pins it.
 
 Some unit tests import `@alliage/webserver` by name; `vitest.config.ts`
 aliases it to `src/index.ts`.
 
 ## Related
 
+- [web/request-pipeline.md](/.agents/context/web/request-pipeline.md)
 - [web/express-adapter.md](/.agents/context/web/express-adapter.md)
 - [web/rest-api.md](/.agents/context/web/rest-api.md)
-- [modules/processes.md](/.agents/context/modules/processes.md)
 - [sandbox/webserver-sandbox.md](/.agents/context/sandbox/webserver-sandbox.md)

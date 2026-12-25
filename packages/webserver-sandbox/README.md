@@ -9,6 +9,7 @@ Tool to perform integration tests on Alliage webserver applications.
 - Start and stop webserver instances in isolated sandbox environments
 - Make HTTP requests to the server
 - Perform end-to-end integration tests on web applications
+- Check that a webserver adapter does what the webserver module expects from it ([adapter conformance](#adapter-conformance))
 
 ## Installation
 
@@ -158,3 +159,30 @@ Returns the base URL of the running webserver (e.g., `http://localhost:3000`).
 ##### `isRunning(): boolean`
 
 Returns `true` if the webserver is currently running, `false` otherwise.
+
+## Adapter conformance
+
+For the authors of a [webserver adapter](../webserver#custom-adapters). `adapterConformanceCases` is the list of what the webserver module expects from any adapter, each case being a `name` and a `run` function. A case builds a request listener with the adapter, serves it on a free port, sends real HTTP requests to it, and rejects with an `AssertionError` saying what the adapter got wrong.
+
+Run every case in the tests of the adapter — the cases need no sandbox and no application:
+
+```typescript
+import { it } from 'vitest';
+import { adapterConformanceCases } from '@alliage/webserver-sandbox';
+
+import { CustomAdapter } from '../adapter.js';
+
+it.each(adapterConformanceCases)('$name', ({ run }) => run(() => new CustomAdapter()));
+```
+
+They do not depend on a test runner: `run` returns a promise, which any runner can await.
+
+What the cases cover:
+
+| | |
+|---|---|
+| **Routing** | each request goes to the first route matching its method and path, once; the requests that match no route go to the fallback, unanswered; the `:name` parameters are decoded |
+| **Request** | method, URL, path, headers, protocol, host name, query string; the body is left unread in the stream and kept once set; extra payload |
+| **Response** | status, headers and body sent when the response ends; objects sent as JSON, strings and buffers as they are; `send()`; redirections; cookies set and cleared |
+
+Not covered, because the answer belongs to the HTTP library and to its settings: content negotiation, request cookies, freshness, proxies, attachments.

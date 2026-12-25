@@ -64,7 +64,9 @@ settings:
 
 The `settings` object accepts any valid Express.js application settings.
 
-The `env` setting follows the environment the application runs in (`--env`): `development` in the `development` environment, `production` in every other one. In `production`, an error that no middleware handles is answered with a bare `500 Internal Server Error`; in `development`, Express adds the stack trace to the response. Set `env` here only to override that.
+The `env` setting follows the environment the application runs in (`--env`): `development` in the `development` environment, `production` in every other one. It only matters for the few requests Express refuses by itself, before any route or middleware — a URL it cannot decode, for instance: in `development`, Express adds the stack trace to its response. Set `env` here only to override that.
+
+The errors of your actions and middlewares never reach Express: the webserver module [handles them](../webserver#error-middlewares) the same way with every adapter.
 
 Common settings include:
 
@@ -198,6 +200,8 @@ Returns an `AbstractMiddleware` instance that can be registered with the Alliage
 
 - When the Express middleware calls `next(error)` — which is how authentication, CSRF or body-size middlewares refuse a request — the error is thrown in the pipeline: the controller does not run, and the error goes to your error middlewares, like an error thrown by any other middleware.
 - When it answers by itself without calling `next` (a rate limiter returning `429`, `cors` answering a preflight request), the request ends there: the remaining middlewares, the controller and the `POST_REQUEST` event are skipped.
+- An Express **error** middleware — a function taking 4 arguments, `(error, req, res, next)` — becomes an [error middleware](../webserver#error-middlewares): it is only applied after an error, and receives it.
+- The route is matched before the middlewares are applied ([the request pipeline](../webserver#the-request-pipeline)). A middleware that rewrites the URL or the method of the request (`method-override`...) therefore does not change which action runs.
 
 #### Usage Patterns
 

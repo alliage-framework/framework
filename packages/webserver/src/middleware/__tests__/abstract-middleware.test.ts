@@ -22,5 +22,11 @@ describe('webserver/middleware', () => {
         expect(middleware.applyAfter()).toEqual([]);
       });
     });
+
+    describe('#handlesErrors', () => {
+      it('should not be an error middleware by default', () => {
+        expect(middleware.handlesErrors()).toBe(false);
+      });
+    });
   });
 });

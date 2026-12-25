@@ -5,13 +5,30 @@ import { HTTP_METHOD, Params } from './http.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+/**
+ * What `http.IncomingMessage` settles by itself is implemented here; an adapter implements
+ * what depends on its engine: parameters, query, proxies, cookies, content negotiation
+ */
 export abstract class AbstractRequest<P = Params, Q = Params, B = any> {
-  // Express Request
+  private body?: B;
+
+  private extraPayload: Record<string, unknown> = {};
+
+  constructor(protected nativeRequest: IncomingMessage) {}
+
   abstract getBaseUrl(): string;
 
-  abstract getBody(): B;
+  /**
+   * Undefined until a middleware has parsed the body and set it
+   */
+  getBody(): B {
+    return this.body as B;
+  }
 
-  abstract setBody(body: B): this;
+  setBody(body: B) {
+    this.body = body;
+    return this;
+  }
 
   abstract getCookies(): { [key: string]: string };
 
@@ -23,27 +40,39 @@ export abstract class AbstractRequest<P = Params, Q = Params, B = any> {
 
   abstract getIPs(): string[];
 
-  abstract getMethod(): HTTP_METHOD;
+  getMethod() {
+    return this.nativeRequest.method as HTTP_METHOD;
+  }
 
-  abstract getOriginalUrl(): string;
+  getOriginalUrl() {
+    return this.nativeRequest.url as string;
+  }
 
   abstract getParams(): P;
 
-  abstract getPath(): string;
+  getPath() {
+    return this.getOriginalUrl().split('?')[0];
+  }
 
   abstract getProtocol(): string;
 
   abstract getQuery(): Q;
 
-  abstract isSecure(): boolean;
+  isSecure() {
+    return this.getProtocol() === 'https';
+  }
 
   abstract getSignedCookies(): Params;
 
-  abstract isStale(): boolean;
+  isStale() {
+    return !this.isFresh();
+  }
 
   abstract getSubdomains(): string[];
 
-  abstract isXHR(): boolean;
+  isXHR() {
+    return this.getHeader('X-Requested-With')?.toLowerCase() === 'xmlhttprequest';
+  }
 
   abstract accepts(accept: string | string[]): false | string;
 
@@ -61,37 +90,65 @@ export abstract class AbstractRequest<P = Params, Q = Params, B = any> {
 
   abstract acceptsLanguages(): string[];
 
-  abstract getHeader(name: string): string | undefined;
+  getHeader(name: string) {
+    return this.nativeRequest.headers[name.toLowerCase()] as string | undefined;
+  }
 
-  abstract getHeaders(): IncomingHttpHeaders;
+  getHeaders(): IncomingHttpHeaders {
+    return this.nativeRequest.headers;
+  }
 
   abstract is(type: string | string[]): string | false | null;
 
-  // Http.IncomingMessage
-  abstract isAborted(): boolean;
+  isAborted() {
+    return this.nativeRequest.aborted;
+  }
 
-  abstract isComplete(): boolean;
+  isComplete() {
+    return this.nativeRequest.complete;
+  }
 
-  abstract destroy(error?: Error): this;
+  destroy(error?: Error) {
+    this.nativeRequest.destroy(error);
+    return this;
+  }
 
-  abstract getHttpVersion(): string;
+  getHttpVersion() {
+    return this.nativeRequest.httpVersion;
+  }
 
-  abstract getSocket(): Duplex;
+  getSocket(): Duplex {
+    return this.nativeRequest.socket;
+  }
 
-  abstract getTrailers(): NodeJS.Dict<string>;
+  getTrailers() {
+    return this.nativeRequest.trailers;
+  }
 
-   
-  abstract onClose(callback: () => any): this;
+  onClose(callback: () => any) {
+    this.nativeRequest.on('close', callback);
+    return this;
+  }
 
-   
-  abstract onAborted(callback: () => any): this;
+  onAborted(callback: () => any) {
+    this.nativeRequest.on('aborted', callback);
+    return this;
+  }
 
-  abstract getReadableStream(): Readable;
+  getReadableStream(): Readable {
+    return this.nativeRequest;
+  }
 
-   
-  abstract getExtraPayload<T = any>(name: string): T;
+  getExtraPayload<T = any>(name: string) {
+    return this.extraPayload[name] as T;
+  }
 
-  abstract setExtraPayload<T>(name: string, value: T): this;
+  setExtraPayload<T>(name: string, value: T) {
+    this.extraPayload[name] = value;
+    return this;
+  }
 
-  abstract getNativeRequest(): IncomingMessage;
+  getNativeRequest() {
+    return this.nativeRequest;
+  }
 }
