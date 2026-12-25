@@ -10,6 +10,7 @@ import {
   on,
 } from '@alliage/lifecycle';
 import { ServiceContainer } from '@alliage/di';
+import { LoggerFactory } from '@alliage/logger';
 
 import EventsListenerLoaderModule from '..';
 import { AbstractEventsListener } from '../events-listener';
@@ -27,15 +28,16 @@ describe('events-listener-loader', () => {
     });
 
     describe('#handlePostInit', () => {
-      const serviceContainer = new ServiceContainer();
       const eventManager = new EventManager();
 
-      serviceContainer.addService('event_manager', eventManager);
+      const loggers = new LoggerFactory();
+      const log = vi.spyOn(loggers, 'log');
 
       const onMock = vi.spyOn(eventManager, 'on');
 
       afterEach(() => {
         onMock.mockReset();
+        log.mockClear();
       });
 
       class EL1 extends AbstractEventsListener {
@@ -70,6 +72,7 @@ describe('events-listener-loader', () => {
       const handlePostInit = (services: Record<string, new () => AbstractEventsListener>) => {
         const serviceContainer = new ServiceContainer();
         serviceContainer.addService('event_manager', eventManager);
+        serviceContainer.addService('logger_factory', loggers);
         Object.entries(services).forEach(([name, service]) =>
           serviceContainer.registerService(name, service),
         );
@@ -93,6 +96,25 @@ describe('events-listener-loader', () => {
             ...serviceContainer.getInstanceOf(EL2).bindings,
           ].map((binding) => [binding]),
         );
+        expect(log.mock.calls).toEqual([
+          [
+            'debug',
+            'events-listener-loader',
+            'Listener subscribed',
+            undefined,
+            { listener: 'EL1', events: ['@lifecycle/RUN_EVENTS/POST_RUN'] },
+          ],
+          [
+            'debug',
+            'events-listener-loader',
+            'Listener subscribed',
+            undefined,
+            {
+              listener: 'EL2',
+              events: ['@lifecycle/RUN_EVENTS/PRE_RUN', '@lifecycle/RUN_EVENTS/POST_RUN'],
+            },
+          ],
+        ]);
       });
 
       it('should throw an error if an events listener subscribes to an init event', () => {

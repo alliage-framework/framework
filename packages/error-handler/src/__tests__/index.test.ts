@@ -1,5 +1,7 @@
 import chalk from 'chalk';
+import { ServiceContainer } from '@alliage/di';
 import { Arguments, PrimitiveContainer } from '@alliage/framework';
+import { LoggerFactory } from '@alliage/logger';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, MockInstance } from 'vitest';
 import ErrorHandlerModule from '..';
 
@@ -23,12 +25,13 @@ describe('error-handler', () => {
       }
 
       let consoleErrorMock: MockInstance;
+      const serviceContainer = new ServiceContainer();
 
       beforeAll(async () => {
         await module.handleInit(
           Arguments.create(),
           'test',
-          new PrimitiveContainer({ is_main_script: true }),
+          new PrimitiveContainer({ is_main_script: true, service_container: serviceContainer }),
         );
       });
 
@@ -114,10 +117,15 @@ describe('error-handler', () => {
         expect(consoleErrorMock).toHaveBeenNthCalledWith(7, expect.anything());
       });
 
-      it('should not display anything if the error is not an instance of "Error"', () => {
-        process.emit('uncaughtException', ('error' as unknown) as Error);
+      it('should display what was thrown if it is not an instance of "Error"', () => {
+        process.emit('uncaughtException', ({ reason: 'thrown' } as unknown) as Error);
 
-        expect(consoleErrorMock).not.toHaveBeenCalled();
+        expect(consoleErrorMock).toBeCalledTimes(2);
+        expect(consoleErrorMock).toHaveBeenNthCalledWith(
+          1,
+          chalk.white.bgRed('An uncaught value was thrown:'),
+        );
+        expect(consoleErrorMock).toHaveBeenNthCalledWith(2, { reason: 'thrown' });
       });
 
       it('should display a generic name if the Error has no constructor', () => {
@@ -160,6 +168,55 @@ describe('error-handler', () => {
           1,
           chalk.white.bgRed(`${chalk.underline.bold('Error')}: An unknown error occured`),
         );
+      });
+
+      describe('with a logger', () => {
+        const loggers = new LoggerFactory();
+        const log = vi.spyOn(loggers, 'log');
+        const error = new DummyError('A dummy error occured');
+        const configure = (level: 'info' | 'silent') =>
+          loggers.configure({ level, scopes: {}, fields: {}, redact: [], transports: [] }, [], []);
+
+        beforeAll(() => {
+          serviceContainer.addService('logger_factory', loggers);
+        });
+
+        afterEach(() => {
+          log.mockClear();
+        });
+
+        it('should display the error as long as the logger is not configured', () => {
+          process.emit('uncaughtException', error);
+
+          expect(consoleErrorMock).toBeCalledTimes(7);
+          expect(log).not.toHaveBeenCalled();
+          expect(process.exitCode).toEqual(1);
+        });
+
+        it.each([
+          ['unhandled exception', () => process.emit('uncaughtException', error)],
+          ['unhandled rejection', () => process.emit('unhandledRejection', error, Promise.resolve())],
+        ])('should log the error once the logger is configured in case of %s', (_, emit) => {
+          configure('info');
+
+          emit();
+
+          expect(log.mock.calls).toEqual([
+            ['fatal', 'error-handler', 'Uncaught error', undefined, { error }],
+          ]);
+          expect(consoleErrorMock).not.toHaveBeenCalled();
+          expect(process.exitCode).toEqual(1);
+        });
+
+        it('should display the error when the logger would drop it', () => {
+          configure('silent');
+
+          process.emit('uncaughtException', error);
+
+          expect(consoleErrorMock).toBeCalledTimes(7);
+          expect(log).not.toHaveBeenCalled();
+          expect(process.exitCode).toEqual(1);
+        });
       });
 
       it('should not listen to errors if the script is a subscript', async () => {

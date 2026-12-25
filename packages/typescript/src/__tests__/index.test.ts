@@ -139,7 +139,9 @@ describe('typescript-module', () => {
       });
 
       it('should exit with an error if the command failed', async () => {
-        spawnMock.mockReturnValue({ error: new Error() } as SpawnSyncReturns<Buffer>);
+        const error = new Error('spawn ENOENT');
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        spawnMock.mockReturnValue({ error } as SpawnSyncReturns<Buffer>);
 
         const args = Arguments.create({ script: 'run' }, ['--use-typescript']);
         await module.onInit(args, 'test', primitiveContainer);
@@ -153,7 +155,10 @@ describe('typescript-module', () => {
             }),
           }),
         );
+        // Said, since nothing else would tell why the command did not run
+        expect(consoleErrorSpy).toHaveBeenCalledWith(error);
         expect(process.exit).toHaveBeenCalledWith(1);
+        consoleErrorSpy.mockRestore();
       });
 
       it('should exit with the status of the command', async () => {

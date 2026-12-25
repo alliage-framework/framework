@@ -81,6 +81,10 @@ They drive a real application through
 - The core suite asserts on the plain text of the commands' output; Nx forces
   colors (`FORCE_COLOR`), so its Vitest config sets `FORCE_COLOR=0`. Keep that
   when adding assertions on output.
+- **The logger is silent in every suite** unless a test sets `LOG_LEVEL`,
+  for the same reason; a scenario must register it and have a
+  `config/logger.yaml`
+  ([how](/.agents/context/modules/logging.md#tests)).
 - A module used by a scenario must be a `devDependency` of the suite (the
   package for the in-package suites): the sandbox links the suite's
   `node_modules`, and pnpm only puts declared dependencies there.

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Arguments } from '@alliage/framework';
 import { ServiceContainer, instanceOf } from '@alliage/di';
+import { LoggerFactory } from '@alliage/logger';
 import { BuildEvent, EventManager } from '@alliage/lifecycle';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
@@ -61,7 +62,10 @@ describe('builder', () => {
 
       const eventManager = new EventManager();
       const serviceContainer = new ServiceContainer();
+      const loggers = new LoggerFactory();
+      const log = vi.spyOn(loggers, 'log');
       serviceContainer.addService('event_manager', eventManager);
+      serviceContainer.addService('logger_factory', loggers);
       serviceContainer.registerService('dummy_task', DummyTask);
       serviceContainer.setParameter(CONFIG_NAME, {
         tasks: [
@@ -203,6 +207,25 @@ describe('builder', () => {
         expect(dummyTaskRunSpy).toHaveBeenCalledTimes(2);
         expect(dummyTaskRunSpy).toHaveBeenNthCalledWith(1, { test: 'test_test' });
         expect(dummyTaskRunSpy).toHaveBeenNthCalledWith(2, { test: 'transformed_test2_test' });
+
+        // Each task is told when it starts and when it is done, with what the listeners changed
+        const task = { task: 'dummy_task', description: 'transformed_dummy_description' };
+        const task2 = { task: 'dummy_task', description: 'dummy_description2' };
+        expect(log.mock.calls).toEqual([
+          ['info', 'builder', 'Task starting', undefined, task],
+          ['info', 'builder', 'Task done', undefined, { ...task, durationMs: expect.any(Number) }],
+          ['info', 'builder', 'Task starting', undefined, task2],
+          ['info', 'builder', 'Task done', undefined, { ...task2, durationMs: expect.any(Number) }],
+        ]);
+      });
+
+      it('should not tell that a task is done when it fails', async () => {
+        const error = new Error('task error');
+        dummyTaskRunSpy.mockRejectedValueOnce(error);
+
+        await expect(module.handleBuild(buildEvent)).rejects.toBe(error);
+
+        expect(log.mock.calls.map(([, , message]) => message)).toEqual(['Task starting']);
       });
 
       it('should raise an error if the params schema is invalid', async () => {
@@ -240,6 +263,7 @@ describe('builder', () => {
       it('should throw an error is a task specified in the config does not exist', async () => {
         const serviceContainerWithoutTask = new ServiceContainer();
         serviceContainerWithoutTask.addService('event_manager', eventManager);
+        serviceContainerWithoutTask.addService('logger_factory', loggers);
         serviceContainerWithoutTask.setParameter(CONFIG_NAME, {
           tasks: [
             {

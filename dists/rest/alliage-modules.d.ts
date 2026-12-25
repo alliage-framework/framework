@@ -4,19 +4,20 @@ import type { ParametersOf, ServicesOf } from '@alliage/di';
 import type Module0 from '@alliage/module-installer';
 import type Module1 from '@alliage/lifecycle';
 import type Module2 from '@alliage/di';
-import type Module3 from '@alliage/error-handler';
-import type Module4 from '@alliage/config-loader';
-import type Module5 from '@alliage/service-loader';
-import type Module6 from '@alliage/process-manager';
-import type Module7 from '@alliage/builder';
-import type Module8 from '@alliage/parameters-loader';
-import type Module9 from '@alliage/events-listener-loader';
-import type Module10 from '@alliage/typescript';
-import type Module11 from '@alliage/webserver';
-import type Module12 from '@alliage/webserver-express';
-import type Module13 from '@alliage/rest-api';
+import type Module3 from '@alliage/config-loader';
+import type Module4 from '@alliage/logger';
+import type Module5 from '@alliage/error-handler';
+import type Module6 from '@alliage/service-loader';
+import type Module7 from '@alliage/process-manager';
+import type Module8 from '@alliage/builder';
+import type Module9 from '@alliage/parameters-loader';
+import type Module10 from '@alliage/events-listener-loader';
+import type Module11 from '@alliage/typescript';
+import type Module12 from '@alliage/webserver';
+import type Module13 from '@alliage/webserver-express';
+import type Module14 from '@alliage/rest-api';
 
 declare module '@alliage/di' {
-  interface ServiceRegistry extends ServicesOf<Module0>, ServicesOf<Module1>, ServicesOf<Module2>, ServicesOf<Module3>, ServicesOf<Module4>, ServicesOf<Module5>, ServicesOf<Module6>, ServicesOf<Module7>, ServicesOf<Module8>, ServicesOf<Module9>, ServicesOf<Module10>, ServicesOf<Module11>, ServicesOf<Module12>, ServicesOf<Module13> {}
-  interface ParameterRegistry extends ParametersOf<Module0>, ParametersOf<Module1>, ParametersOf<Module2>, ParametersOf<Module3>, ParametersOf<Module4>, ParametersOf<Module5>, ParametersOf<Module6>, ParametersOf<Module7>, ParametersOf<Module8>, ParametersOf<Module9>, ParametersOf<Module10>, ParametersOf<Module11>, ParametersOf<Module12>, ParametersOf<Module13> {}
+  interface ServiceRegistry extends ServicesOf<Module0>, ServicesOf<Module1>, ServicesOf<Module2>, ServicesOf<Module3>, ServicesOf<Module4>, ServicesOf<Module5>, ServicesOf<Module6>, ServicesOf<Module7>, ServicesOf<Module8>, ServicesOf<Module9>, ServicesOf<Module10>, ServicesOf<Module11>, ServicesOf<Module12>, ServicesOf<Module13>, ServicesOf<Module14> {}
+  interface ParameterRegistry extends ParametersOf<Module0>, ParametersOf<Module1>, ParametersOf<Module2>, ParametersOf<Module3>, ParametersOf<Module4>, ParametersOf<Module5>, ParametersOf<Module6>, ParametersOf<Module7>, ParametersOf<Module8>, ParametersOf<Module9>, ParametersOf<Module10>, ParametersOf<Module11>, ParametersOf<Module12>, ParametersOf<Module13>, ParametersOf<Module14> {}
 }

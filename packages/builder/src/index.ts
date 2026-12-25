@@ -1,6 +1,7 @@
 import { AbstractLifeCycleAwareModule, BuildEvent, EventManager, on } from '@alliage/lifecycle';
 
 import { defineService, instanceOf } from '@alliage/di';
+import { LoggerFactory } from '@alliage/logger';
 
 import { config as moduleConfig } from './config.js';
 import { AbstractTask, validateParams, UnknownTaskError } from './tasks/index.js';
@@ -23,6 +24,7 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
   handleBuild = async (event: BuildEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
+    const log = serviceContainer.getInstanceOf(LoggerFactory).getLogger('builder');
 
     const beforeAllTasksEvent = await eventManager.emit(
       new BuilderBeforeAllTasksEvent({
@@ -57,9 +59,17 @@ export default class BuilderModule extends AbstractLifeCycleAwareModule {
       const params = beforeTask.getParams();
       const description = beforeTask.getDescription();
 
-      process.stdout.write(`Running task: ${description}...\n`);
+      const startedAt = Date.now();
+      log.info('Task starting', { task: task.getName(), description });
 
+      // A task that fails is not caught: the error ends the build, and tells what failed
       await task.run(params);
+
+      log.info('Task done', {
+        task: task.getName(),
+        description,
+        durationMs: Date.now() - startedAt,
+      });
 
       await eventManager.emit(new BuilderAfterTaskEvent({ task, params, description }));
     }

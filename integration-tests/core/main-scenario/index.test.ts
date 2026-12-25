@@ -52,6 +52,10 @@ describe('Main scenario', () => {
     expect(fs.existsSync(builderConfigFile)).toBe(true);
     expect(fs.readFileSync(builderConfigFile).toString()).toMatchSnapshot();
 
+    expect(readFile('config/logger.yaml')).toEqual(
+      fs.readFileSync(path.resolve(__dirname, '../../../packages/logger/base-files/config.yaml')).toString(),
+    );
+
     const servicesConfigFile = `${sandbox.getPath()}/config/services.yaml`;
     expect(fs.existsSync(servicesConfigFile)).toBe(true);
     expect(fs.readFileSync(servicesConfigFile).toString()).toMatchSnapshot();
@@ -83,6 +87,18 @@ describe('Main scenario', () => {
         envs: [],
         hash: HASH,
       },
+      // Installed as a dependency of the modules that log
+      '@alliage/logger': {
+        module: '@alliage/logger',
+        deps: [
+          '@alliage/config-loader',
+          '@alliage/di',
+          '@alliage/lifecycle',
+          '@alliage/module-installer',
+        ],
+        envs: [],
+        hash: HASH,
+      },
       '@alliage/builder': {
         module: '@alliage/builder',
         deps: [
@@ -90,6 +106,7 @@ describe('Main scenario', () => {
           '@alliage/di',
           '@alliage/lifecycle',
           '@alliage/module-installer',
+          '@alliage/logger',
         ],
         envs: ['development'],
         hash: HASH,
@@ -101,6 +118,7 @@ describe('Main scenario', () => {
           '@alliage/di',
           '@alliage/lifecycle',
           '@alliage/module-installer',
+          '@alliage/logger',
         ],
         envs: [],
         hash: HASH,
@@ -123,18 +141,19 @@ describe('Main scenario', () => {
           '@alliage/di',
           '@alliage/lifecycle',
           '@alliage/service-loader',
+          '@alliage/logger',
         ],
         envs: [],
         hash: HASH,
       },
       '@alliage/events-listener-loader': {
-        deps: ['@alliage/di', '@alliage/lifecycle', '@alliage/service-loader'],
+        deps: ['@alliage/di', '@alliage/lifecycle', '@alliage/service-loader', '@alliage/logger'],
         module: '@alliage/events-listener-loader',
         envs: [],
         hash: HASH,
       },
       '@alliage/error-handler': {
-        deps: [],
+        deps: ['@alliage/di', '@alliage/logger'],
         envs: [],
         hash: HASH,
         module: '@alliage/error-handler',
@@ -182,14 +201,37 @@ tasks:
 `,
     );
 
-    const { waitCompletion, process: childProcess } = sandbox.build(['--env=development']);
-
-    let output = '';
-    childProcess.stdout.on('data', (chunk) => {
-      output += chunk;
+    const { stdout, stderr } = await execute(sandbox, 'build', ['--env=development'], {
+      LOG_LEVEL: 'info',
     });
-    await waitCompletion();
-    expect(output).toEqual('Running task: Test builder...\n');
+
+    // The standard output is left to the tasks; what the build does is logged
+    expect(stdout).toEqual('');
+    expect(
+      stderr
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+        .filter(({ scope }) => scope === 'builder'),
+    ).toEqual([
+      {
+        level: 'info',
+        time: expect.any(String),
+        scope: 'builder',
+        task: 'shell',
+        description: 'Test builder',
+        message: 'Task starting',
+      },
+      {
+        level: 'info',
+        time: expect.any(String),
+        scope: 'builder',
+        task: 'shell',
+        description: 'Test builder',
+        durationMs: expect.any(Number),
+        message: 'Task done',
+      },
+    ]);
 
     const testBuilderFile = `${sandbox.getPath()}/test-builder.txt`;
     expect(fs.existsSync(testBuilderFile)).toBe(true);
@@ -226,10 +268,10 @@ tasks:
     const types = readFile('alliage-modules.d.ts');
 
     for (const module of Object.keys(readModules())) {
-      expect(types).toMatch(new RegExp(`^import type Module\\d from '${module}';$`, 'm'));
+      expect(types).toMatch(new RegExp(`^import type Module\\d+ from '${module}';$`, 'm'));
     }
-    expect(types).toMatch(/^ {2}interface ServiceRegistry extends ServicesOf<Module0>, .*ServicesOf<Module9> \{\}$/m);
-    expect(types).toMatch(/^ {2}interface ParameterRegistry extends ParametersOf<Module0>, .*ParametersOf<Module9> \{\}$/m);
+    expect(types).toMatch(/^ {2}interface ServiceRegistry extends ServicesOf<Module0>, .*ServicesOf<Module10> \{\}$/m);
+    expect(types).toMatch(/^ {2}interface ParameterRegistry extends ParametersOf<Module0>, .*ParametersOf<Module10> \{\}$/m);
   });
 
   it('should not install again a module whose version did not change', async () => {
@@ -315,23 +357,7 @@ tasks:
     expect(readFile('alliage-modules.d.ts')).not.toContain('local-module');
   });
 
-  it('should install the logger, which then tells what the following installations do', async () => {
-    const installation = await install('@alliage/logger');
-
-    expect(installation.exitCode).toEqual(0);
-    // Its own installation is not told: the module is only loaded once it is registered
-    expect(installation.stderr).toEqual('');
-    expect(readFile('config/logger.yaml')).toEqual(
-      fs.readFileSync(path.resolve(__dirname, '../../../packages/logger/base-files/config.yaml')).toString(),
-    );
-    expect(readModules()['@alliage/logger']).toEqual({
-      module: '@alliage/logger',
-      deps: ['@alliage/config-loader', '@alliage/di', '@alliage/lifecycle', '@alliage/module-installer'],
-      envs: [],
-      hash: HASH,
-    });
-    expect(readFile('alliage-modules.d.ts')).toContain("from '@alliage/logger';");
-
+  it('should tell what an installation does', async () => {
     // Installed again: its registration is removed, its configuration file is still there
     const { '@alliage/parameters-loader': _removed, ...modules } = readModules();
     writeModules(modules);

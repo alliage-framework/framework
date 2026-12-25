@@ -8,6 +8,7 @@ Simplify your application architecture with automatic import and registration of
 - [@alliage/lifecycle](../lifecycle) - Application lifecycle management 
 - [@alliage/module-installer](../module-installer) - Module installation utilities
 - [@alliage/config-loader](../config-loader) - Configuration management
+- [@alliage/logger](../logger) - Logging
 
 ## Installation
 
@@ -40,7 +41,8 @@ Otherwise, update your `alliage-modules.json` file by adding:
       "@alliage/lifecycle",
       "@alliage/di",
       "@alliage/module-installer",
-      "@alliage/config-loader"
+      "@alliage/config-loader",
+      "@alliage/logger"
     ],
     "envs": [],
   }
@@ -140,6 +142,18 @@ The `Service` decorator accepts:
 - An array of dependencies (optional)
 
 Once defined, your service will be automatically loaded and registered in the dependency injection container.
+
+## Logs
+
+Under the `service-loader` scope:
+
+| Level | Message | Fields |
+|---|---|---|
+| `debug` | `Service registered` | `name`, `file` |
+| `debug` | `File without a service skipped` | `file` |
+| `info` | `Services loaded` | `files`, `services` |
+
+A file matching the `paths` whose export is not decorated with `@Service` is imported and skipped: the second line is the place to look when a service "does not exist". `Services loaded` is logged at `debug` during an installation. Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
 
 ## Events
 

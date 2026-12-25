@@ -1,10 +1,10 @@
-import { promisify } from 'util';
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi, MockInstance } from 'vitest';
 
 import { Arguments, CommandBuilder } from '@alliage/framework';
 
 import { ServiceContainer } from '@alliage/di';
 import { EventManager, RunEvent } from '@alliage/lifecycle';
+import { LoggerFactory } from '@alliage/logger';
 
 import { AbstractProcess, SignalPayload, SIGNAL } from '../process';
 import ProcessManagerModule from '..';
@@ -16,7 +16,6 @@ import {
 } from '../events';
 import { PostTerminateEvent } from '../events';
 
-const waitForNextTick = promisify(process.nextTick);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const originalListeners = new Map<string | symbol, ((...args: any[]) => void)[]>();
 
@@ -85,8 +84,14 @@ describe('process-manager', () => {
     eventManager.on(PreTerminateEvent, preTerminateHandler);
     eventManager.on(PostTerminateEvent, postTerminateHandler);
 
+    const loggers = new LoggerFactory();
+    const log = vi.spyOn(loggers, 'log');
+    const flush = vi.spyOn(loggers, 'flush');
+    const logged = () => log.mock.calls.map(([level, , message, , fields]) => [level, message, fields]);
+
     serviceContainer.addService('test-process', testProcess);
     serviceContainer.addService('event_manager', eventManager);
+    serviceContainer.addService('logger_factory', loggers);
 
     describe('#getEventHandlers', () => {
       it('should listen to the install event', () => {
@@ -217,6 +222,22 @@ describe('process-manager', () => {
 
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(0);
+
+        expect(log.mock.calls.every(([, scope]) => scope === 'process-manager')).toBe(true);
+        expect(logged()).toEqual([
+          ['info', 'Process starting', { process: 'test-process' }],
+          ['info', 'Process stopping', { process: 'test-process', reason: 'SUCCESS_SHUTDOWN' }],
+          [
+            'info',
+            'Process stopped',
+            { process: 'test-process', exitCode: 0, durationMs: expect.any(Number) },
+          ],
+        ]);
+        // What the logger still holds is written before the process exits
+        expect(flush).toHaveBeenCalledTimes(1);
+        expect(flush.mock.invocationCallOrder[0]).toBeLessThan(
+          (process.exit as unknown as MockInstance).mock.invocationCallOrder[0],
+        );
       });
 
       it('should run the process corresponding to provided name in the arguments and exit with error if the "execute" method returns false', async () => {
@@ -310,7 +331,7 @@ describe('process-manager', () => {
         });
 
         process.emit('SIGINT', 'SIGINT');
-        await waitForNextTick();
+        await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
 
         expect(preTerminateHandler).toHaveBeenCalledTimes(1);
         expect(postTerminateHandler).toHaveBeenCalledTimes(1);
@@ -348,7 +369,7 @@ describe('process-manager', () => {
         });
 
         process.emit('SIGTERM', 'SIGTERM');
-        await waitForNextTick();
+        await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
 
         expect(preTerminateHandler).toHaveBeenCalledTimes(1);
         expect(postTerminateHandler).toHaveBeenCalledTimes(1);
@@ -388,12 +409,21 @@ describe('process-manager', () => {
         });
 
         process.emit('uncaughtException', error);
-        await waitForNextTick();
+        await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
 
         expect(preTerminateHandler).toHaveBeenCalledTimes(1);
         expect(postTerminateHandler).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(1);
+        // Told with the error, should no other module display it
+        expect(logged()).toEqual([
+          [
+            'error',
+            'Process stopping',
+            { process: 'test-process', reason: 'UNCAUGHT_EXCEPTION', error },
+          ],
+          ['info', 'Process stopped', expect.objectContaining({ exitCode: 1 })],
+        ]);
       });
 
       it('should terminate the process in case of unhandledRejection', async () => {
@@ -430,12 +460,17 @@ describe('process-manager', () => {
         });
 
         process.emit('unhandledRejection', error, promise);
-        await waitForNextTick();
+        await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
 
         expect(preTerminateHandler).toHaveBeenCalledTimes(1);
         expect(postTerminateHandler).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(1);
+        expect(logged()[0]).toEqual([
+          'error',
+          'Process stopping',
+          { process: 'test-process', reason: 'UNHANDLED_REJECTION', error },
+        ]);
       });
       it('should terminate the process only once when several signals are received', async () => {
         const runEvent = new RunEvent({
@@ -457,6 +492,15 @@ describe('process-manager', () => {
         expect(terminateSpy).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(0);
+
+        const ignored = 'Signal ignored, the process is already stopping';
+        expect(logged()).toEqual([
+          ['info', 'Process starting', { process: 'test-process' }],
+          ['info', 'Process stopping', { process: 'test-process', reason: 'SIGTERM' }],
+          ['debug', ignored, { process: 'test-process', reason: 'SIGTERM' }],
+          ['debug', ignored, { process: 'test-process', reason: 'UNCAUGHT_EXCEPTION' }],
+          ['info', 'Process stopped', expect.objectContaining({ exitCode: 0 })],
+        ]);
       });
 
       it('should exit with an error when the termination fails', async () => {
@@ -475,10 +519,39 @@ describe('process-manager', () => {
         process.emit('SIGTERM', 'SIGTERM');
         await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
 
-        expect(consoleErrorSpy).toHaveBeenCalledWith(error);
+        expect(consoleErrorSpy).not.toHaveBeenCalled();
+        expect(logged().slice(2)).toEqual([
+          ['error', 'Process termination failed', { process: 'test-process', error }],
+          ['info', 'Process stopped', expect.objectContaining({ exitCode: 1 })],
+        ]);
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(1);
         consoleErrorSpy.mockRestore();
+      });
+
+      it('should print the error of a termination that fails when the logger would drop it', async () => {
+        const error = new Error('termination error');
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        loggers.setLevel('silent');
+        executeSpy.mockImplementationOnce(() => new Promise(() => undefined));
+        terminateSpy.mockRejectedValueOnce(error);
+        module.handleRun(
+          new RunEvent({
+            serviceContainer,
+            arguments: Arguments.create({}, ['test-process', 'test-argument-value']),
+            env: 'test',
+          }),
+        );
+        await vi.waitFor(() => expect(executeSpy).toHaveBeenCalled());
+
+        process.emit('SIGTERM', 'SIGTERM');
+        await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
+
+        expect(consoleErrorSpy).toHaveBeenCalledWith(error);
+        expect(logged().map(([, message]) => message)).not.toContain('Process termination failed');
+        expect(process.exit).toHaveBeenCalledWith(1);
+        consoleErrorSpy.mockRestore();
+        loggers.setLevel('trace');
       });
     });
   });

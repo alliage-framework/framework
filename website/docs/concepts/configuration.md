@@ -18,6 +18,7 @@ Each module that can be configured owns one file, named after it:
 ```text
 config/
 ├── builder.yaml        # @alliage/builder
+├── logger.yaml         # @alliage/logger
 ├── parameters.yaml     # @alliage/parameters-loader (yours)
 ├── services.yaml       # @alliage/service-loader
 └── webserver.yaml      # @alliage/webserver (web templates)

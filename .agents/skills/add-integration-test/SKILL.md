@@ -41,7 +41,10 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
      (`<scenarioRoot>/…`);
    - `alliageModules`: the modules the application loads **without**
      installing them; their config files must then be in the scenario's
-     `config/`;
+     `config/`. Almost every module needs `@alliage/logger`: list it, with a
+     `config/logger.yaml` holding `level: "$(LOG_LEVEL?silent)"` so that the
+     output only has logs when a test asks for them
+     ([logging](/.agents/context/modules/logging.md#tests));
    - `linkModules` only for an in-package suite linking the package itself
      (`"@alliage/<name>": "<projectRoot>"`);
    - for a module of the application itself, or one limited to some

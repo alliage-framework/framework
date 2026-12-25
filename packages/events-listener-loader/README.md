@@ -7,6 +7,7 @@ Create event listeners in your Alliage application with minimal configuration an
 - [@alliage/di](../di)
 - [@alliage/lifecycle](../lifecycle)
 - [@alliage/service-loader](../service-loader)
+- [@alliage/logger](../logger)
 
 ## Installation
 
@@ -44,7 +45,8 @@ Alternatively, update your `alliage-modules.json` file by adding the following c
     "deps": [
       "@alliage/di",
       "@alliage/lifecycle",
-      "@alliage/service-loader"
+      "@alliage/service-loader",
+      "@alliage/logger"
     ],
     "envs": []
   }
@@ -119,6 +121,10 @@ The `getEventHandlers()` method returns a list of bindings, each created with `o
 - `handler` is the function to call when that event occurs. It receives the event, typed from the class: a handler written for another event does not compile
 
 Each handler can be synchronous or asynchronous. Write the handlers as arrow function properties (as above) when they use `this`.
+
+## Logs
+
+Under the `events-listener-loader` scope, at the `debug` level: `Listener subscribed`, with the class of the `listener` and the `events` it handles. A class decorated with `@Service` is named `<Class>ServiceWrapper` there. Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
 
 ## Limitations
 

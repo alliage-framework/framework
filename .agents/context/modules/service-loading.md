@@ -31,7 +31,8 @@ decorated class
 ([how](/.agents/context/modules/dependency-injection.md#the-list-is-checked-against-the-constructor)).
 `@Service` returns a subclass holding the name and the dependencies in a
 static property; files whose export has no definition are imported and
-ignored. Events (`BEFORE_ALL`, `BEFORE_ONE`, `AFTER_ONE`, `AFTER_ALL`) let a
+ignored (logged at `debug`, like each registered service; `Services loaded`
+gives the two counts). Events (`BEFORE_ALL`, `BEFORE_ONE`, `AFTER_ONE`, `AFTER_ALL`) let a
 listener change the paths, or the name, constructor and dependencies of one
 service.
 

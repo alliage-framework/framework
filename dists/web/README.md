@@ -57,6 +57,16 @@ Run your optimized application:
 yarn alliage:run web
 ```
 
+### 📋 Logs
+
+Your application tells what it does on the standard error: each module logs its part, and so can your services, each with a logger of its own.
+
+- 🧑‍💻 In development (`alliage:run:dev`, `alliage:build`), the lines are written for you to read
+- 🤖 In production (`alliage:run`), each line is a JSON object, ready for a log collector
+- 🔍 Put `LOG_LEVEL=debug` in front of a command to see the details
+
+Levels, formats and destinations are set in [`config/logger.yaml`](./config/logger.yaml). Learn more in the [@alliage/logger documentation](https://github.com/alliage-framework/framework/tree/beta/packages/logger#readme).
+
 ---
 
 ## 🧪 Testing

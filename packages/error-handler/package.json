@@ -32,15 +32,22 @@
   "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/error-handler#readme",
   "alliageManifest": {
     "type": "module",
-    "dependencies": []
+    "dependencies": [
+      "@alliage/di",
+      "@alliage/logger"
+    ]
   },
   "peerDependencies": {
-    "@alliage/framework": "workspace:^"
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/logger": "workspace:^"
   },
   "dependencies": {
     "chalk": "^5.4.1"
   },
   "devDependencies": {
-    "@alliage/framework": "workspace:^"
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/logger": "workspace:^"
   }
 }

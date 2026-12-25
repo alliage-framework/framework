@@ -33,6 +33,7 @@ my-meal-api/
 ├── alliage-modules.json             # Module configuration
 ├── config/                          # Configuration files
 │   ├── builder.yaml                 # Build configuration
+│   ├── logger.yaml                  # Logging configuration
 │   ├── parameters.yaml              # Application parameters
 │   ├── rest-api-openapi-specs.yaml # OpenAPI specification config
 │   ├── rest-api.yaml               # REST API configuration

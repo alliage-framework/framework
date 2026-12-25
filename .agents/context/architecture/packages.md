@@ -50,8 +50,8 @@ application must install: importing `@alliage/webserver` from
 server. The exact graph is `pnpm nx graph`.
 
 `logger` sits right above what it needs for its configuration file, so that
-every other module can depend on it; none does yet
-([logging](/.agents/context/modules/logging.md#where-it-sits)).
+every other module can depend on it
+([which ones do](/.agents/context/modules/logging.md#where-it-sits)).
 
 `di`, `lifecycle`, `error-handler` and `typescript` extend `AbstractModule`
 directly and hook the kernel's `init` event; every other module extends

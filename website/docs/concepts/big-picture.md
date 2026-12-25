@@ -29,7 +29,7 @@ They are instantiated so that each one comes after its `deps`.
 
 - `PreInitEvent`: the modules register their services;
 - `InitEvent`: `@alliage/config-loader` loads and validates [`config/*.yaml`](./configuration.md); `@alliage/service-loader` imports your files and registers your [`@Service` classes](./services.md#declaring-a-service);
-- `PostInitEvent`: `@alliage/events-listener-loader` subscribes your [listeners](./events.md#listening-to-an-event).
+- `PostInitEvent`: `@alliage/logger` applies [`config/logger.yaml`](./logging.md) and writes what was logged so far; `@alliage/events-listener-loader` subscribes your [listeners](./events.md#listening-to-an-event).
 
 The container is frozen.
 

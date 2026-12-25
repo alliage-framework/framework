@@ -6,6 +6,7 @@ import { INITIALIZATION_CONTEXT, Arguments } from '@alliage/framework';
 
 import { EventManager, InitEvent } from '@alliage/lifecycle';
 import { ServiceContainer, service } from '@alliage/di';
+import { LoggerFactory } from '@alliage/logger';
 
 import ServiceLoaderModule from '..';
 import { config, CONFIG_NAME, Config } from '../config';
@@ -39,7 +40,11 @@ describe('service-loader', () => {
       const eventManager = new EventManager();
       const serviceContainer = new ServiceContainer();
 
+      const loggers = new LoggerFactory();
+      const log = vi.spyOn(loggers, 'log');
+
       serviceContainer.addService('event_manager', eventManager);
+      serviceContainer.addService('logger_factory', loggers);
       serviceContainer.setParameter(CONFIG_NAME, {
         basePath: 'src',
         paths: ['services/**'],
@@ -135,6 +140,34 @@ describe('service-loader', () => {
         expect(beforeOneHandler).toHaveBeenCalledTimes(1);
         expect(afterOneHandler).toHaveBeenCalledTimes(1);
         expect(afterAllHandler).toHaveBeenCalledTimes(1);
+
+        expect(log.mock.calls).toEqual([
+          [
+            'debug',
+            'service-loader',
+            'Service registered',
+            undefined,
+            { name: 'dummy_service', file: '/path/to/src/services/dummy-service' },
+          ],
+          ['info', 'service-loader', 'Services loaded', undefined, { files: 1, services: 1 }],
+        ]);
+      });
+
+      it('should tell what it loaded as a detail during an installation', async () => {
+        globSpy.mockResolvedValueOnce([]);
+
+        await module.handleInit(
+          new InitEvent({
+            env: 'test',
+            context: INITIALIZATION_CONTEXT.INSTALL,
+            serviceContainer,
+            arguments: Arguments.create(),
+          }),
+        );
+
+        expect(log.mock.calls).toEqual([
+          ['debug', 'service-loader', 'Services loaded', undefined, { files: 0, services: 0 }],
+        ]);
       });
 
       it('should throw an error if the glob fails', async () => {
@@ -166,6 +199,17 @@ describe('service-loader', () => {
         expect(beforeOneHandler).not.toHaveBeenCalled();
         expect(afterOneHandler).not.toHaveBeenCalled();
         expect(afterAllHandler).toHaveBeenCalledTimes(1);
+
+        expect(log.mock.calls).toEqual([
+          [
+            'debug',
+            'service-loader',
+            'File without a service skipped',
+            undefined,
+            { file: '/path/to/src/services/dummy-service' },
+          ],
+          ['info', 'service-loader', 'Services loaded', undefined, { files: 1, services: 0 }],
+        ]);
       });
 
       it('should not load the service if it does export a default module', async () => {

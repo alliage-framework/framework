@@ -99,7 +99,7 @@ describe('Main scenario', () => {
     // tsc emits despite the error: the next build must start from nothing
     fs.rmSync(`${sandbox.getPath()}/dist`, { recursive: true, force: true });
 
-    expect(stdout).toEqual('Running task: Compile TypeScript code...\n');
+    expect(stdout).toEqual('');
     expect(stderr).toContain('CommandError: Command failed: ');
     expect(stderr).toContain(
       "src/services/Broken.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.",

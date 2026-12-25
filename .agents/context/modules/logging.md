@@ -29,9 +29,20 @@ The price: `di`, `lifecycle`, `config-loader` and `module-installer` cannot
 log. The logger **narrates** the last three from their events
 ([below](#narration)); `framework` and `di` emit none and stay silent.
 
-No module depends on it yet. One that does lists it like any other
-dependency: `peerDependencies`, `devDependencies`, and the manifest's
-`dependencies`.
+A module that logs lists it like any other dependency: `peerDependencies`,
+`devDependencies`, and the manifest's `dependencies`. Today: `service-loader`,
+`events-listener-loader`, `process-manager`, `builder` and `error-handler`;
+what each one logs is in its README. Not yet: the web modules. Not at all:
+`parameters-loader` (its file is told by the narration of `config-loader`)
+and `typescript` (the process that re-executes the command ends during the
+kernel `init`, before any service exists, and its build task is told by the
+builder).
+
+Consequence for everything that starts an application: **the logger must be
+registered, with its `config/logger.yaml`**, as soon as one of those modules
+is — an integration scenario lists it in `alliageModules`
+([sandbox](/.agents/context/sandbox/sandbox.md#a-scenario)), a template in
+its `alliage-modules.json`.
 
 ## Loggers, scopes, fields
 
@@ -98,7 +109,8 @@ Logger.info()
 - **Writers are synchronous.** The process manager ends with `process.exit`;
   a record written asynchronously right before would be lost. `LogWriter.flush`
   exists for the transports of applications that cannot be, and
-  `LoggerFactory.flush()` awaits them — nothing calls it yet.
+  `LoggerFactory.flush()` awaits them: the process manager calls it before
+  each `process.exit`.
 
 ## The engine
 
@@ -131,6 +143,12 @@ this module's. Check `dist/**/*.d.ts` after a change to the engine.
 - Milestones (`Script starting`, `Configuration loaded`, `Script done`) are
   `info`, except in an installation, where each nested script would repeat
   them: they are `debug` there, and `Module installed` is the `info` line.
+  The service loader follows the same rule for `Services loaded`: any module
+  logging a milestone during the initialization checks
+  `event.getContext() === INITIALIZATION_CONTEXT.INSTALL`.
+- `Initialization done` is logged on `PRE_INSTALL` / `PRE_BUILD` / `PRE_RUN`,
+  not on `POST_INIT`: the modules loaded after the logger still work on
+  `POST_INIT` (the events listeners are subscribed there).
 - It never logs the content of a configuration, only names and paths.
 - A step without an event cannot be told (an environment variable falling
   back to its default, a file that was not copied because it exists): add the
@@ -161,6 +179,24 @@ there. Each module tells its part:
   what an application may want to filter separately (`webserver.request`).
 - Logging is not an extension point: what another module must be able to
   change stays an [event](/.agents/context/modules/lifecycle-events.md#writing-an-event).
+- **Log or rethrow, not both.** An error that propagates is logged once, by
+  whoever ends up with it (the error handler, as `fatal`): the builder does
+  not log the task that fails, it lets the error say it.
+- **A process never dies without a reason.** What explains a failure is
+  logged when the logger can write it, and **printed as before when it
+  cannot**: it is not configured yet, or the level is disabled (`silent`).
+  The error handler (`handleError`) and the process manager (a termination
+  that fails) both check `isConfigured()` / `isLevelEnabled()` and fall back
+  to `console.error`. This is also what keeps a readable error for an invalid
+  configuration, which fails before the logger is configured.
+- In a module handler, get the logger from the container
+  (`getInstanceOf(LoggerFactory).getLogger('<scope>')`); in a service, take
+  `logger('<scope>')` as a dependency — unless the class is also built with
+  `new` elsewhere (`ShellTask` is, by the TypeScript task): its constructor
+  is public API.
+- The class name a module logs (`listener` of the events listener loader) is
+  the one at run time: `<Class>ServiceWrapper` for a class decorated with
+  `@Service`.
 
 ## Tests
 
@@ -168,10 +204,15 @@ there. Each module tells its part:
   engine by writing to a temporary file, and to the standard streams through a
   spy on `fs.writeSync` (the destination writes to the descriptor, not through
   `process.stderr`).
-- `integration-tests/core`: `application-scenario` has the logger registered
-  with `level: "$(LOG_LEVEL?silent)"`, because the other tests assert on the
-  whole output; the `Logging` tests set `LOG_LEVEL`. `main-scenario` installs
-  the module, then checks the narration of another installation.
+- Every integration scenario registers the logger, silent by default because
+  the tests assert on the whole output: the scenarios that bring their own
+  `config/logger.yaml` set `level: "$(LOG_LEVEL?silent)"`, and the core suite
+  sets `LOG_LEVEL=silent` in its Vitest config for `main-scenario`, which gets
+  the default file by installing the modules. A test that looks at the logs
+  sets `LOG_LEVEL` and parses stderr.
+- `integration-tests/core`: the `Logging` tests of `application-scenario`
+  cover the story of a run with every module; `main-scenario` covers the
+  installation (the logger comes as a dependency) and its narration.
 
 ## Related
 
