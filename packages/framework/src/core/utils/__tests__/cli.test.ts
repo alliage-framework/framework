@@ -334,6 +334,20 @@ describe('core/utils/cli', () => {
         expect(args2.get('test-option')).toEqual('test');
       });
 
+      it('should make an argument optional as soon as it has a default value, even a falsy one', async () => {
+        const args = await ArgumentsParser.parse(
+          CommandBuilder.create().addArgument('test-argument', {
+            describe: 'Test argument',
+            type: 'string',
+            default: '',
+          }),
+          Arguments.create({}, []),
+          { exitOnFailure: false },
+        );
+
+        expect(args.get('test-argument')).toEqual('');
+      });
+
       it("should allow the 'baseArgs' argument to be optional", async () => {
         const args = await ArgumentsParser.parse(CommandBuilder.create());
 

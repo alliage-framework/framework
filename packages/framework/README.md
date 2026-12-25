@@ -207,6 +207,7 @@ async onRun(args, env, container) {
       describe: 'Description for arg2.',
       type: 'number',
       choices: [1, 2, 3], // Restricts accepted values
+      // An argument is mandatory, unless it has a `default` value (even an empty one)
     })
     .addOption('myOption', { // Options are non-mandatory and position-independent
       describe: 'Description for myOption.',
