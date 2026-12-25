@@ -14,6 +14,7 @@ import {
   FileCopyAfterCopyFileEvent,
   InstallationPhaseEndEvent,
   InstallationPhaseStartEvent,
+  ModuleUninstalledEvent,
 } from '@alliage/module-installer';
 
 import { LoggerFactory } from './logger-factory.js';
@@ -60,6 +61,7 @@ export class Narrator {
       on(InstallationPhaseStartEvent, this.handleInstallationPhaseStart),
       on(InstallationPhaseEndEvent, this.handleInstallationPhaseEnd),
       on(FileCopyAfterCopyFileEvent, this.handleFileCopied),
+      on(ModuleUninstalledEvent, this.handleModuleUninstalled),
     ];
   }
 
@@ -116,6 +118,12 @@ export class Narrator {
     this.loggers.getLogger('module-installer').debug('File copied', {
       source: event.getSourceFile(),
       destination: event.getDestination(),
+    });
+  };
+
+  private handleModuleUninstalled = (event: ModuleUninstalledEvent) => {
+    this.loggers.getLogger('module-installer').info('Module uninstalled', {
+      module: event.getModuleName(),
     });
   };
 }

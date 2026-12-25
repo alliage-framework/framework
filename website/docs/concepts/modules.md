@@ -119,10 +119,37 @@ With Yarn 1, the second command runs by itself after `yarn add`, thanks to a `po
 `alliage:install` reads the **manifest** that every module declares in its `package.json`, and does three things with it:
 
 1. **installs the module's own dependencies** first, so the order is always right;
-2. **copies its default files** into your application, typically a configuration file such as `config/webserver.yaml`;
+2. **sets your application up**: it copies the module's default files, typically a configuration file such as `config/webserver.yaml`, and can add what the module needs to the configuration of another one;
 3. **registers it** in `alliage-modules.json`, and regenerates `alliage-modules.d.ts`.
 
-Installing twice is harmless: a module whose version has not changed is skipped, so the configuration you edited is never overwritten.
+Installing twice is harmless: a module whose version has not changed is skipped, and what you wrote is never overwritten without a question. When a new version of a module changes one of its default files, a file you never touched follows it; for one you modified, the differences are shown and you decide.
+
+### Every module at once, and in your CI
+
+Without a package name, the command installs every module your `package.json` depends on that is not installed yet, or not in its current version:
+
+```bash
+yarn alliage:install
+```
+
+With `--check` it changes nothing: it tells what is not installed, and fails if anything is. That is what to run in a CI, where a forgotten `alliage:install` would otherwise only show up when the application starts.
+
+```bash
+yarn alliage:install --check
+```
+
+### Removing a module
+
+In the opposite order: undo the installation while the package is still there, then remove the package.
+
+```bash
+yarn alliage:install @alliage/webserver --remove
+yarn remove @alliage/webserver
+```
+
+The command refuses if another module of your application depends on this one. Otherwise it removes the registration and what the installation brought, and asks before removing a file you modified. `--yes` and `--no` answer such questions beforehand; without a terminal to ask on, the answer is no.
+
+Everything the command accepts is in the [README of the module installer](https://github.com/alliage-framework/framework/tree/beta/packages/module-installer#usage).
 
 ### What is `alliage-modules.d.ts`?
 
@@ -148,7 +175,7 @@ This is rarely needed: most of what an application wants to do is possible with 
 
 - A **module** is a class that reacts to the kernel's events.
 - **`alliage-modules.json`** is the list of the modules of an application, with their load order (`deps`) and their environments (`envs`).
-- **`alliage-scripts install <package>`** registers a module and copies its default configuration.
+- **`alliage-scripts install <package>`** registers a module and copies its default configuration; without a package it installs everything your project depends on, and `--remove` undoes it.
 - The starter application is nothing more than eleven small modules.
 
 Next: what the kernel's events are, and what the modules do with them.

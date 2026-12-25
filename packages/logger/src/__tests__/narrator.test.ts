@@ -13,6 +13,7 @@ import {
 import {
   FileCopyAfterCopyFileEvent,
   InstallationPhaseEndEvent,
+  ModuleUninstalledEvent,
   InstallationPhaseStartEvent,
 } from '@alliage/module-installer';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -64,6 +65,7 @@ describe('logger/narrator', () => {
       InstallationPhaseStartEvent.type,
       InstallationPhaseEndEvent.type,
       FileCopyAfterCopyFileEvent.type,
+      ModuleUninstalledEvent.type,
     ]);
   });
 
@@ -240,6 +242,16 @@ describe('logger/narrator', () => {
           undefined,
           { source: 'base-files/config.yaml', destination: 'config/webserver.yaml' },
         ],
+      ]);
+    });
+
+    it('should tell that a module is uninstalled', () => {
+      handlers[ModuleUninstalledEvent.type](
+        new ModuleUninstalledEvent({ moduleName: '@alliage/webserver', env: 'development' }),
+      );
+
+      expect(log.mock.calls).toEqual([
+        ['info', 'module-installer', 'Module uninstalled', undefined, { module: '@alliage/webserver' }],
       ]);
     });
   });

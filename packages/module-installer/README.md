@@ -4,8 +4,9 @@ The Module Installer automates common actions required when installing an Alliag
 
 - Registering modules in the `alliage-modules.json` file
 - Installing module dependencies
-- Creating or copying configuration files
-- And more...
+- Creating or copying configuration files, and following their defaults from a version to the next
+- Checking that everything a project depends on is installed
+- Removing a module and what its installation did
 
 ## Dependencies
 
@@ -48,6 +49,80 @@ After installing an Alliage module package with npm or yarn, you can install it 
 $(npm bin)/alliage-scripts install [package name]
 ```
 
+The package is resolved from your project, as the framework does to load it. A package that is not an Alliage module is ignored.
+
+| Command | Does |
+|---|---|
+| `alliage-scripts install <package>` | Installs a module, and the modules it depends on first |
+| `alliage-scripts install` | [Installs every module of the project](#installing-every-module-of-the-project) that is not, or not in its current version |
+| `alliage-scripts install [package] --check` | [Tells what is not installed](#checking), changes nothing, and fails if anything is not |
+| `alliage-scripts install <package> --remove` | [Removes a module](#removing-a-module) and what its installation did |
+
+| Option | Does |
+|---|---|
+| `--force` | Installs a module again although its version did not change |
+| `--yes` / `--no` | Answers every [question](#questions) beforehand |
+
+### Installing every module of the project
+
+Without a package name, the command goes through the `dependencies` and `devDependencies` of your `package.json`, and through what `alliage-modules.json` already registers, and installs every Alliage module it finds there. A module whose version did not change is skipped, so the command can be run after each `npm install`: it only does what is left to do. It also rewrites `alliage-modules.d.ts`.
+
+```bash
+npm install @alliage/webserver @alliage/webserver-express
+$(npm bin)/alliage-scripts install
+```
+
+### Checking
+
+`--check` tells which modules of the project are not installed, or are installed in another version than the one in `node_modules`, and whether `alliage-modules.d.ts` matches `alliage-modules.json`. It follows the dependencies of each module, changes nothing, and exits with the code `1` if anything is to do: it is made for a CI.
+
+```bash
+$(npm bin)/alliage-scripts install --check
+```
+
+```
+@alliage/webserver is not installed
+./alliage-modules.d.ts is out of date
+Run "alliage-scripts install" to fix it.
+```
+
+With a package name, only that module and its dependencies are checked.
+
+### Removing a module
+
+```bash
+$(npm bin)/alliage-scripts install @alliage/webserver --remove
+npm uninstall @alliage/webserver
+```
+
+In that order: the module is removed from the project while its package is still there, as its manifest tells what to undo. The command:
+
+1. refuses to go further if another registered module depends on this one, and names it;
+2. [reverts the installation procedures](#reverting-a-procedure) of the module, the last one first: the files it copied are removed, what it merged into other files is taken out;
+3. removes its entry from `alliage-modules.json` and rewrites `alliage-modules.d.ts`.
+
+The modules it depends on are left in place: other modules may need them, and they are removed the same way.
+
+If the package is already gone, only the registration is removed, and the command says so. Note that the framework cannot start, this command included, as long as a module registered for the current environment is not installed: remove the module first, then the package.
+
+### Questions
+
+Installing and removing never destroy what you wrote without asking. A question is asked when:
+
+- a file you modified would be overwritten, because the module changed its default file;
+- a value of one of your files would be replaced by a module merging a fragment into it;
+- a file you modified would be removed with its module.
+
+What you did not touch is not asked about: a default file nobody modified is replaced by the new one, and removed with its module.
+
+The question is asked on the terminal, and `y` or `yes` is the only way to accept. Without a terminal (a `postinstall` script, a CI), the answer is **no**, and the line says so:
+
+```
+Overwrite config/webserver.yaml with the new default file? no (no terminal to ask: use --yes or --no)
+```
+
+`--yes` and `--no` give the same answer to every question, and no question is asked.
+
 ### Manifest
 
 For a package to be recognized as an Alliage module (and therefore installable), its `package.json` must contain a manifest under the `alliageManifest` property.
@@ -75,10 +150,12 @@ This manifest contains metadata necessary for automatic installation:
 
 #### Manifest Properties
 
+Installing a module records two more things in its entry of `alliage-modules.json`: `hash`, which identifies the installed version, and `procedures`, what each [installation procedure](#installation-procedures) needs to remember for the next installation and for the removal. Both are written by the installer: don't edit them.
+
 - **type** (`string`): The module type:
   - `"module"`: A standard Alliage module
   - `"compound"`: An aggregation of multiple modules that won't be registered in `alliage-modules.json`
-- **dependencies** (`string[]`): Other modules this module depends on
+- **dependencies** (`string[]`): Other modules this module depends on. They must be installed in the project: one that is neither registered nor a resolvable Alliage module stops the installation. List them in the `peerDependencies` (or the `dependencies`) of your `package.json` too: the installer tells when one is missing there, as nothing guarantees it is installed
 - **environments** (`string[]`): Environments in which this module will be loaded (leave empty for all environments)
 - **installationProcedures** (`object`): Procedures to run during installation (see [Procedures Phase](#procedures-phase))
 
@@ -88,11 +165,11 @@ The installation script executes several phases and reloads the kernel between p
 
 #### Dependencies Phase
 
-The dependencies phase installs each dependency listed in the module's manifest. This ensures that all required modules are properly installed before the module itself.
+The dependencies phase installs each dependency listed in the module's manifest. This ensures that all required modules are properly installed before the module itself. It fails before installing any of them if one is not an Alliage module of the project.
 
 #### Procedures Phase
 
-The procedures phase executes installation procedures as specified in the manifest. Procedures can include actions like [copying files](#file-copy-procedure) or any other setup needed for the module to function correctly.
+The procedures phase executes installation procedures as specified in the manifest, one after the other. Procedures can include actions like [copying files](#file-copy-procedure), [merging a fragment into a YAML file](#yaml-merge-procedure), [printing a message](#message-procedure) or any other setup needed for the module to function correctly.
 
 #### Registration Phase
 
@@ -127,14 +204,14 @@ Procedures are defined in the `installationProcedures` property of the manifest:
 }
 ```
 
-This module includes one [built-in procedure](#file-copy-procedure) and provides tools to create custom installation procedures.
+This module includes three built-in procedures ([`copyFiles`](#file-copy-procedure), [`mergeYaml`](#yaml-merge-procedure) and [`message`](#message-procedure)) and provides tools to create custom installation procedures.
 
 ### Running Specific Phases
 
-You can run specific installation phases instead of the full process:
+You can run specific installation phases instead of the full process, by giving them after the package name:
 
 ```bash
-$(npm bin)/alliage-scripts install [package name] --phases=procedures
+$(npm bin)/alliage-scripts install [package name] procedures
 ```
 
 This command will only run the "procedures" phase.
@@ -142,7 +219,7 @@ This command will only run the "procedures" phase.
 You can also run multiple phases in a specific order:
 
 ```bash
-$(npm bin)/alliage-scripts install [package name] --phases=procedures,registration
+$(npm bin)/alliage-scripts install [package name] procedures,registration
 ```
 
 This will run the "procedures" phase followed by the "registration" phase.
@@ -209,6 +286,43 @@ export class ShellProcedure extends AbstractInstallationProcedure {
       commands.forEach(command => {
         execSync(command);
       });
+    }
+  }
+}
+```
+
+##### State and questions
+
+`proceed()` receives a third argument, the context of the installation:
+
+- `context.state`: what `proceed()` returned the last time this module was installed, if anything. Return whatever your procedure needs to remember (it must be JSON): it is kept in the registration of the module, under the name of the procedure, and given back the next time and when the module is removed.
+- `context.confirm(question)`: asks a [question](#questions) and resolves with `true` or `false`. Call it before overwriting or removing anything the user may have written.
+
+##### Reverting a procedure
+
+A procedure that leaves something in the project implements `revert()`, which is called with the same arguments when the module is [removed](#removing-a-module). It does nothing by default.
+
+```typescript
+export class EnvFileProcedure extends AbstractInstallationProcedure<typeof schema, string[]> {
+  // ...
+
+  async proceed(
+    manifest: Manifest<{ envFile?: z.infer<typeof schema> }>,
+    _modulePath: string,
+    context: InstallationProcedureContext<string[]>,
+  ) {
+    const added = await addMissingVariables('.env.example', manifest.installationProcedures.envFile);
+    // Kept for the removal, with what the previous installations added
+    return [...(context.state ?? []), ...added];
+  }
+
+  async revert(
+    _manifest: Manifest<{ envFile?: z.infer<typeof schema> }>,
+    _modulePath: string,
+    context: InstallationProcedureContext<string[]>,
+  ) {
+    if (await context.confirm('Remove the variables of the module from .env.example?')) {
+      await removeVariables('.env.example', context.state ?? []);
     }
   }
 }
@@ -296,6 +410,62 @@ The source path supports wildcards and globbing patterns.
 
 Both paths must be relative and cannot contain `..`: a module only copies files from its own directory into the project's. A manifest declaring anything else is refused.
 
+A destination that already exists is kept: your configuration is never replaced by a default one. The procedure remembers which default file each destination was installed from, which tells, when a new version of the module changes that default:
+
+| Your file | Does |
+|---|---|
+| is still the previous default | it is replaced by the new default |
+| was modified | the differences are shown and you are [asked](#questions) whether to overwrite it |
+
+The question is asked once for a given default file, not at each installation. A file installed before this was recorded (by an older version of the installer, or which was there before the module) is kept without a question.
+
+When the module is removed, a file that is still its default one is removed; any other one, and a directory, only if you accept.
+
+#### YAML Merge Procedure
+
+A module can add what it needs to a YAML file of the project, typically the configuration file of another module:
+
+```json
+{
+  "alliageManifest": {
+    // ...
+    "installationProcedures": {
+      "mergeYaml": {
+        "config/builder.yaml": {
+          "tasks": [{ "name": "typescript", "params": { "projectPath": "./tsconfig.json" } }]
+        }
+      }
+    }
+  }
+}
+```
+
+Each key is a file of the project (a relative path, without `..`, ending with `.yaml` or `.yml`), each value the fragment to merge into it:
+
+- a key that is missing is added, with everything under it;
+- the items of a list that are not in the file's list are appended to it;
+- a value that is there and different is only replaced if you [accept](#questions);
+- everything else stays as it is written, comments included.
+
+A file that does not exist is skipped, and tried again at the next installation: list the module the file belongs to in your `dependencies` when you rely on it. A fragment is merged once: as long as it does not change, the following installations leave the file alone, so what you removed does not come back.
+
+When the module is removed, what is still as the fragment says is taken out of the file, and the values it replaced are put back. What you changed since is left alone.
+
+#### Message Procedure
+
+Prints a message once the module is installed, for what the installation cannot do by itself:
+
+```json
+{
+  "alliageManifest": {
+    // ...
+    "installationProcedures": {
+      "message": "Set the MONGODB_URL environment variable before starting the application."
+    }
+  }
+}
+```
+
 ## Events
 
 Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):
@@ -323,6 +493,7 @@ The tables below give each class with the name its events are emitted under.
 | [InstallationSchemaValidationEvent](#installationschemavalidationevent) | `@module-installer/EVENTS/SCHEMA_VALIDATION` | Triggered before manifest validation |
 | [InstallationPhaseStartEvent](#installationphasestartevent) | `@module-installer/EVENTS/PHASE_START` | Triggered before an installation phase |
 | [InstallationPhaseEndEvent](#installationphaseendevent) | `@module-installer/EVENTS/PHASE_END` | Triggered after an installation phase |
+| [ModuleUninstalledEvent](#moduleuninstalledevent) | `@module-installer/EVENTS/UNINSTALLED` | Triggered once a module is removed |
 
 #### InstallationPhasesInitEvent
 
@@ -339,7 +510,7 @@ This event provides:
 This event provides:
 
 - `getModuleName(): string`: Returns the name of the module being installed
-- `getCurrentPhase(): string`: Returns the installation phase about to execute
+- `getCurrentPhase(): string`: Returns the installation phase about to execute, or `removal` (the exported `REMOVAL_PHASE`) when the manifest is validated to remove the module
 - `getNextPhases(): string[]`: Returns the list of phases to execute afterward
 - `getManifest(): object`: Returns the manifest content of the module being installed
 - `getExtendedPropertiesSchemas(): object`: Gets the `installationProcedures` property validation schema
@@ -373,6 +544,12 @@ This event provides:
 - `getNextPhases(): string[]`: Returns the list of phases to execute afterward
 - `getEnv(): string`: Returns the current environment
 
+#### ModuleUninstalledEvent
+
+This event provides:
+
+- `getModuleName(): string`: Returns the name the module was registered under
+- `getEnv(): string`: Returns the current environment
 
 ### File Copy Events
 

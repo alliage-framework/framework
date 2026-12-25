@@ -17,14 +17,30 @@ describe('Main scenario', () => {
     await sandbox.clear();
   });
 
-  it('should install correctly and create the tsconfig.json file', async () => {
-    const { waitCompletion } = await sandbox.install(['@alliage/typescript', '--env=development']);
-
-    await waitCompletion();
+  it('should install correctly, create the tsconfig.json file and set up the configuration of the other modules', async () => {
+    // "--yes": the base path of the services replaces the one of the application ("dist": the
+    // sources are TypeScript, which this command, run by Node.js, could not load from "src")
+    const { stdout } = await execute(sandbox, 'install', [
+      '@alliage/typescript',
+      '--env=development',
+      '--yes',
+    ]);
 
     const tsConfigFile = `${sandbox.getPath()}/tsconfig.json`;
     expect(fs.existsSync(tsConfigFile)).toBe(true);
     expect(fs.readFileSync(tsConfigFile).toString()).toMatchSnapshot();
+
+    // The next tests build and run the application with what is merged here
+    expect(fs.readFileSync(`${sandbox.getPath()}/config/builder.yaml`).toString()).toEqual(
+      'tasks:\n  - name: typescript\n    description: Compile TypeScript code\n    params:\n      projectPath: ./tsconfig.json\n',
+    );
+    expect(fs.readFileSync(`${sandbox.getPath()}/config/services.yaml`).toString()).toEqual(
+      "basePath: '$(ALLIAGE_TS_SERVICES_BASEPATH?dist)'\npaths: [ 'services/**/*' ]\n",
+    );
+    expect(stdout).toContain(
+      'Replace "basePath" in config/services.yaml ("dist") with "$(ALLIAGE_TS_SERVICES_BASEPATH?dist)"? yes\n',
+    );
+    expect(stdout).toContain('add "--use-typescript" to the alliage-scripts commands');
 
     expect(
       JSON.parse(fs.readFileSync(`${sandbox.getPath()}/alliage-modules.json`).toString()),

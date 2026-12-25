@@ -1,4 +1,4 @@
-basePath: '$(ALLIAGE_TS_SERVICES_BASEPATH?dist)'
+basePath: 'dist'
 paths: [
   'services/**/*'
 ]

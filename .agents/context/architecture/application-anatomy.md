@@ -43,7 +43,10 @@ An application is always run from its root.
 `module` is what gets imported (a package name or a path), `deps` the modules
 that must be loaded first, `envs` the environments it is limited to (empty =
 all). `hash` is written by the module installer to know which version was
-installed ([module-installer](/.agents/context/modules/module-installer.md)).
+installed, and so is `procedures`, in the entries of the modules whose
+installation left something to remember — which default file a configuration
+was copied from, for instance
+([module-installer](/.agents/context/modules/module-installer.md#state)).
 How the kernel uses the file: [kernel](/.agents/context/framework/kernel.md).
 
 ## Environments

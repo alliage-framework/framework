@@ -44,7 +44,8 @@ the repositories were merged:
 - **Mirrored in `devDependencies`** so that the package is linked for its own
   build and tests.
 - The `alliageManifest.dependencies` of a module must be a subset of its peer
-  dependencies; nothing checks it
+  dependencies; nothing checks it here, the module installer only warns about
+  it when the module is installed in an application
   ([manifest](/.agents/context/modules/module-anatomy.md#the-manifest)).
 
 ## Shared tooling

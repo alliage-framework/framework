@@ -45,7 +45,24 @@
           "base-files/tsconfig.json",
           "tsconfig.json"
         ]
-      ]
+      ],
+      "mergeYaml": {
+        "config/builder.yaml": {
+          "tasks": [
+            {
+              "name": "typescript",
+              "description": "Compile TypeScript code",
+              "params": {
+                "projectPath": "./tsconfig.json"
+              }
+            }
+          ]
+        },
+        "config/services.yaml": {
+          "basePath": "$(ALLIAGE_TS_SERVICES_BASEPATH?dist)"
+        }
+      },
+      "message": "TypeScript is set up. To run your sources without compiling them, add \"--use-typescript\" to the alliage-scripts commands of your package.json."
     }
   },
   "devDependencies": {

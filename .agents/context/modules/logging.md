@@ -147,7 +147,8 @@ this module's. Check `dist/**/*.d.ts` after a change to the engine.
 
 - Milestones (`Script starting`, `Configuration loaded`, `Script done`) are
   `info`, except in an installation, where each nested script would repeat
-  them: they are `debug` there, and `Module installed` is the `info` line.
+  them: they are `debug` there, and `Module installed` is the `info` line
+  (`Module uninstalled` for a removal, which is a single script).
   The service loader follows the same rule for `Services loaded`: any module
   logging a milestone during the initialization checks
   `event.getContext() === INITIALIZATION_CONTEXT.INSTALL`.

@@ -62,6 +62,13 @@ release.
 Yarn 1 sets; with other package managers it does nothing, and the module has
 to be installed with `alliage:install`.
 
+`alliage-scripts install` without a module name installs everything the
+project depends on, with any package manager, and would replace this script
+(`"postinstall": "yarn alliage:install"`). The templates cannot use it before
+the `@alliage/module-installer` they pin is a version that has it: on an
+older one the command fails for lack of its argument, and a template on
+`beta` reaches users at once. Same for `--remove` and `--check`.
+
 ## Testing them
 
 `pnpm test:dists [name]` (after `pnpm build`) is the only thing that runs a
