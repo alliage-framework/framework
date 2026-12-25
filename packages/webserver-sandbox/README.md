@@ -39,18 +39,22 @@ async function runWebserverTests() {
   // Initialize the sandbox
   await sandbox.init();
 
-  try {    
+  try {
     // Start the webserver
     await webserverSandbox.start();
 
-    // Make HTTP requests to test endpoints
-    const client = webserverSandbox.getClient();
-    const response = await client.get('/api/health');
-    
-    console.log('Health check:', response.data);
+    try {
+      // Make HTTP requests to test endpoints
+      const client = webserverSandbox.getClient();
+      const response = await client.get('/api/health');
+
+      console.log('Health check:', response.data);
+    } finally {
+      // Only a server that has started can be stopped
+      await webserverSandbox.stop();
+    }
   } finally {
     // Clean up
-    await webserverSandbox.stop();
     await sandbox.clear();
   }
 }
@@ -106,7 +110,9 @@ new WebserverSandbox(sandbox: Sandbox)
 
 | Parameter | Type    | Description                                    |
 |-----------|---------|------------------------------------------------|
-| sandbox   | Sandbox | An initialized [Sandbox](https://github.com/alliage-framework/sandbox) instance to wrap       |
+| sandbox   | Sandbox | The [Sandbox](https://github.com/alliage-framework/sandbox) instance to wrap. It must be initialized (`sandbox.init()`) before `start()` is called |
+
+`WebserverSandbox.create(sandbox)` does the same.
 
 #### Methods
 
@@ -137,11 +143,13 @@ It also rejects, before running the application, when the port is already in use
 
 ##### `stop(): Promise<void>`
 
-Stops the running webserver instance.
+Kills the process of the webserver and resolves once it has ended.
 
 ##### `getClient(): AxiosInstance`
 
-Returns an HTTP client (Axios instance) configured to make requests to the running webserver.
+Returns an HTTP client (Axios instance) whose base URL is the one of the running webserver: `http://localhost:<port>`, or `https://localhost:<port>` when started with `isSecure`.
+
+Like any Axios instance, it rejects on a `4xx` or `5xx` response: to assert on an error response, catch the error or pass `validateStatus: () => true`.
 
 ```typescript
 // Example usage
@@ -165,13 +173,11 @@ const putResponse = await client.put('/api/users/1', {
 const deleteResponse = await client.delete('/api/users/1');
 ```
 
-##### `getBaseUrl(): string`
+##### `getProcess(): ChildProcess`
 
-Returns the base URL of the running webserver (e.g., `http://localhost:3000`).
+Returns the child process the webserver runs in, to read what it writes or to send it a signal.
 
-##### `isRunning(): boolean`
-
-Returns `true` if the webserver is currently running, `false` otherwise.
+`stop()`, `getClient()` and `getProcess()` throw an error (`Server has not been started yet.`) until `start()` has resolved.
 
 ## Adapter conformance
 
