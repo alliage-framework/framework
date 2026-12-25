@@ -78,7 +78,7 @@ The published test helpers that run a real application.
 | Doc | Summary |
 |---|---|
 | [sandbox/sandbox.md](/.agents/context/sandbox/sandbox.md) | How @alliage/sandbox runs a real application for a test: the scenario and its config file, the linked node_modules, generated alliage-modules.json, how alliage-scripts is located, and the traps. |
-| [sandbox/webserver-sandbox.md](/.agents/context/sandbox/webserver-sandbox.md) | WebserverSandbox: starts the web process of a sandboxed app on a free port, detects readiness from stdout, exposes an HTTP client; timeouts and what they mean. The adapter conformance cases: what they pin and how they are built. |
+| [sandbox/webserver-sandbox.md](/.agents/context/sandbox/webserver-sandbox.md) | WebserverSandbox: starts the web process of a sandboxed app on a free port, knows it is ready when the port accepts connections, exposes an HTTP client; the errors of a server that does not start. The adapter conformance cases: what they pin and how they are built. |
 
 ## Distribution
 

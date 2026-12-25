@@ -40,16 +40,23 @@ It sorts the middlewares, builds the handlers of the
 [pipeline](/.agents/context/web/request-pipeline.md), asks the adapter for a
 request listener, **creates the server itself** (`http` or `https` from the
 config), emits `SERVER_INITIALIZED` (the server exists, not listening yet),
-listens, emits `SERVER_STARTED`, writes
+listens, emits `SERVER_STARTED`, logs
 
 ```text
 Webserver started - Listening on: <port>
 ```
 
 and waits to be shut down; `terminate()` closes the server and emits
-`SERVER_STOPPED`. **That stdout line is a contract**:
-[`webserver-sandbox`](/.agents/context/sandbox/webserver-sandbox.md) waits for
-it to know the server is up.
+`SERVER_STOPPED`.
+
+That line is a **log, on stderr**, for whoever watches the terminal. The web
+process writes nothing on stdout: that stream is the application's (a
+listener printing JSON lines, a script piping the output). Nothing may depend
+on the line either:
+[`webserver-sandbox`](/.agents/context/sandbox/webserver-sandbox.md) used to
+wait for it, which made a message a contract between two packages; it now
+probes the port. A program that needs to know the server is up listens to
+`SERVER_STARTED` or connects to the port.
 
 The server lives here and not in the adapter because TLS, listening and
 closing are the same for every HTTP library built on `node:http`: each adapter

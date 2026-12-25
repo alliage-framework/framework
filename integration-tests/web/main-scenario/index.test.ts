@@ -4,7 +4,7 @@ import https from 'https';
 import net from 'net';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Sandbox } from '@alliage/sandbox';
-import { TimeoutExceededError, WebserverSandbox } from '@alliage/webserver-sandbox';
+import { ServerExitedError, WebserverSandbox } from '@alliage/webserver-sandbox';
 
 // Every value comes from the environment, so that each test starts the server it needs
 const WEBSERVER_CONFIG = `
@@ -246,10 +246,15 @@ describe('Main scenario', () => {
         env: { WEB_PORT: port.toString(), WEB_HOST: '127.0.0.1' },
       });
       let stdout = '';
+      let stderr = '';
+      child.stderr!.on('data', (chunk) => {
+        stderr += chunk;
+      });
       await new Promise<void>((resolve) => {
         child.stdout!.on('data', (chunk) => {
           stdout += chunk;
-          if (stdout.includes('Webserver started')) {
+          // Written by the application itself, on SERVER_STARTED
+          if (stdout.includes('Webserver listening')) {
             resolve();
           }
         });
@@ -266,16 +271,17 @@ describe('Main scenario', () => {
         });
       }
 
-      // One line per SERVER_* event, around the one of the web process
+      // One line per SERVER_* event, and nothing else: the standard output is the application's
       expect(stdout.replace(/pid: \d+/, 'pid: <pid>')).toEqual(
         [
           `Webserver initialized (listening: false, port: ${port})`,
           'Webserver listening (host: 127.0.0.1, pid: <pid>)',
-          `Webserver started - Listening on: ${port}`,
           'Webserver stopped',
           '',
         ].join('\n'),
       );
+      // The web process only logs
+      expect(stderr).toEqual(`Webserver started - Listening on: ${port}\n`);
       expect(child.exitCode).toBe(0);
       await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow();
     });
@@ -283,11 +289,12 @@ describe('Main scenario', () => {
     it('should report what the application wrote when the server does not start', async () => {
       const failingWebserverSandbox = new WebserverSandbox(sandbox);
 
+      // Far below the timeout: the sandbox does not wait for a server that has exited
       const error = await failingWebserverSandbox
-        .start({ timeout: 3000, commandOptions: { env: { WEB_PORT: 'not-a-number' } } })
+        .start({ timeout: 60000, commandOptions: { env: { WEB_PORT: 'not-a-number' } } })
         .catch((e) => e);
 
-      expect(error).toBeInstanceOf(TimeoutExceededError);
+      expect(error).toBeInstanceOf(ServerExitedError);
       expect(error.stdout).toEqual('');
       expect(error.stderr).toContain('ConfigurationSchemaValidationError');
       expect(error.stderr).toContain('config/webserver.yaml');

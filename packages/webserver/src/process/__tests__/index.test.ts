@@ -119,7 +119,8 @@ describe('webserver/process', () => {
 
     const eventManager = new EventManager();
 
-    const processWriteSpy = vi.spyOn(process.stdout, 'write');
+    const stdoutWriteSpy = vi.spyOn(process.stdout, 'write');
+    const stderrWriteSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
 
     // What the server was like when each event was emitted
     let listeningWhenInitialized: boolean;
@@ -240,8 +241,9 @@ describe('webserver/process', () => {
         expect(listeningWhenStarted).toBe(true);
       });
 
-      it('should display a message containing the port when the server is started', () => {
-        expect(processWriteSpy).toHaveBeenCalledWith('Webserver started - Listening on: 0\n');
+      it('should log a message containing the port when the server is started, and write nothing on the standard output', () => {
+        expect(stderrWriteSpy).toHaveBeenCalledWith('Webserver started - Listening on: 0\n');
+        expect(stdoutWriteSpy).not.toHaveBeenCalled();
       });
 
       it('should run until it is shut down', async () => {

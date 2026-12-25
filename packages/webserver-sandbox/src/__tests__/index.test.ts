@@ -1,12 +1,24 @@
-import { describe, it, expect } from 'vitest';
-import { EventEmitter } from 'events';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { EventEmitter, once } from 'events';
+import net, { AddressInfo } from 'net';
 
-import { vi } from 'vitest';
 import { Sandbox } from '@alliage/sandbox';
+import getPort from 'get-port';
 import nock from 'nock';
 
-import { TimeoutExceededError, WebserverSandbox } from '../index.js';
+import { ServerExitedError, TimeoutExceededError, WebserverSandbox } from '../index.js';
 
+const servers: net.Server[] = [];
+
+/**
+ * What a started application looks like from the outside: something accepting connections
+ */
+async function listen(port = 0) {
+  const server = net.createServer((socket) => socket.destroy()).listen(port, 'localhost');
+  servers.push(server);
+  await once(server, 'listening');
+  return (server.address() as AddressInfo).port;
+}
 
 function createSandbox() {
   const dummySandbox = {
@@ -17,16 +29,25 @@ function createSandbox() {
   return { webserverSandbox, dummySandbox };
 }
 
-function startSandbox(options?: Parameters<WebserverSandbox['start']>[0]) {
+/**
+ * @param listenAfter Time the application takes to listen on the port it is given, in
+ * milliseconds; never when undefined
+ */
+function startSandbox(options?: Parameters<WebserverSandbox['start']>[0], listenAfter?: number) {
   const { webserverSandbox, dummySandbox } = createSandbox();
   const dummyProcess = Object.assign(new EventEmitter(), {
     stdout: new EventEmitter(),
     stderr: new EventEmitter(),
     kill: vi.fn(),
   });
-  dummySandbox.run.mockReturnValueOnce({
-    process: dummyProcess,
-    waitCompletion: () => Promise.resolve(),
+  dummySandbox.run.mockImplementationOnce(([, port]: string[]) => {
+    if (listenAfter !== undefined) {
+      setTimeout(() => listen(Number(port)), listenAfter);
+    }
+    return {
+      process: dummyProcess,
+      waitCompletion: () => Promise.resolve(),
+    };
   });
   const promise = webserverSandbox.start(options);
 
@@ -39,30 +60,50 @@ function startSandbox(options?: Parameters<WebserverSandbox['start']>[0]) {
 }
 
 describe('webserver-sandbox', () => {
+  afterEach(() => {
+    servers.splice(0).forEach((server) => server.close());
+  });
+
   describe('WebserverSandbox', () => {
     describe('#start', () => {
       it('should use the sandbox to start the server', async () => {
-        const { dummySandbox, dummyProcess, promise } = startSandbox({
-          port: 8080,
-          commandOptions: {
-            env: { FOO: 'BAR' },
+        const port = await getPort();
+        const { dummySandbox, promise } = startSandbox(
+          {
+            port,
+            commandOptions: {
+              env: { FOO: 'BAR' },
+            },
           },
-        });
-
-        expect(dummySandbox.run).toHaveBeenCalledWith(['web', '8080', '--env=production'], {
-          env: { FOO: 'BAR' },
-        });
-
-        dummyProcess.stdout.emit('data', 'Webserver started - Listening on: 8080\n');
+          0,
+        );
 
         await promise;
+
+        expect(dummySandbox.run).toHaveBeenCalledWith(['web', `${port}`, '--env=production'], {
+          env: { FOO: 'BAR' },
+        });
+      });
+
+      it('should wait for the server to accept connections, whatever it writes', async () => {
+        const { dummyProcess, promise, webserverSandbox } = startSandbox({}, 200);
+        // Let the sandbox run the application
+        await vi.waitFor(() => expect(dummyProcess.listenerCount('close')).toEqual(1));
+        const startedAt = Date.now();
+        dummyProcess.stdout.emit('data', 'Webserver started - Listening on: 8080\n');
+
+        expect(() => webserverSandbox.getClient()).toThrowError('Server has not been started yet.');
+        await promise;
+
+        expect(Date.now() - startedAt).toBeGreaterThanOrEqual(150);
+        expect(() => webserverSandbox.getClient()).not.toThrow();
       });
 
       it('should raise a timeout error when the server takes to much time to start', async () => {
         const { dummyProcess, promise } = startSandbox({
-          port: 8080,
           timeout: 100,
         });
+        await vi.waitFor(() => expect(dummyProcess.listenerCount('close')).toEqual(1));
 
         dummyProcess.stdout.emit('data', 'test stdout');
         dummyProcess.stderr.emit('data', 'test stderr');
@@ -78,18 +119,49 @@ describe('webserver-sandbox', () => {
         expect(error!.stdout).toEqual('test stdout');
         expect(error!.stderr).toEqual('test stderr');
       });
+
+      it('should fail at once, with what the server wrote, when it exits before listening', async () => {
+        const { dummyProcess, promise, webserverSandbox } = startSandbox({ timeout: 60000 });
+        await vi.waitFor(() => expect(dummyProcess.listenerCount('close')).toEqual(1));
+
+        dummyProcess.stdout.emit('data', 'test stdout');
+        dummyProcess.stderr.emit('data', 'test stderr');
+        dummyProcess.emit('close');
+
+        const error: ServerExitedError = await promise.catch((e) => e);
+
+        expect(error).toBeInstanceOf(ServerExitedError);
+        expect(error.message).toEqual('Server exited before listening.');
+        expect(error.stdout).toEqual('test stdout');
+        expect(error.stderr).toEqual('test stderr');
+        expect(() => webserverSandbox.getClient()).toThrowError('Server has not been started yet.');
+      });
+
+      it('should not run the server on a port that is already in use', async () => {
+        const port = await listen();
+        const { dummySandbox, promise } = startSandbox({ port });
+
+        await expect(promise).rejects.toThrow(`Port ${port} is already in use.`);
+        expect(dummySandbox.run).not.toHaveBeenCalled();
+      });
+
+      it('should not fail once started when the server stops', async () => {
+        const { dummyProcess, promise } = startSandbox({ timeout: 100 }, 0);
+        await promise;
+
+        // Neither the end of the process nor the timeout is an error anymore
+        dummyProcess.emit('close');
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      });
     });
 
     describe('#getClient', () => {
       it('should return a client allowing to make request on the server', async () => {
-        const { dummyProcess, promise, webserverSandbox } = startSandbox({
-          port: 8080,
-        });
-
-        dummyProcess.stdout.emit('data', 'Webserver started - Listening on: 8080\n');
+        const port = await getPort();
+        const { promise, webserverSandbox } = startSandbox({ port }, 0);
         await promise;
 
-        const serverNock = nock('http://localhost:8080').get('/test').reply(200, 'OK');
+        const serverNock = nock(`http://localhost:${port}`).get('/test').reply(200, 'OK');
 
         const res = await webserverSandbox.getClient().get('/test');
 
@@ -99,15 +171,11 @@ describe('webserver-sandbox', () => {
       });
 
       it('should perform HTTPS requests if the server is secured', async () => {
-        const { dummyProcess, promise, webserverSandbox } = startSandbox({
-          port: 443,
-          isSecure: true,
-        });
-
-        dummyProcess.stdout.emit('data', 'Webserver started - Listening on: 443\n');
+        const port = await getPort();
+        const { promise, webserverSandbox } = startSandbox({ port, isSecure: true }, 0);
         await promise;
 
-        const serverNock = nock('https://localhost:443').get('/test').reply(200, 'OK');
+        const serverNock = nock(`https://localhost:${port}`).get('/test').reply(200, 'OK');
 
         const res = await webserverSandbox.getClient().get('/test');
 
@@ -117,11 +185,7 @@ describe('webserver-sandbox', () => {
       });
 
       it('should choose a port by automatically if none is provided', async () => {
-        const { dummyProcess, promise, webserverSandbox } = startSandbox();
-
-        setTimeout(() => {
-          dummyProcess.stdout.emit('data', 'Webserver started - Listening on: 8080\n');
-        }, 0);
+        const { promise, webserverSandbox } = startSandbox(undefined, 0);
 
         await promise;
 
@@ -145,11 +209,7 @@ describe('webserver-sandbox', () => {
 
     describe('#getProcess', () => {
       it('should return the child process', async () => {
-        const { dummyProcess, promise, webserverSandbox } = startSandbox({
-          port: 8080,
-        });
-
-        dummyProcess.stdout.emit('data', 'Webserver started - Listening on: 8080\n');
+        const { dummyProcess, promise, webserverSandbox } = startSandbox({}, 0);
 
         await promise;
         expect(webserverSandbox.getProcess()).toBe(dummyProcess);
@@ -166,11 +226,7 @@ describe('webserver-sandbox', () => {
 
     describe('#stop', () => {
       it('should stop the process', async () => {
-        const { dummyProcess, promise, webserverSandbox } = startSandbox({
-          port: 8080,
-        });
-
-        dummyProcess.stdout.emit('data', 'Webserver started - Listening on: 8080\n');
+        const { dummyProcess, promise, webserverSandbox } = startSandbox({}, 0);
         await promise;
 
         const stopPromise = webserverSandbox.stop();

@@ -369,6 +369,8 @@ $ npx alliage-scripts start web
 $ npx alliage-scripts start web --port 3000
 ```
 
+Once the server listens, the process logs `Webserver started - Listening on: <port>` on the standard error output. It writes nothing on the standard output, which is left to your application. To do something when the server is started, listen to the [`AdapterServerStartedEvent`](#adapterserverstartedevent) rather than reading that line.
+
 ### Integration with Service Loader
 
 Controllers and middlewares are automatically discovered and registered when using [@alliage/service-loader](https://github.com/alliage-framework/core/tree/main/packages/service-loader):

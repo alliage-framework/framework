@@ -1,6 +1,6 @@
 ---
 name: sandbox-webserver-sandbox
-description: 'WebserverSandbox: starts the web process of a sandboxed app on a free port, detects readiness from stdout, exposes an HTTP client; timeouts and what they mean. The adapter conformance cases: what they pin and how they are built.'
+description: 'WebserverSandbox: starts the web process of a sandboxed app on a free port, knows it is ready when the port accepts connections, exposes an HTTP client; the errors of a server that does not start. The adapter conformance cases: what they pin and how they are built.'
 ---
 
 # Webserver sandbox
@@ -24,22 +24,31 @@ await sandbox.clear();
 ## start()
 
 Runs `alliage-scripts run web <port> --env=<environment>` in the sandbox, with
-a free port from `get-port` unless one is given, and resolves when the child's
-stdout matches
+a free port from `get-port` unless one is given, and resolves when **a TCP
+connection to `localhost:<port>` succeeds** — tried every 50 ms.
 
-```text
-Webserver started - Listening on: <port>
-```
+The port is probed, rather than the output read, because it is the fact a test
+depends on (its first request can only succeed once the socket accepts
+connections) and because it asks nothing of the application: the
+[web process](/.agents/context/web/webserver.md#the-web-process) owes no
+message to this package, whatever wraps it (`--use-typescript` runs the server
+in a grandchild) and whether it serves HTTP or HTTPS.
 
-— the line written by the
-[web process](/.agents/context/web/webserver.md#the-web-process). Changing
-that message breaks this package and every test built on it.
+It rejects, with the child's `stdout` and `stderr` on the error, in two cases:
 
-If the line does not appear within `timeout` (5 s by default), `start()`
-rejects with a `TimeoutExceededError` carrying the child's `stdout` and
-`stderr`. A timeout almost always means the application failed to start;
-**print those two fields** before looking anywhere else. The templates' tests
+- `ServerExitedError` as soon as the child closes before listening — a
+  configuration error, a port taken in the meantime. Its `close` event is
+  used, not `exit`, so that everything it wrote has been read;
+- `TimeoutExceededError` after `timeout` (5 s by default) when the child is
+  still running and nothing listens.
+
+**Print those two fields** before looking anywhere else; the templates' tests
 catch and log the error for that reason.
+
+Before running anything, `start()` refuses a port that already accepts
+connections (`Port <port> is already in use.`): the probe cannot tell the
+application from whatever else listens there, and the test would talk to the
+wrong server.
 
 Options: `port`, `environment` (`production` by default), `isSecure` (the
 client then uses `https`), `timeout`, and `commandOptions` (extra `env` for

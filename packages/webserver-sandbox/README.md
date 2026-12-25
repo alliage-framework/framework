@@ -112,15 +112,28 @@ new WebserverSandbox(sandbox: Sandbox)
 
 ##### `start(options?: StartOptions): Promise<void>`
 
-Starts the webserver in the sandbox environment.
+Starts the webserver in the sandbox environment, and resolves once it accepts connections on its port.
 
 ```typescript
 interface StartOptions {
-  timeout?: number; // Timeout in milliseconds (default: 30000)
-  port?: number;    // Port to start the server on (optional)
-  env?: Record<string, string>; // Environment variables
+  port?: number;                   // Port to start the server on (a free one by default)
+  environment?: string;            // Environment to run the application in (default: 'production')
+  isSecure?: boolean;              // Whether the server uses HTTPS (default: false)
+  timeout?: number;                // Time given to the server to start, in milliseconds (default: 5000)
+  commandOptions?: CommandOptions; // Options of the sandbox command, such as `env`
 }
 ```
+
+The sandbox does not read what the application writes to know that it is started: it tries to connect to the port. Your application is free to write anything, or nothing, on its standard output.
+
+When the server does not start, `start()` rejects with an error carrying what the application wrote, in its `stdout` and `stderr` properties:
+
+| Error | When |
+|---|---|
+| `ServerExitedError` | The application exited before listening (invalid configuration, error at startup...). Raised as soon as it exits. |
+| `TimeoutExceededError` | The application is still running after `timeout` and nothing listens on the port. |
+
+It also rejects, before running the application, when the port is already in use.
 
 ##### `stop(): Promise<void>`
 

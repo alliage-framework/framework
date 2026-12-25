@@ -71,7 +71,8 @@ export class WebProcess extends AbstractProcess {
     });
     await this.eventManager.emit(new AdapterServerStartedEvent({ options, adapter }));
 
-    process.stdout.write(`Webserver started - Listening on: ${port}\n`);
+    // A log: the standard output is left to the application
+    process.stderr.write(`Webserver started - Listening on: ${port}\n`);
 
     return this.waitToBeShutdown();
   }
