@@ -21,6 +21,20 @@ function resolveFromProject(moduleName: string) {
   }
 }
 
+/**
+ * A module given by its path. Node.js imports neither a directory nor a file without its
+ * extension: what the path leads to is resolved the way `require` does (the file itself, with an
+ * extension if it has none, the `main` of the `package.json` of a directory, or its index).
+ */
+function resolveLocalModule(modulePath: string) {
+  const absolutePath = path.resolve(modulePath);
+  try {
+    return pathToFileURL(createRequire(import.meta.url).resolve(absolutePath)).href;
+  } catch {
+    return pathToFileURL(absolutePath).href;
+  }
+}
+
 export interface ModulesDefinition {
   [key: string]: {
     module: string;
@@ -69,9 +83,11 @@ export abstract class AbstractScript {
       Object.entries(modulesDefinition)
         .filter(([name]) => selected.has(name))
         .map(async ([name, def]) => {
-          const module = LOCAL_MODULE_PATTERN.test(def.module)
-            ? await import(pathToFileURL(path.resolve(def.module)).href)
-            : await import(resolveFromProject(def.module));
+          const module = await import(
+            LOCAL_MODULE_PATTERN.test(def.module)
+              ? resolveLocalModule(def.module)
+              : resolveFromProject(def.module)
+          );
           return [name, [module.default, def.deps, def.envs ?? []]] as const;
         }),
     );

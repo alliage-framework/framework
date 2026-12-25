@@ -35,7 +35,12 @@ every entry is imported.
 For each imported entry:
 
 - a `module` starting with `./`, `../` or `/` is resolved against the current
-  directory;
+  directory, then **to a file, the way `require` does** (`resolveLocalModule`):
+  the file itself, with an extension when the path has none, the `main` of the
+  `package.json` of a directory, or its index. Node.js imports neither a
+  directory nor a path without its extension, and a directory is what the
+  module installer registers for a module installed by its path. `tsx`
+  resolves both by itself, so only an application run by Node.js showed it;
 - anything else is a package name, **resolved from the project root**
   (`createRequire(<cwd>/package.json).resolve(name)`), then imported by file
   URL. If that resolution fails, the name is imported as is.

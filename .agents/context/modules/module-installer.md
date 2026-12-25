@@ -209,7 +209,9 @@ argument starts with `./`, `../` or `/`, and otherwise **from the project
 root** (`createRequire(<cwd>/package.json)`), as the framework does to
 [import modules](/.agents/context/framework/scripts.md#how-modules-are-imported),
 then from the installer's own location, which finds the installer's peers in
-the layouts where the project does not see them. `alliage-modules.json` and
+the layouts where the project does not see them. A module installed by its
+path is registered by that path, a directory: the framework resolves it to
+its entry point when it loads it. `alliage-modules.json` and
 every `package.json` are read with `fs`, not `require`: its cache would hand
 back the object of a previous nested script.
 
