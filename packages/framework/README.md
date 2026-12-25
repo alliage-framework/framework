@@ -127,7 +127,7 @@ Modules are registered in your `alliage-modules.json` file. To register `MyFirst
 **Configuration Details:**
 
 - `"my-first-module"`: A unique name for your module.
-- `module`: The path to the module file (relative, absolute, or a Node module name).
+- `module`: The path to the module file (relative, absolute, or a Node module name). A path can also be a directory, which is loaded through the `main` of its `package.json` or its index, and the extension of a file can be left out.
 - `deps`: An array of other module names that this module depends on. Dependencies are loaded and executed first.
 
 Example with dependencies:

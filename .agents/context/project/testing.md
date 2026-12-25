@@ -65,7 +65,12 @@ applications:
   (a default file replaced, kept, overwritten with `--yes`), `--check`, the
   installation of the whole project, and the removal. Its tests share one
   sandbox and **depend on their order**: each starts from what the previous
-  ones installed.
+  ones installed. A second sandbox of the same scenario
+  (`alliage-sandbox-config.node.json`) is run **by Node.js itself**, for what
+  `tsx` hides: it resolves directories and missing extensions that Node.js
+  refuses. Vitest does too, which is why the unit test of the framework on a
+  module registered by its directory passes with or without the resolution —
+  this sandbox is the check.
 - `application-scenario` starts from an application that is already set up,
   with **its own modules** registered by path: the order modules and lifecycle
   events come in for each script, environments, configuration (placeholders,

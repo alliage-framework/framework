@@ -629,3 +629,37 @@ tasks:
     expect(exitCode).toEqual(0);
   });
 });
+
+// The scenario above runs with tsx, which resolves more than Node.js does: this one does not
+describe('Main scenario, run by Node.js itself', () => {
+  const sandbox = new Sandbox({
+    scenarioPath: __dirname,
+    sandboxConfig: 'alliage-sandbox-config.node.json',
+  });
+
+  beforeAll(async () => {
+    await sandbox.init();
+  });
+
+  afterAll(async () => {
+    await sandbox.clear();
+  });
+
+  it('should load a module registered by the path of its directory', async () => {
+    const modulesFile = `${sandbox.getPath()}/alliage-modules.json`;
+    fs.writeFileSync(
+      modulesFile,
+      JSON.stringify({
+        ...JSON.parse(fs.readFileSync(modulesFile).toString()),
+        // As the installer registers it: Node.js does not import a directory
+        'local-module': { module: './local-module', deps: ['@alliage/lifecycle'] },
+      }),
+    );
+
+    const { stdout, stderr, exitCode } = await execute(sandbox, 'run', []);
+
+    expect(stderr).toEqual('');
+    expect(stdout).toEqual('Local module loaded\n');
+    expect(exitCode).toBe(0);
+  });
+});

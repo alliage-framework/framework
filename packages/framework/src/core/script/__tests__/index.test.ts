@@ -98,6 +98,34 @@ describe('core/script', () => {
       );
     });
 
+    // Vitest resolves a directory by itself: what this proves in Node.js is checked by the core
+    // integration suite, in the sandbox that Node.js runs
+    it('should import the entry point of a module given by a directory, or without its extension', async () => {
+      vi.resetModules();
+      vi.doMock(path.resolve('./alliage-modules.json'), () => ({
+        default: {
+          // A package: the "main" of its package.json
+          packageModule: { module: path.join(__dirname, 'fixtures/package-module'), deps: [] },
+          // A directory: its index
+          directoryModule: { module: path.join(__dirname, 'fixtures/directory-module'), deps: [] },
+          fileModule: { module: path.join(__dirname, 'fixtures/directory-module/index'), deps: [] },
+        },
+      }));
+
+      class ConcreteScript extends AbstractScript {}
+
+      await new ConcreteScript({}).execute();
+
+      expect(Kernel).toHaveBeenLastCalledWith(
+        {
+          packageModule: [{ name: 'package-module' }, [], []],
+          directoryModule: [{ name: 'directory-module' }, [], []],
+          fileModule: [{ name: 'directory-module' }, [], []],
+        },
+        {},
+      );
+    });
+
     it('should throw an error if the kernel is not initialized', async () => {
       class ConcreteScript extends AbstractScript {
         async execute() {
