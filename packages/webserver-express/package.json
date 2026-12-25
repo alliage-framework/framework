@@ -47,8 +47,10 @@
     }
   },
   "peerDependencies": {
+    "@alliage/config-loader": "workspace:^",
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
     "@alliage/logger": "workspace:^",
     "@alliage/webserver": "workspace:^",
     "express": "^5.1.0"
