@@ -31,8 +31,8 @@ describe('webserver-express/middleware/native-middleware', () => {
         expect(middleware.getRequestPhase()).toEqual(REQUEST_PHASE.PRE_CONTROLLER);
       });
 
-      it('should have an apply method taking only 1 arg', () => {
-        expect(middleware.apply.length).toEqual(1);
+      it('should not be an error middleware', () => {
+        expect(middleware.handlesErrors()).toBe(false);
       });
 
       it("should call the middleware when 'apply' method is executed", () => {
@@ -134,8 +134,8 @@ describe('webserver-express/middleware/native-middleware', () => {
         expect(dummyMiddlewareCreator).toHaveBeenCalledWith('arg1', 'arg2');
       });
 
-      it('should have an apply method taking 2 args', () => {
-        expect(middleware.apply.length).toEqual(2);
+      it('should be an error middleware, as the native middleware takes 4 arguments', () => {
+        expect(middleware.handlesErrors()).toBe(true);
       });
 
       it("should call the middleware when 'apply' method is executed", () => {

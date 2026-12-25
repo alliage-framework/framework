@@ -141,8 +141,7 @@
   "@alliage/webserver-express": {
     "module": "@alliage/webserver-express",
     "deps": [
-      "@alliage/webserver",
-      "@alliage/logger"
+      "@alliage/webserver"
     ],
     "envs": [],
     "hash": "5f0dcd17c7514ae45834419d1fa60037"

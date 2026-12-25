@@ -110,8 +110,8 @@ error middleware and the schema generator take `logger('rest-api')`.
 - Validation issues are logged as `{ source, path, message }` only: the other
   properties of an issue can hold the value that was received, which is the
   client's body or what the action returned.
-- The line of the request itself, with its status, is the adapter's
-  ([logs of a request](/.agents/context/web/express-adapter.md#logs-and-the-branch-of-a-request));
+- The line of the request itself, with its status, is the web server's
+  ([logs of a request](/.agents/context/web/request-pipeline.md#logs-and-the-branch-of-a-request));
   all of these carry its `requestId`.
 
 ## oRPC stays behind an interface

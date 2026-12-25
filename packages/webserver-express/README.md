@@ -5,7 +5,6 @@ Express.js adapter for the Alliage Webserver module, providing full Express.js i
 ## Dependencies
 
 - [@alliage/webserver](../webserver/) - Core webserver functionality
-- [@alliage/logger](../logger/) - Logging
 - [express](https://expressjs.com/) - Express.js framework (peer dependency)
 
 ## Installation
@@ -46,7 +45,7 @@ Otherwise, update your `alliage-modules.json` file:
   },
   "@alliage/webserver-express": {
     "module": "@alliage/webserver-express",
-    "deps": ["@alliage/webserver", "@alliage/logger"],
+    "deps": ["@alliage/webserver"],
     "envs": []
   }
 }
@@ -66,7 +65,9 @@ settings:
 
 The `settings` object accepts any valid Express.js application settings.
 
-The `env` setting follows the environment the application runs in (`--env`): `development` in the `development` environment, `production` in every other one. In `production`, an error that no middleware handles is answered with a bare `500 Internal Server Error`; in `development`, Express adds the stack trace to the response. Set `env` here only to override that.
+The `env` setting follows the environment the application runs in (`--env`): `development` in the `development` environment, `production` in every other one. It only matters for the few requests Express refuses by itself, before any route or middleware — a URL it cannot decode, for instance: in `development`, Express adds the stack trace to its response. Set `env` here only to override that.
+
+The errors of your actions and middlewares never reach Express: the webserver module [handles them](../webserver#error-middlewares) the same way with every adapter.
 
 Common settings include:
 
@@ -200,6 +201,8 @@ Returns an `AbstractMiddleware` instance that can be registered with the Alliage
 
 - When the Express middleware calls `next(error)` — which is how authentication, CSRF or body-size middlewares refuse a request — the error is thrown in the pipeline: the controller does not run, and the error goes to your error middlewares, like an error thrown by any other middleware.
 - When it answers by itself without calling `next` (a rate limiter returning `429`, `cors` answering a preflight request), the request ends there: the remaining middlewares, the controller and the `POST_REQUEST` event are skipped.
+- An Express **error** middleware — a function taking 4 arguments, `(error, req, res, next)` — becomes an [error middleware](../webserver#error-middlewares): it is only applied after an error, and receives it.
+- The route is matched before the middlewares are applied ([the request pipeline](../webserver#the-request-pipeline)). A middleware that rewrites the URL or the method of the request (`method-override`...) therefore does not change which action runs.
 
 #### Usage Patterns
 
@@ -505,11 +508,9 @@ export default Service('logging-middleware')(
 
 ## Logs
 
-The adapter writes the request logs described in [@alliage/webserver](../webserver#logs): one `Request handled` line per request under the `webserver.request` scope, and a `requestId` added to everything logged while a request is handled.
+The adapter logs nothing by itself. The requests, the errors nothing handled and the server are logged by [@alliage/webserver](../webserver#logs), the same way with every adapter.
 
-Under its own `webserver-express` scope, it logs `Server error` (`error`) when the HTTP server reports an error after it started.
-
-An error that no error middleware handles is logged (`Request failed`), then left to Express, which answers with a `500`. Express also prints the stack of that error on the standard error by itself, outside the logs: add an error middleware to your application to answer these errors your own way.
+The one exception is a request Express refuses before any route or middleware, such as a URL it cannot decode: Express answers it and prints the error on the standard error output by itself, outside the logs.
 
 ## Running the Server
 

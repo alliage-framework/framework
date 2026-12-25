@@ -1,20 +1,19 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Duplex } from 'stream';
-
 import { Request as NativeRequest } from 'express';
-import { AbstractRequest, HTTP_METHOD, Params } from '@alliage/webserver';
+import { AbstractRequest, Params } from '@alliage/webserver';
 
 export class Request<P = Params, Q = Params, B = any> extends AbstractRequest<P, Q, B> {
-  private extraPayload: Record<string, unknown> = {};
+  declare protected nativeRequest: NativeRequest;
 
-  constructor(private nativeRequest: NativeRequest) {
-    super();
+  constructor(nativeRequest: NativeRequest) {
+    super(nativeRequest);
   }
 
   getBaseUrl() {
     return this.nativeRequest.baseUrl;
   }
 
+  // Where the Express middlewares (body-parser...) put the body they parsed
   getBody(): B {
     return this.nativeRequest.body;
   }
@@ -44,20 +43,8 @@ export class Request<P = Params, Q = Params, B = any> extends AbstractRequest<P,
     return this.nativeRequest.ips;
   }
 
-  getMethod() {
-    return this.nativeRequest.method as HTTP_METHOD;
-  }
-
-  getOriginalUrl() {
-    return this.nativeRequest.originalUrl;
-  }
-
   getParams() {
     return this.nativeRequest.params as unknown as P;
-  }
-
-  getPath() {
-    return this.nativeRequest.path;
   }
 
   getProtocol(): string {
@@ -68,24 +55,12 @@ export class Request<P = Params, Q = Params, B = any> extends AbstractRequest<P,
     return this.nativeRequest.query as unknown as Q;
   }
 
-  isSecure() {
-    return this.nativeRequest.secure;
-  }
-
   getSignedCookies() {
     return this.nativeRequest.signedCookies;
   }
 
-  isStale() {
-    return this.nativeRequest.stale;
-  }
-
   getSubdomains() {
     return this.nativeRequest.subdomains;
-  }
-
-  isXHR() {
-    return this.nativeRequest.xhr;
   }
 
   accepts(accept?: string | string[]) {
@@ -104,66 +79,19 @@ export class Request<P = Params, Q = Params, B = any> extends AbstractRequest<P,
     return this.nativeRequest.acceptsLanguages(accept as any) as any;
   }
 
+  // Express reads "Referer" and "Referrer" as the same header
   getHeader(name: string) {
     return this.nativeRequest.header(name);
-  }
-
-  getHeaders() {
-    return this.nativeRequest.headers;
   }
 
   is(type: string | string[]) {
     return this.nativeRequest.is(type as any);
   }
 
-  // Http.IncomingMessage
-  isAborted() {
-    return this.nativeRequest.aborted;
-  }
-
-  isComplete() {
-    return this.nativeRequest.complete;
-  }
-
-  destroy(error?: Error) {
-    this.nativeRequest.destroy(error);
-    return this;
-  }
-
-  getHttpVersion() {
-    return this.nativeRequest.httpVersion;
-  }
-
-  getSocket(): Duplex {
-    return this.nativeRequest.socket;
-  }
-
-  getTrailers() {
-    return this.nativeRequest.trailers;
-  }
-
-  onClose(callback: () => any) {
-    this.nativeRequest.on('close', callback);
-    return this;
-  }
-
-  onAborted(callback: () => any) {
-    this.nativeRequest.on('aborted', callback);
-    return this;
-  }
-
-  getReadableStream(): NativeRequest {
-    return this.nativeRequest;
-  }
-
+  // What the Express middlewares store in the native request (user, session...) is found too
   getExtraPayload<T = any>(name: string) {
     const req: any = this.nativeRequest;
-    return (req[name] ?? this.extraPayload[name]) as T;
-  }
-
-  setExtraPayload<T>(name: string, value: T) {
-    this.extraPayload[name] = value;
-    return this;
+    return (req[name] ?? super.getExtraPayload(name)) as T;
   }
 
   getNativeRequest(): NativeRequest {

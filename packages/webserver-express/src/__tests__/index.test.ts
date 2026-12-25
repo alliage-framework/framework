@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { DEPENDENCY, instanceOf, ParameterDependency, ServiceContainer } from '@alliage/di';
-import { EventManager } from '@alliage/lifecycle';
-import { LoggerFactory } from '@alliage/logger';
+import { DEPENDENCY, ParameterDependency, ServiceContainer } from '@alliage/di';
 
 import { config, CONFIG_NAME } from '../config.js';
 import WebserverExpressModule from '../index.js';
@@ -40,8 +38,6 @@ describe('webserver-express', () => {
               type: DEPENDENCY.PARAMETER,
               getter: expect.any(Function),
             }),
-            instanceOf(EventManager),
-            instanceOf(LoggerFactory),
             expect.objectContaining({
               type: DEPENDENCY.PARAMETER,
               getter: expect.any(Function),

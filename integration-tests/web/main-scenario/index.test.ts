@@ -124,7 +124,7 @@ describe('Main scenario', () => {
       HEADER: 'test',
       SECURE: false,
       REQUESTID: 'request-1',
-      ADAPTER: expect.stringMatching(/^express-\d+\.\d+\.\d+$/),
+      ADAPTER: 'express',
     });
     expect(res.headers['x-request-id']).toEqual('request-1');
   });
@@ -332,7 +332,7 @@ describe('Main scenario', () => {
           level: 'info',
           time: expect.any(String),
           scope: 'webserver',
-          adapter: expect.stringMatching(/^express-\d/),
+          adapter: 'express',
           port,
           host: '127.0.0.1',
           secured: false,

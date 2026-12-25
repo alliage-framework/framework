@@ -43,6 +43,12 @@ describe("middleware/error-middleware", () => {
       });
     });
 
+    describe("#handlesErrors", () => {
+      it("should be an error middleware", () => {
+        expect(errorMiddleware.handlesErrors()).toBe(true);
+      });
+    });
+
     describe("#apply", () => {
       const request = {} as unknown as AbstractRequest;
       const response = createDummyResponse();

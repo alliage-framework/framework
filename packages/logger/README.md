@@ -228,7 +228,7 @@ The modules this one is built on are loaded before it and cannot log. It tells w
 
 During an installation, which starts a script for every phase and dependency of the module, the `info` lines of `lifecycle` and `config-loader` are logged at `debug`.
 
-The other modules log under their own scope, described in their README: [`service-loader`](../service-loader#logs), [`events-listener-loader`](../events-listener-loader#logs), [`process-manager`](../process-manager#logs), [`builder`](../builder#logs), [`error-handler`](../error-handler#with-the-logger), [`webserver`](../webserver#logs), [`webserver-express`](../webserver-express#logs) and [`rest-api`](../rest-api#logs).
+The other modules log under their own scope, described in their README: [`service-loader`](../service-loader#logs), [`events-listener-loader`](../events-listener-loader#logs), [`process-manager`](../process-manager#logs), [`builder`](../builder#logs), [`error-handler`](../error-handler#with-the-logger), [`webserver`](../webserver#logs) and [`rest-api`](../rest-api#logs).
 
 The content of a configuration file is never logged.
 
