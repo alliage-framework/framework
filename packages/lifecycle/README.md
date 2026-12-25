@@ -37,7 +37,7 @@ Add the following to your `alliage-modules.json` file:
 
 ### EventManager
 
-The EventManager is a service automatically injected into the [service container](../di#service-container).
+The EventManager is a service automatically injected into the [service container](../di#service-container-api).
 
 You can access it directly in your Alliage module:
 
@@ -203,7 +203,7 @@ Events are subscribed and emitted through their class only. A name given as a st
 
 ### Events
 
-This module provides its own set of events triggered during different phases of the [Alliage script lifecycle](https://github.com/alliage-framework/framework#how-does-it-work-).
+This module provides its own set of events triggered during different phases of the [Alliage script lifecycle](../framework#core-concepts-how-alliage-works).
 
 Each event has its own class. The events of a phase have the same methods, and a type covers them all (`LifeCycleRunEvent` is `PreRunEvent | RunEvent | PostRunEvent`): a handler can take the event of one class or any event of the phase.
 
@@ -228,9 +228,9 @@ Init events are triggered before any other events:
 
 They have the same methods, and `LifeCycleInitEvent` is the type of any of them:
 
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
-- `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
-- `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
+- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container-api)
+- `getArguments(): Arguments`: Returns the [arguments](../framework#argument-parsing) of the current script
+- `getEnv(): string`: Returns the current [environment](../framework#environment-specific-configuration)
 - `getContext(): INITIALIZATION_CONTEXT`: Returns the initialization context (`INITIALIZATION_CONTEXT.INSTALL`, `INITIALIZATION_CONTEXT.BUILD`, or `INITIALIZATION_CONTEXT.RUN`)
 
 #### Install
@@ -271,9 +271,9 @@ Run events are triggered during the run script:
 
 The install, build and run events have the same methods:
 
-- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container)
-- `getArguments(): Arguments`: Returns the [arguments](https://github.com/alliage-framework/framework#the-argument-class) of the current script
-- `getEnv(): string`: Returns the current [environment](https://github.com/alliage-framework/framework#environment)
+- `getServiceContainer(): ServiceContainer`: Returns the [service container](../di#service-container-api)
+- `getArguments(): Arguments`: Returns the [arguments](../framework#argument-parsing) of the current script
+- `getEnv(): string`: Returns the current [environment](../framework#environment-specific-configuration)
 
 ### AbstractLifecycleAwareModule
 
