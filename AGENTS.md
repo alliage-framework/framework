@@ -87,6 +87,7 @@ its `Related` links:
 | Where does this code go? | [architecture/packages.md](.agents/context/architecture/packages.md) |
 | How does a module work? | [modules/module-anatomy.md](.agents/context/modules/module-anatomy.md) |
 | What runs when, at startup? | [modules/lifecycle-events.md](.agents/context/modules/lifecycle-events.md) |
+| Logging from a module, and what to log | [modules/logging.md](.agents/context/modules/logging.md) |
 
 ## Rules that are easy to break
 
@@ -95,13 +96,14 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
 - **Packages import each other through their built `dist`.** Rebuild a
   package before testing what depends on it
   ([why](.agents/context/project/commands.md#the-stale-dist-trap)).
-- **Dependencies point down only:** `framework` ← `di` ← `lifecycle` ← core
-  modules ← `webserver` ← `webserver-express` / `rest-api`.
+- **Dependencies point down only:** `framework` ← `di` ← `lifecycle` ←
+  `config-loader`, `module-installer` ← `logger` ← the other core modules ←
+  `webserver` ← `webserver-express` / `rest-api`.
 - **Alliage modules are `peerDependencies`**, mirrored in `devDependencies`,
   always as `workspace:^`. pnpm is strict: declare what you import.
 - **`alliageManifest.dependencies` is kept in sync by hand** with the peer
   dependencies; nothing checks it.
-- **Event, service, config, process and task names are public API.** Never
+- **Event, service, config, process, task and log scope names are public API.** Never
   rename one; a change to a module's surface also updates its README, the
   templates and the website (concept pages and tutorials).
 - **ESM: relative imports end in `.js`.** `create-app-cli` (CommonJS) is the

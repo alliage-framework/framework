@@ -13,6 +13,7 @@ packages/
   lifecycle/              # EventManager, lifecycle events, AbstractLifeCycleAwareModule
   config-loader/          # config/*.yaml → validated container parameters
   module-installer/       # `alliage-scripts install`: manifests, alliage-modules.json
+  logger/                 # loggers, scopes, transports; tells what the modules it builds on do
   service-loader/         # finds @Service classes in the app and registers them
   parameters-loader/      # config/parameters.yaml → the `parameters` parameter
   process-manager/        # `alliage-scripts run <process>`, signals, shutdown
@@ -35,7 +36,7 @@ scripts/                  # repository tooling (check-agent-docs, test-dists)
 ## Dependency direction
 
 ```text
-framework ← di ← lifecycle ← config-loader, module-installer
+framework ← di ← lifecycle ← config-loader, module-installer ← logger
                            ← service-loader, parameters-loader, builder, process-manager,
                              events-listener-loader
                            ← webserver ← webserver-express, rest-api
@@ -47,6 +48,10 @@ even for a type — because every Alliage dependency is a peer dependency the
 application must install: importing `@alliage/webserver` from
 `@alliage/lifecycle` would force every CLI application to install a web
 server. The exact graph is `pnpm nx graph`.
+
+`logger` sits right above what it needs for its configuration file, so that
+every other module can depend on it; none does yet
+([logging](/.agents/context/modules/logging.md#where-it-sits)).
 
 `di`, `lifecycle`, `error-handler` and `typescript` extend `AbstractModule`
 directly and hook the kernel's `init` event; every other module extends

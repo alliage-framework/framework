@@ -46,6 +46,10 @@ A module's public surface is more than its exported classes:
   ([definitions and the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries));
 - **configuration file names and keys** (`config/webserver.yaml`, `port`);
 - **process and build task names** (`web`, `rest:dump-schema`, `typescript`);
+- **log scopes** (`config-loader`, `webserver.request`) and the messages and
+  fields a module logs at `info` and above — applications filter on the first
+  in `config/logger.yaml` and alert on the others
+  ([logging](/.agents/context/modules/logging.md#writing-logs-in-a-module));
 - the **`alliageManifest`** of `package.json`.
 
 Renaming any of them is a breaking change even though TypeScript stays green.

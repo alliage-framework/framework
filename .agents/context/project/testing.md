@@ -49,7 +49,7 @@ Four suites, each a `test:integration` script run by Nx with `--parallel=1`:
 
 | Suite | Covers |
 |---|---|
-| `integration-tests/core` | the framework and the ten core modules, in two scenarios (below) |
+| `integration-tests/core` | the framework and the eleven core modules, in two scenarios (below) |
 | `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the adapter events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start |
 | `packages/typescript/integration-tests` | the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
 | `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, the generated OpenAPI specification and its `enable` switch |
@@ -66,8 +66,11 @@ applications:
   events come in for each script, environments, configuration (placeholders,
   schema defaults, every error), the five dependency kinds, branches, processes
   (arguments, exit codes, signals, a replaced process), build tasks and their
-  events. Its modules and listeners write `[trace] …` lines when `APP_TRACE` is
-  set, which is how the tests assert on an order.
+  events, logging (levels, scopes, transports, branches, what is kept before
+  the configuration). Its modules and listeners write `[trace] …` lines when
+  `APP_TRACE` is set, which is how the tests assert on an order. Its logger is
+  silent unless a test sets `LOG_LEVEL`: the other tests assert on the whole
+  output.
 
 They drive a real application through
 [`@alliage/sandbox`](/.agents/context/sandbox/sandbox.md). Traps:

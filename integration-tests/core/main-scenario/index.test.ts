@@ -315,6 +315,49 @@ tasks:
     expect(readFile('alliage-modules.d.ts')).not.toContain('local-module');
   });
 
+  it('should install the logger, which then tells what the following installations do', async () => {
+    const installation = await install('@alliage/logger');
+
+    expect(installation.exitCode).toEqual(0);
+    // Its own installation is not told: the module is only loaded once it is registered
+    expect(installation.stderr).toEqual('');
+    expect(readFile('config/logger.yaml')).toEqual(
+      fs.readFileSync(path.resolve(__dirname, '../../../packages/logger/base-files/config.yaml')).toString(),
+    );
+    expect(readModules()['@alliage/logger']).toEqual({
+      module: '@alliage/logger',
+      deps: ['@alliage/config-loader', '@alliage/di', '@alliage/lifecycle', '@alliage/module-installer'],
+      envs: [],
+      hash: HASH,
+    });
+    expect(readFile('alliage-modules.d.ts')).toContain("from '@alliage/logger';");
+
+    // Installed again: its registration is removed, its configuration file is still there
+    const { '@alliage/parameters-loader': _removed, ...modules } = readModules();
+    writeModules(modules);
+    const { stderr, exitCode } = await execute(
+      sandbox,
+      'install',
+      ['@alliage/parameters-loader', '--env=development'],
+      { LOG_LEVEL: 'info' },
+    );
+
+    expect(exitCode).toEqual(0);
+    expect(stderr.trim().split('\n').map((line) => JSON.parse(line))).toEqual([
+      {
+        level: 'info',
+        time: expect.any(String),
+        scope: 'module-installer',
+        module: '@alliage/parameters-loader',
+        version: JSON.parse(
+          fs.readFileSync(path.resolve(__dirname, '../../../packages/parameters-loader/package.json')).toString(),
+        ).version,
+        message: 'Module installed',
+      },
+    ]);
+    expect(readModules()).toHaveProperty('@alliage/parameters-loader');
+  });
+
   it('should only load a module in the environments of its manifest', async () => {
     const development = await execute(sandbox, 'run', ['dummy-process', 'test', '--env=development']);
     const production = await execute(sandbox, 'run', ['dummy-process', 'test']);

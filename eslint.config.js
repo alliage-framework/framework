@@ -52,6 +52,24 @@ export default defineConfig([
     },
   },
   {
+    // pino stays behind AbstractLoggerEngine, for the same reason
+    files: ['packages/logger/**'],
+    ignores: ['packages/logger/src/engine/pino/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^pino(-|/|$)',
+              message: 'Only packages/logger/src/engine/pino may import pino.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // The former core and web repositories did not lint their tests: keep them loose for now
     files: ['**/__tests__/**', '**/integration-tests/**'],
     linterOptions: { reportUnusedDisableDirectives: 'off' },

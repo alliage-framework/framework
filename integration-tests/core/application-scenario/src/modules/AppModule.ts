@@ -22,6 +22,7 @@ import {
   ConfigPreLoadEvent,
   defineConfig,
 } from '@alliage/config-loader';
+import { LoggerFactory } from '@alliage/logger';
 import { ServiceLoaderAfterAllEvent, ServiceLoaderBeforeAllEvent } from '@alliage/service-loader';
 
 import { AbstractPlugin } from '../lib/AbstractPlugin.js';
@@ -72,6 +73,13 @@ export default class AppModule extends AbstractLifeCycleAwareModule {
   registerServices(serviceContainer: ServiceContainer, env: string) {
     trace(`app-module registerServices (env: ${env})`);
     serviceContainer.registerService('registry', Registry, [allInstancesOf(AbstractPlugin)]);
+    // Before the configuration files are read: kept by the logger until it is configured
+    if (process.env.APP_EARLY_WARNING) {
+      serviceContainer
+        .getInstanceOf(LoggerFactory)
+        .getLogger('app.module')
+        .warn('Early warning', { early: true });
+    }
   }
 
   getEventHandlers() {

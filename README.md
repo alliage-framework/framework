@@ -44,7 +44,7 @@ and to step-by-step procedures in `.agents/skills`.
 | Path | Content | Imported from |
 | --- | --- | --- |
 | `packages/framework` | `@alliage/framework` | `framework` |
-| `packages/{builder,config-loader,di,error-handler,events-listener-loader,lifecycle,module-installer,parameters-loader,process-manager,service-loader}` | Core modules | `core` |
+| `packages/{builder,config-loader,di,error-handler,events-listener-loader,lifecycle,logger,module-installer,parameters-loader,process-manager,service-loader}` | Core modules | `core` |
 | `packages/{webserver,webserver-express,webserver-sandbox}` | Web modules | `web` |
 | `packages/rest-api` | `@alliage/rest-api` | `rest-api` |
 | `packages/typescript` | `@alliage/typescript` | `typescript` |
@@ -64,7 +64,7 @@ Packages are released by [release groups](nx.json), each with its own version an
 | Group | Packages | Tag |
 | --- | --- | --- |
 | `framework` | `@alliage/framework` | `framework@<version>` |
-| `core` | The ten core modules, always on the same version | `core@<version>` |
+| `core` | The eleven core modules, always on the same version | `core@<version>` |
 | `web` | `@alliage/webserver`, `-express` and `-sandbox`, always on the same version | `web@<version>` |
 | `rest-api`, `typescript`, `sandbox`, `create-app-cli` | The package of the same name | `<group>@<version>` |
 
