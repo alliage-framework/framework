@@ -70,6 +70,10 @@ turn — the script (`run`, `--env`), the process manager (`web`) and the web
 process (`8080`). `ArgumentsParser.parse(…, { exitOnFailure: false })` throws
 an `ArgumentParserValidationError` carrying the help text instead of exiting.
 
+An argument (`addArgument`) is **required unless it has a `default`**, even
+a falsy one: `alliage-scripts install` has an optional module name with
+`default: ''`. An option is always optional.
+
 These helpers wrap `yargs`; modules use them instead of depending on `yargs`.
 
 ## Related

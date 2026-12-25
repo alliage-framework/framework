@@ -172,7 +172,8 @@ export class ArgumentsParser {
     if (hasArgs) {
       yargsInstance.command(
         `$0 ${builderArgs
-          .map((args) => (args.default ? `[${args.name}]` : `<${args.name}>`))
+          // Optional as soon as it has a default value, even a falsy one
+          .map((args) => (args.default !== undefined ? `[${args.name}]` : `<${args.name}>`))
           .join(' ')}`,
         this.builder.getDescription(),
         (subYargs: Argv) => {
