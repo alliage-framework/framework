@@ -3,6 +3,7 @@ import {
   parameter,
   instanceOf,
   allInstancesOf,
+  derived,
   defineService,
   DEPENDENCY,
   ParameterDefinition,
@@ -85,6 +86,20 @@ describe('dependency-injection/dependencies', () => {
       expect(allInstancesOf(Ctor)).toEqual({
         type: DEPENDENCY.ALL_INSTANCES_OF,
         ctor: Ctor,
+      });
+    });
+  });
+
+  describe('#derived', () => {
+    it('should return a derived dependency descriptor', () => {
+      class Ctor {}
+      const source = instanceOf(Ctor);
+      const derive = () => 'value';
+
+      expect(derived(source, derive)).toEqual({
+        type: DEPENDENCY.DERIVED,
+        source,
+        derive,
       });
     });
   });

@@ -17,5 +17,6 @@ export default class DependencyInjectionModule extends AbstractModule {
   };
 }
 
+export * from './branch.js';
 export * from './dependencies.js';
 export * from './service-container.js';

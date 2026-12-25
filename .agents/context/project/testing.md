@@ -64,7 +64,7 @@ applications:
 - `application-scenario` starts from an application that is already set up,
   with **its own modules** registered by path: the order modules and lifecycle
   events come in for each script, environments, configuration (placeholders,
-  schema defaults, every error), the four dependency kinds, processes
+  schema defaults, every error), the five dependency kinds, branches, processes
   (arguments, exit codes, signals, a replaced process), build tasks and their
   events. Its modules and listeners write `[trace] …` lines when `APP_TRACE` is
   set, which is how the tests assert on an order.

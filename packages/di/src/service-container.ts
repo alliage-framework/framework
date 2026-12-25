@@ -149,7 +149,7 @@ export class ServiceContainer {
     return <T>this.loadDependency(dependency);
   }
 
-  private loadDependency(dependency: Dependency) {
+  private loadDependency(dependency: Dependency): unknown {
     switch (dependency.type) {
       case DEPENDENCY.SERVICE:
         return this.loadService(dependency.name);
@@ -159,6 +159,8 @@ export class ServiceContainer {
         return this.loadInstanceOf(dependency.ctor);
       case DEPENDENCY.ALL_INSTANCES_OF:
         return this.loadAllInstancesOf(dependency.ctor);
+      case DEPENDENCY.DERIVED:
+        return dependency.derive(this.loadDependency(dependency.source));
       default:
         throw new UnhandledDependencyType(`Can't handle this dependency type`);
     }

@@ -6,6 +6,8 @@ import {
   Constructor,
   Dependency,
   DepsFor,
+  derived,
+  DerivedDependency,
   instanceOf,
   Injected,
   InstanceOfDependency,
@@ -43,6 +45,20 @@ describe('dependency-injection/types', () => {
       expectTypeOf(instanceOf(Mailer)).toEqualTypeOf<InstanceOfDependency<Mailer>>();
       expectTypeOf(allInstancesOf(Mailer)).toEqualTypeOf<AllInstancesOfDependency<Mailer[]>>();
       expectTypeOf(parameter('path' as string)).toEqualTypeOf<ParameterDependency<any>>();
+    });
+
+    it('should type a derived value from its source', () => {
+      expectTypeOf(derived(instanceOf(Mailer), (mailer) => mailer.send)).toEqualTypeOf<
+        DerivedDependency<() => void>
+      >();
+      expectTypeOf(derived(allInstancesOf(Mailer), (mailers) => mailers.length)).toEqualTypeOf<
+        DerivedDependency<number>
+      >();
+      expectTypeOf(derived(typed<string>(), (value) => value.split(','))).toEqualTypeOf<
+        DerivedDependency<string[]>
+      >();
+      // @ts-expect-error a Mailer has no "log" method
+      derived(instanceOf(Mailer), (mailer) => mailer.log);
     });
 
     it('should accept abstract classes', () => {
@@ -87,6 +103,20 @@ describe('dependency-injection/types', () => {
         instanceOf(ConsoleLogger),
         typed<Mailer[]>(),
         typed<number>(),
+      ]);
+    });
+
+    it('should check a derived value against the parameter it is injected in', () => {
+      container.registerService('notifier', Notifier, [
+        derived(instanceOf(Mailer), () => 'prefix'),
+        derived(allInstancesOf(AbstractLogger), ([logger]) => logger),
+        allInstancesOf(Mailer),
+      ]);
+      container.registerService('notifier', Notifier, [
+        // @ts-expect-error a number where the prefix is expected
+        derived(instanceOf(Mailer), () => 1),
+        instanceOf(AbstractLogger),
+        allInstancesOf(Mailer),
       ]);
     });
 

@@ -116,6 +116,8 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 **Adapter** — A module that implements the web server defined by `@alliage/webserver` with a specific HTTP library. `@alliage/webserver-express` is one.
 
+**Branch** — A part of the execution started with `fork`, in which a `BranchState` has its own value while the services stay shared.
+
 **Build task** — A service extending `AbstractTask`, run by `alliage-scripts build` when listed in `config/builder.yaml`.
 
 **Contract** — The declaration of a REST endpoint: its route, and the schemas of what it accepts and returns.

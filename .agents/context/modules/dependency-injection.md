@@ -1,6 +1,6 @@
 ---
 name: modules-dependency-injection
-description: 'The ServiceContainer: registering services and parameters, the four dependency kinds, the check against constructors, service definitions and the generated registries that type names, lookup by class, lazy instantiation, freezing.'
+description: 'The ServiceContainer: registering services and parameters, the five dependency kinds, the check against constructors, service definitions and the generated registries that type names, lookup by class, lazy instantiation, freezing; branches, for the state that follows the execution.'
 ---
 
 # Dependency injection
@@ -18,6 +18,7 @@ container.registerService('web-process', WebProcess, [
   instanceOf(AbstractAdapter),               // the service that is an instance of a class
   allInstancesOf(AbstractController),        // every such service, as an array
   service('event_manager'),                  // a service, by name (applications only)
+  derived(instanceOf(Pool), (pool) => pool.getClient()), // a value made from another dependency
 ]);
 container.addService('event_manager', instance); // an already built object
 container.setParameter('webserver', config);
@@ -49,6 +50,8 @@ twice: the constructor is the only source of the types.
   neither registry declares is a compile error. Do not
   default a descriptor to `any` elsewhere: `unknown` is the default of
   `Dependency<T>`, and is rejected by a typed parameter.
+- `derived(source, derive)` is typed from what `derive` returns, and its
+  argument from the source: nothing is written twice.
 - A constructor typed as the bare `Constructor` (what service-loader has after
   its events) accepts any `Dependency[]`.
 - `@Service` checks with a constraint on the decorated class
@@ -117,12 +120,61 @@ asserted in `packages/di/src/__tests__/parameters.test-d.ts`
   in an application: two copies of `@alliage/process-manager` mean two
   `AbstractProcess` classes and an empty list
   ([peer dependencies](/.agents/context/architecture/workspace.md#internal-dependencies)).
+- **`derived` is the one dependency that is not shared.** Its source is
+  resolved like any dependency (a service stays a singleton), then the
+  function runs **at each injection**: every consumer gets its own value,
+  computed once since the consumer itself is built once. It is how a shared
+  service hands each consumer something made for it with explicit arguments —
+  a logger of a given scope out of the one factory — without a `transient`
+  lifetime on the service: there is none, and nothing rebuilds a service.
 - **Frozen after `POST_INIT`** by the lifecycle module: no registration or
   parameter change afterwards
   ([order of events](/.agents/context/modules/lifecycle-events.md#order-of-events)).
 - Errors are specific classes (`UnknownServiceError`, `UnknownParameterError`,
   `CircularReferenceError`, `AlreadyRegisteredError`, `FrozenError`…), all
   extending `ServiceContainerError`.
+
+## Branches
+
+`packages/di/src/branch.ts`. Services are singletons that capture their
+dependencies when they are built, so nothing the container injects can differ
+from one request, job or task to the next. What must differ is kept in a
+`BranchState`, a value that follows the **execution** instead of the object:
+
+```ts
+const bindings = new BranchState<Bindings>({}); // a field of a singleton service
+
+fork(() => {                    // one branch per request
+  bindings.set({ requestId });  // this branch, and the ones forked from it later
+  return handle();              // every service reached from here reads it with get()
+});
+```
+
+- `fork(callback)` runs the callback in a new branch, through every `await`
+  and callback it starts (`AsyncLocalStorage`, from Node.js itself). A branch
+  starts with the values of the one it is forked from; what is set inside
+  never reaches that one, nor the branches running beside it.
+- Outside any branch, a state holds one value for the whole process.
+- `set` is needed besides `fork`: who learns a value is often not who opened
+  the branch (a middleware that authenticates the request returns, it does
+  not wrap what follows).
+- **A value is replaced, never changed in place**: a branch shares its values
+  with its forks until one of them sets its own.
+- **Scoped services were ruled out.** A service built per branch forces every
+  service depending on it to be rebuilt too, against what the framework
+  relies on (controllers register their routes when they are instantiated,
+  lookups by class are resolved once, the container is frozen); injecting a
+  proxy to "the current instance" needs the same `AsyncLocalStorage`, plus an
+  indirection on every call.
+- It is a state holder and not a base class because a service that needs one
+  usually extends something already (`AbstractProcess`, `AbstractMiddleware`…).
+- The storage is one per process, not per container, and `fork` is a
+  function, not a method of the container: a service forks without having the
+  container injected. A state is its own key, so two containers (the nested
+  [install scripts](/.agents/context/modules/module-installer.md#phases))
+  never read each other's values.
+- A callback registered **outside** the branch (a listener added at startup,
+  a pooled connection) runs outside it. Nothing binds one to a branch yet.
 
 ## Names
 

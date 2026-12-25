@@ -14,6 +14,7 @@ import {
   instanceOf,
   allInstancesOf,
   parameter,
+  derived,
   defineService,
   Dependency,
 } from '../dependencies';
@@ -215,11 +216,46 @@ describe('dependency-injection/service-container', () => {
         expect(sc.getDependency(parameter('name'))).toBe('test');
       });
 
+      it('should derive a value from another dependency each time it is requested', () => {
+        const derive = vi.fn((source: DummyService3) => ({ source }));
+        const dependency = derived(instanceOf(DummyService3), derive);
+
+        const first = sc.getDependency(dependency);
+        const second = sc.getDependency(dependency);
+
+        expect(first).toEqual({ source: ds3 });
+        expect(second).toEqual({ source: ds3 });
+        expect(second).not.toBe(first);
+        expect(derive).toHaveBeenCalledTimes(2);
+        expect(sc.getDependency(derived(dependency, ({ source }) => source))).toBe(ds3);
+      });
+
+      it('should give each service its own derived value', () => {
+        class Consumer {
+          constructor(public derivedValue: { source: DummyService3 }) {}
+        }
+        const container = new ServiceContainer();
+        const dependency = derived(instanceOf(DummyService3), (source) => ({ source }));
+        container.addService('dummy_service_3', ds3);
+        container.registerService('first_consumer', Consumer, [dependency]);
+        container.registerService('second_consumer', Consumer, [dependency]);
+
+        const [first, second] = container.getAllInstancesOf(Consumer);
+
+        expect(first.derivedValue).toEqual({ source: ds3 });
+        expect(second.derivedValue).not.toBe(first.derivedValue);
+        // A service is built once, and so is what was derived for it
+        expect(container.getInstanceOf(Consumer).derivedValue).toBe(first.derivedValue);
+      });
+
       it('should throw an error or return nothing if the dependency does not exist', () => {
         expect(() => sc.getDependency(service('dummy_service_2'))).toThrow(UnknownServiceError);
         expect(() => sc.getDependency(instanceOf(DummyService2))).toThrow(InstanceNotFoundError);
         expect(sc.getDependency(allInstancesOf(DummyService2))).toEqual([]);
         expect(() => sc.getDependency(parameter('unknown'))).toThrow(UnknownParameterError);
+        expect(() =>
+          sc.getDependency(derived(instanceOf(DummyService2), (source) => source)),
+        ).toThrow(InstanceNotFoundError);
       });
 
       it("should not catch the exception returned by a parameter's getter if it's not a TypeError", () => {

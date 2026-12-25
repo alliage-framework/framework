@@ -472,6 +472,21 @@ The path can be either:
 
 `parameter(definition)` and `parameter(definition, select)` do the same from a [parameter definition](#by-definition).
 
+### `derived(source: Dependency, derive: (source) => any)`
+
+Creates a dependency whose value is computed from another dependency, **each time it is injected**. The source is resolved as usual (a service is still built once), then `derive` is called with it: every service listing the dependency receives its own result.
+
+```ts
+import { derived, instanceOf } from '@alliage/di';
+
+// Each repository gets its own client, out of the one pool
+serviceContainer.registerService('user_repository', UserRepository, [
+  derived(instanceOf(ConnectionPool), (pool) => pool.getClient('users')),
+]);
+```
+
+The argument of `derive` is typed from the source, and the dependency from what `derive` returns. Use it when a shared service must hand each of its consumers something made for it; for everything else, inject the service itself.
+
 ### `defineService(name: string, constructor: Class, dependencies: Dependency[])`
 
 Describes a service as one value: its name, its class and its dependencies, which are checked against the constructor exactly as [`registerService`](#registerservicename-string-constructor-constructor-dependencies-dependency) checks them. A module lists its definitions in its `provides` property:
@@ -495,6 +510,56 @@ Every descriptor is a `Dependency<T>`, where `T` is the type of the value that w
 
 - `DepsFor<ConstructorParameters<typeof MyService>>`: the list a constructor requires
 - `Injected<Dependencies>`: the values a list injects
+
+## Branches
+
+A service is a single instance, shared by everything that runs: two requests handled at the same time use the same object. What must differ between them is kept in a `BranchState`, a value that follows the execution instead of the object holding it.
+
+```ts
+import { BranchState, fork } from '@alliage/di';
+
+export class CurrentUser {
+  private user = new BranchState<string | undefined>(undefined);
+
+  set(user: string) {
+    this.user.set(user);
+  }
+
+  get() {
+    return this.user.get();
+  }
+}
+```
+
+```ts
+await Promise.all([
+  fork(async () => {
+    currentUser.set('ada');
+    await handle(); // every service called from here reads 'ada'
+  }),
+  fork(async () => {
+    currentUser.set('linus');
+    await handle(); // …and from here, 'linus'
+  }),
+]);
+
+currentUser.get(); // undefined: nothing was set outside the branches
+```
+
+### `fork(callback: () => R): R`
+
+Runs `callback` in a new branch and returns what it returns. The branch covers everything the callback starts, through every `await`, timer and callback. It starts with the values of the branch it is forked from, and what is set inside never reaches that branch or the ones running beside it.
+
+### `new BranchState(initialValue)`
+
+- `get()` returns the value of the current branch.
+- `set(value)` replaces it for the current branch and the branches forked from it afterwards. Outside any branch, it replaces the value for the whole process.
+
+Things to know:
+
+- Give `set` a new value rather than changing the current one in place: a branch shares its values with its forks until one of them sets its own.
+- A callback that was registered outside a branch (an event listener added at startup, for example) runs outside it, whoever triggers it.
+- The value travels implicitly. When a function argument does the job, prefer it; a branch is for what would otherwise have to be passed through every call.
 
 ## Typed names
 
