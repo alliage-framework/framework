@@ -8,6 +8,7 @@ This module allows you to define executable processes through Alliage's run scri
 - [@alliage/lifecycle](../lifecycle)
 - [@alliage/service-loader](../service-loader)
 - [@alliage/config-loader](../config-loader)
+- [@alliage/logger](../logger)
 
 ## Installation
 
@@ -40,7 +41,8 @@ Otherwise, update your `alliage-modules.json` file by adding:
       "@alliage/di",
       "@alliage/lifecycle",
       "@alliage/service-loader",
-      "@alliage/config-loader"
+      "@alliage/config-loader",
+      "@alliage/logger"
     ],
     "envs": []
   }
@@ -434,6 +436,22 @@ export default class ServerProcess extends AbstractProcess {
   }
 }
 ```
+
+## Logs
+
+Under the `process-manager` scope:
+
+| Level | Message | Fields |
+|---|---|---|
+| `info` | `Process starting` | `process` |
+| `info`, or `error` when the process fails | `Process stopping` | `process`, `reason`, and the `error` nothing caught |
+| `debug` | `Signal ignored, the process is already stopping` | `process`, `reason` |
+| `error` | `Process termination failed` | `process`, `error` |
+| `info` | `Process stopped` | `process`, `exitCode`, `durationMs` |
+
+`reason` is what ends the process: `SUCCESS_SHUTDOWN` or `FAILURE_SHUTDOWN` (the result of `execute`), `SIGINT`, `SIGTERM`, `UNCAUGHT_EXCEPTION` or `UNHANDLED_REJECTION`.
+
+Before it exits, the module waits for the log transports that had not sent everything (`LoggerFactory.flush()`). The error of a termination that fails is printed on the standard error when the logger would not write it. Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
 
 ## Events
 

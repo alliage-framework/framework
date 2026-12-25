@@ -5,10 +5,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "alliage:install": "alliage-scripts install --env=development --use-typescript",
-    "alliage:build": "alliage-scripts build --env=development --use-typescript",
+    "alliage:install": "LOG_FORMAT=pretty alliage-scripts install --env=development --use-typescript",
+    "alliage:build": "LOG_FORMAT=pretty alliage-scripts build --env=development --use-typescript",
     "alliage:run": "alliage-scripts run",
-    "alliage:run:dev": "alliage-scripts run --env=development --use-typescript --watch",
+    "alliage:run:dev": "LOG_FORMAT=pretty alliage-scripts run --env=development --use-typescript --watch",
     "test:unit": "NODE_ENV=test vitest run --coverage",
     "test:integration": "NODE_ENV=test vitest run --config ./integration-tests/vitest.config.ts",
     "postinstall": "node .scripts/install"
@@ -20,6 +20,7 @@
     "@alliage/events-listener-loader": "^0.1.0-beta.8",
     "@alliage/framework": "^1.0.0-beta.5",
     "@alliage/lifecycle": "^0.1.0-beta.8",
+    "@alliage/logger": "^0.1.0-beta.9",
     "@alliage/module-installer": "^0.1.0-beta.8",
     "@alliage/parameters-loader": "^0.1.0-beta.8",
     "@alliage/process-manager": "^0.1.0-beta.8",

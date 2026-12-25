@@ -13,14 +13,7 @@ When something goes wrong in production, nobody was watching. What remains is wh
 
 So a good log is not a cry for help printed in a `catch`. It is a sentence, written at each step that matters, by the part of the application that did the step.
 
-In Alliage this is the job of the `@alliage/logger` module. It is not part of the starter application; add it like any [module](./modules.md#adding-a-module):
-
-```bash
-yarn add @alliage/logger
-yarn alliage:install @alliage/logger
-```
-
-The installation copies `config/logger.yaml` into your project.
+In Alliage this is the job of the `@alliage/logger` module, and you have been reading its work since [your first application](../getting-started/first-application.md): the lines around `Hello, Alliage!` were written by the modules of the framework, each one telling its part.
 
 ## Asking for a logger
 
@@ -78,15 +71,21 @@ transports:
 - A **transport** is a destination. Each one can keep only some levels and some scopes.
 - The values come from [environment variables](./configuration.md#values-that-depend-on-where-the-application-runs), so the same application is talkative on your machine and quiet in production.
 
-With `LOG_FORMAT=pretty`, a run reads like this:
+With `LOG_FORMAT=pretty`, which the development scripts of the starter application set for you, a run reads like this:
 
 ```text
-[10:42:07.120] INFO: (lifecycle) Script starting {"script":"run","environment":"production"}
+[10:42:07.120] INFO: (lifecycle) Script starting {"script":"run","environment":"development"}
 [10:42:07.141] INFO: (config-loader) Configuration loaded {"files":4}
-[10:42:07.198] DEBUG: (app.messages) Message created {"name":"Alliage"}
+[10:42:07.163] INFO: (service-loader) Services loaded {"files":2,"services":2}
+[10:42:07.170] INFO: (process-manager) Process starting {"process":"main"}
+[10:42:07.171] DEBUG: (app.messages) Message created {"name":"Alliage"}
+Hello, Alliage!
+[10:42:07.172] INFO: (process-manager) Process stopped {"process":"main","exitCode":0,"durationMs":2}
 ```
 
-The first two lines were not written by your code. The logger tells what the modules it is built on are doing, by [listening to their events](./events.md). Your own lines come in between, and together they are the story.
+Most of these lines were not written by your code. Each module tells what it does under its own scope: the process manager says which process runs and how it ends, the service loader how many of your classes it found. Your own lines come in between, and together they are the story. With `LOG_LEVEL=debug`, the modules give their details too: each configuration file, each service, each listener.
+
+An error that nothing catches is part of the story as well: `@alliage/error-handler` logs it at the `fatal` level, with its stack.
 
 In production, the default `json` format writes one object per line, which is what log collectors expect:
 

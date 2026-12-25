@@ -363,21 +363,67 @@ export default class NamedEventsListener extends AbstractEventsListener {
     it('should tell the story of a run, from what happened before its configuration to the exit of the process', async () => {
       const { stdout, stderr, exitCode } = await run(['log'], { LOG_LEVEL: 'debug' });
       const records = logs(stderr);
-      // The configuration files are loaded at the same time
+      // The configuration files are loaded at the same time, and so are the services
       const isFileLoaded = ({ message }: { message: string }) => message === 'Configuration file loaded';
+      const isService = ({ scope, level }: { scope: string; level: string }) =>
+        scope === 'service-loader' && level === 'debug';
 
       expect(stdout).toEqual('');
       expect(exitCode).toBe(0);
-      expect(summary(records.filter((record) => !isFileLoaded(record)))).toEqual([
+      expect(
+        summary(records.filter((record) => !isFileLoaded(record) && !isService(record))),
+      ).toEqual([
         'info lifecycle Script starting',
         'info config-loader Configuration loaded',
+        'info service-loader Services loaded',
+        'debug events-listener-loader Listener subscribed',
+        'debug events-listener-loader Listener subscribed',
+        'debug events-listener-loader Listener subscribed',
         'debug lifecycle Initialization done',
+        'info process-manager Process starting',
         'debug app.orders Orders loading',
         'info app.worker Order prepared',
         'info app.worker Order prepared',
         'info app.orders Order placed',
-        // Logged right before the process manager exits
         'error app.orders Payment failed',
+        'info process-manager Process stopping',
+        // Logged right before the process manager exits
+        'info process-manager Process stopped',
+      ]);
+      const services = records.filter(isService);
+      const registered = services.filter(({ message }) => message === 'Service registered');
+      expect(registered.map(({ name }) => name)).toEqual(
+        expect.arrayContaining(['log_process', 'order_worker', 'app_log_processor', 'plain_transport']),
+      );
+      // "helpers.ts" matches the paths of config/services.yaml without declaring a service
+      expect(
+        services
+          .filter(({ message }) => message === 'File without a service skipped')
+          .map(({ file }) => file.replace(sandbox.getPath(), '')),
+      ).toEqual(['/src/services/helpers.ts']);
+      expect(records.find(({ message }) => message === 'Services loaded')).toEqual(
+        expect.objectContaining({ services: registered.length, files: registered.length + 1 }),
+      );
+      expect(
+        records
+          .filter(({ message }) => message === 'Listener subscribed')
+          .map(({ listener }) => listener)
+          .sort(),
+      // The name of the class at run time: the one the @Service decorator gives it
+      ).toEqual([
+        'BuildEventsListenerServiceWrapper',
+        'LifecycleEventsListenerServiceWrapper',
+        'ProcessEventsListenerServiceWrapper',
+      ]);
+      expect(records.filter(({ scope }) => scope === 'process-manager')).toEqual([
+        expect.objectContaining({ message: 'Process starting', process: 'log' }),
+        expect.objectContaining({ message: 'Process stopping', process: 'log', reason: 'SUCCESS_SHUTDOWN' }),
+        expect.objectContaining({
+          message: 'Process stopped',
+          process: 'log',
+          exitCode: 0,
+          durationMs: expect.any(Number),
+        }),
       ]);
       expect(
         records
@@ -451,10 +497,10 @@ export default class NamedEventsListener extends AbstractEventsListener {
       await replaceFile(
         'config/logger.yaml',
         [
-          'level: debug',
+          // Nothing but the application, and less of its orders
+          'level: silent',
           'scopes:',
-          '  lifecycle: silent',
-          '  config-loader: silent',
+          '  app: debug',
           '  app.orders: info',
           'fields:',
           '  service: shop',
@@ -655,7 +701,6 @@ export default class NamedEventsListener extends AbstractEventsListener {
         '@lifecycle/BUILD_EVENTS/BUILD',
         '@lifecycle/BUILD_EVENTS/POST_BUILD',
       ]);
-      expect(stdout).not.toContain('Running task');
       expect(stderr).toEqual('');
       expect(exists('build')).toBe(false);
     });
@@ -669,10 +714,8 @@ export default class NamedEventsListener extends AbstractEventsListener {
         '[trace] @lifecycle/BUILD_EVENTS/BUILD',
         '[trace] @builder/BUILDER_EVENTS/BEFORE_ALL_TASKS',
         '[trace] @builder/BUILDER_EVENTS/BEFORE_TASK (task: write-file)',
-        'Running task: Write the marker...',
         '[trace] @builder/BUILDER_EVENTS/AFTER_TASK',
         '[trace] @builder/BUILDER_EVENTS/BEFORE_TASK (task: shell)',
-        'Running task: List the build directory...',
         '[trace] @builder/tasks/SHELL_TASK/EVENTS/BEFORE_RUN (command: ls build/development > build/listing.txt)',
         '[trace] @builder/tasks/SHELL_TASK/EVENTS/SUCCESS',
         '[trace] @builder/BUILDER_EVENTS/AFTER_TASK',
@@ -687,11 +730,26 @@ export default class NamedEventsListener extends AbstractEventsListener {
     });
 
     it('should use what the listeners of the writable events changed', async () => {
-      const { stdout } = await build(['--env=development'], { APP_BUILD_SUFFIX: ' (changed)' });
+      const { stdout, stderr } = await build(['--env=development'], {
+        APP_BUILD_SUFFIX: ' (changed)',
+        LOG_LEVEL: 'info',
+      });
 
-      expect(stdout).toEqual(
-        'Running task: Write the marker (changed)...\nRunning task: List the build directory (changed)...\n',
-      );
+      // What the build does is logged, with the descriptions the listener changed
+      expect(stdout).toEqual('');
+      expect(
+        stderr
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line))
+          .filter(({ scope }) => scope === 'builder')
+          .map(({ message, task, description }) => `${message}: ${task}, ${description}`),
+      ).toEqual([
+        'Task starting: write-file, Write the marker (changed)',
+        'Task done: write-file, Write the marker (changed)',
+        'Task starting: shell, List the build directory (changed)',
+        'Task done: shell, List the build directory (changed)',
+      ]);
       expect(readFile('build/listing.txt')).toEqual('marker.txt\nchanged\n');
     });
 
@@ -745,8 +803,6 @@ export default class NamedEventsListener extends AbstractEventsListener {
         async () => {
           const { stdout, stderr, exitCode } = await build(['--env=development'], { APP_TRACE: '1' });
 
-          expect(stdout).toContain('Running task: Fail...\n');
-          expect(stdout).not.toContain('Never run');
           expect(traces(stdout).slice(-2)).toEqual([
             '@builder/tasks/SHELL_TASK/EVENTS/BEFORE_RUN (command: echo output; echo problem >&2; exit 3)',
             '@builder/tasks/SHELL_TASK/EVENTS/ERROR',
@@ -757,6 +813,31 @@ export default class NamedEventsListener extends AbstractEventsListener {
           expect(stderr).toMatch(/^stderr:\nproblem\n/m);
           expect(exists('never.txt')).toBe(false);
           expect(exitCode).toBe(1);
+
+          // With a logger that writes, the error is one record among the others
+          const logged = await build(['--env=development'], { LOG_LEVEL: 'info' });
+          const records = logged.stderr
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line));
+
+          expect(records.map(({ level, scope, message }) => `${level} ${scope} ${message}`)).toEqual([
+            'info lifecycle Script starting',
+            'info config-loader Configuration loaded',
+            'info service-loader Services loaded',
+            'info builder Task starting',
+            'fatal error-handler Uncaught error',
+          ]);
+          expect(records[4].error).toEqual(
+            expect.objectContaining({
+              type: 'CommandError',
+              message: 'Command failed: echo output; echo problem >&2; exit 3\nproblem\n',
+              stdout: 'output\n',
+              stderr: 'problem\n',
+            }),
+          );
+          expect(logged.stderr).not.toContain('stack trace:');
+          expect(logged.exitCode).toBe(1);
         },
       );
     });

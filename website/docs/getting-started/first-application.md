@@ -23,8 +23,16 @@ yarn alliage:run:dev main
 ```
 
 ```text
+[10:42:07.120] INFO: (lifecycle) Script starting {"script":"run","environment":"development"}
+[10:42:07.141] INFO: (config-loader) Configuration loaded {"files":4}
+[10:42:07.163] INFO: (service-loader) Services loaded {"files":1,"services":1}
+[10:42:07.170] INFO: (process-manager) Process starting {"process":"main"}
 Hello, Alliage!
+[10:42:07.171] INFO: (process-manager) Process stopping {"process":"main","reason":"SUCCESS_SHUTDOWN"}
+[10:42:07.172] INFO: (process-manager) Process stopped {"process":"main","exitCode":0,"durationMs":2}
 ```
+
+One line comes from the application: `Hello, Alliage!`. The others are its **logs**: each part of the framework tells what it is doing, which you will learn to read and to write in [Logging](../concepts/logging.md). For now, notice that they already name most of what the next pages explain.
 
 That is the whole application: a command named `main` that prints a line. The process stays alive and restarts when you change a file; stop it with `Ctrl+C`.
 
@@ -40,6 +48,7 @@ my-app/
 ├── alliage-modules.d.ts      # their types, generated
 ├── config/
 │   ├── builder.yaml          # how to build the application
+│   ├── logger.yaml           # what is logged, and where
 │   ├── parameters.yaml       # your own settings
 │   └── services.yaml         # where your classes are
 ├── src/

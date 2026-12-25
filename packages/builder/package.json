@@ -37,7 +37,8 @@
       "@alliage/config-loader",
       "@alliage/di",
       "@alliage/lifecycle",
-      "@alliage/module-installer"
+      "@alliage/module-installer",
+      "@alliage/logger"
     ],
     "environments": [
       "development"
@@ -56,6 +57,7 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^"
   },
   "devDependencies": {
@@ -63,6 +65,7 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^"
   },
   "dependencies": {

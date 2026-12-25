@@ -2,6 +2,8 @@ import { ArgumentParserValidationError, Arguments, ArgumentsParser, CommandBuild
 
 import { AbstractLifeCycleAwareModule, EventManager, RunEvent, on } from '@alliage/lifecycle';
 
+import { LoggerFactory } from '@alliage/logger';
+
 import { AbstractProcess, SIGNAL, SignalPayload, SUCCESSFUL_SIGNALS } from './process.js';
 import {
   PreConfigureEvent,
@@ -19,6 +21,8 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
   handleRun = async (event: RunEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
+    const loggers = serviceContainer.getInstanceOf(LoggerFactory);
+    const log = loggers.getLogger('process-manager');
 
     const processes = serviceContainer
       .getAllInstancesOf(AbstractProcess)
@@ -43,6 +47,7 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
     } catch (error) {
       if (error instanceof ArgumentParserValidationError) {
         console.error(error.help);
+        await loggers.flush();
         process.exit(1);
         return;
         // This case is not simulatable
@@ -66,15 +71,27 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
       new PreExecuteEvent({ process: currentProcess, args: processArgs, env }),
     );
     const computedProcess = preExecuteEvent.getProcess();
+    const name = computedProcess.getName();
+    const startedAt = Date.now();
 
     let isStopping = false;
     const handleStop = async (signal: SIGNAL, payload: SignalPayload) => {
+      // "SIGTERM", out of "@process-manager/SIGNAL/SIGTERM"
+      const reason = signal.slice(signal.lastIndexOf('/') + 1);
       // The process is terminated once: a second signal must not start it over
       if (isStopping) {
+        log.debug('Signal ignored, the process is already stopping', { process: name, reason });
         return;
       }
       isStopping = true;
       let exitCode = SUCCESSFUL_SIGNALS.includes(signal) ? 0 : 1;
+      // An error that nothing caught comes with what it is
+      const error = payload.error ?? payload.reason;
+      log[exitCode === 0 ? 'info' : 'error']('Process stopping', {
+        process: name,
+        reason,
+        ...(error === undefined ? {} : { error }),
+      });
       try {
         const terminatePayload = {
           process: computedProcess,
@@ -87,10 +104,17 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
         await computedProcess.terminate(processArgs, env, signal, payload);
         await eventManager.emit(new PostTerminateEvent(terminatePayload));
       } catch (error) {
-        // Nothing else would end the process: the error would come back here and be ignored
-        console.error(error);
+        // Nothing else would end the process: the error would come back here and be ignored.
+        // It is printed when the logger would drop it: a process never dies without a reason
+        if (log.isLevelEnabled('error')) {
+          log.error('Process termination failed', { process: name, error });
+        } else {
+          console.error(error);
+        }
         exitCode = 1;
       }
+      log.info('Process stopped', { process: name, exitCode, durationMs: Date.now() - startedAt });
+      await loggers.flush();
       process.exit(exitCode);
     };
     process.on('SIGINT', () => handleStop(SIGNAL.SIGINT, {}));
@@ -102,6 +126,7 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
       handleStop(SIGNAL.UNHANDLED_REJECTION, { reason, promise }),
     );
 
+    log.info('Process starting', { process: name });
     const result = await computedProcess.execute(processArgs, env);
     await handleStop(result ? SIGNAL.SUCCESS_SHUTDOWN : SIGNAL.FAILURE_SHUTDOWN, {});
   };

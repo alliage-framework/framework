@@ -7,6 +7,8 @@ import {
   PreInitEvent,
 } from '@alliage/lifecycle';
 
+import { LoggerFactory } from '@alliage/logger';
+
 import { AbstractEventsListener } from './events-listener/index.js';
 
 // The listeners are subscribed on PostInitEvent: these would never be called
@@ -20,6 +22,8 @@ export default class EventsListernerLoaderModule extends AbstractLifeCycleAwareM
   handlePostInit = (event: PostInitEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
+
+    const log = serviceContainer.getInstanceOf(LoggerFactory).getLogger('events-listener-loader');
 
     const eventsListener = serviceContainer.getAllInstancesOf(AbstractEventsListener);
 
@@ -40,6 +44,10 @@ export default class EventsListernerLoaderModule extends AbstractLifeCycleAwareM
           );
         }
         eventManager.on(binding);
+      });
+      log.debug('Listener subscribed', {
+        listener: listener.constructor.name,
+        events: eventHandlers.map((binding) => binding.type),
       });
     });
   };

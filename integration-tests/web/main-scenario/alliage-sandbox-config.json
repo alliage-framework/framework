@@ -10,6 +10,7 @@
     "@alliage/lifecycle",
     "@alliage/di",
     "@alliage/config-loader",
+    "@alliage/logger",
     "@alliage/service-loader",
     "@alliage/process-manager",
     "@alliage/events-listener-loader"

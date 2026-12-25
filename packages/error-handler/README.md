@@ -4,7 +4,12 @@ A robust module for gracefully displaying exceptions in your Alliage application
 
 ## Overview
 
-The Error Handler module captures uncaught exceptions and unhandled promises, displaying them with rich formatting and detailed context to simplify debugging.
+The Error Handler module captures uncaught exceptions and unhandled promises. It reports them through [@alliage/logger](../logger) once the application is initialized, and displays them with rich formatting and detailed context before that, to simplify debugging.
+
+## Dependencies
+
+- [@alliage/di](../di)
+- [@alliage/logger](../logger)
 
 ## Installation
 
@@ -37,7 +42,7 @@ Alternatively, update your `alliage-modules.json` file by adding this entry:
   // ... other modules
   "@alliage/error-handler": {
     "module": "@alliage/error-handler",
-    "deps": [],
+    "deps": ["@alliage/di", "@alliage/logger"],
     "envs": []
   }
 }
@@ -108,6 +113,25 @@ When an uncaught error occurs, the Error Handler formats the output to clearly s
 - Complete stack trace for identifying the error source
 
 This makes debugging significantly easier, especially for complex applications with custom error types.
+
+A value that is thrown without being an `Error` is displayed as it is.
+
+## With the logger
+
+Once the logger is configured, which happens at the end of the initialization, an uncaught error is logged instead of being displayed: one record of level `fatal` under the `error-handler` scope, with the message `Uncaught error` and the error in the `error` field (its type, message, stack, custom properties and causes).
+
+```text
+{"level":"fatal","time":"2026-01-02T03:04:05.678Z","scope":"error-handler","error":{"type":"HttpError","message":"An HTTP error occurred","stack":"…","status":404,"body":"Resource not found"},"message":"Uncaught error"}
+```
+
+It then goes where the other logs go, in their format: one JSON line for a log collector in production, a readable block with `format: pretty`.
+
+The display described above is still what you get:
+
+- for an error that happens **during the initialization** (an invalid configuration file, a module that cannot be loaded), which is before the logger knows where to write;
+- when the logger would not write the record, because the level of `config/logger.yaml` is `silent`.
+
+An uncaught error is therefore always reported, one way or the other.
 
 ## Exit code
 

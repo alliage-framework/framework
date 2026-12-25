@@ -33,7 +33,13 @@ export default class MainProcess extends AbstractProcess {
 5. `execute()` is awaited. Its boolean result becomes `SUCCESS_SHUTDOWN` or
    `FAILURE_SHUTDOWN`.
 6. Shutdown, for whatever reason: `PRE_TERMINATE` → `process.terminate(…)` →
-   `POST_TERMINATE` → `process.exit(0 or 1)`.
+   `POST_TERMINATE` → `LoggerFactory.flush()` → `process.exit(0 or 1)`.
+
+It tells the run under the `process-manager` scope: `Process starting`,
+`Process stopping` with its `reason` (the signal without its prefix:
+`SIGTERM`, `SUCCESS_SHUTDOWN`, `UNCAUGHT_EXCEPTION`…) — at `error` level with
+the error when the reason is a failure — and `Process stopped` with the exit
+code and the duration.
 
 ## What this implies
 
@@ -49,12 +55,13 @@ export default class MainProcess extends AbstractProcess {
 - **It runs once.** While a process is being terminated, another signal or
   error is ignored: starting the termination over made `terminate()` fail
   (a server cannot be closed twice), which came back as an unhandled rejection.
-  An error thrown by the termination itself is printed and the process exits
-  with code 1.
+  The ignored signal is logged at `debug`. An error thrown by the termination
+  itself is logged (`Process termination failed`), or printed when the logger
+  would drop it, and the process exits with code 1.
 - An uncaught error anywhere in the process goes through `terminate()` and
-  exit code 1; printing it is the
-  [error handler](/.agents/context/modules/error-handler.md)'s job, a separate
-  module.
+  exit code 1. `Process stopping` carries it, so it is told even without the
+  [error handler](/.agents/context/modules/error-handler.md), a separate
+  module whose job is to display it; with both, the error is in two records.
 - A process name is public API (`web`, `rest:dump-schema`): scripts and
   documentation call it.
 

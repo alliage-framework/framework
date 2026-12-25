@@ -2,6 +2,8 @@ import path from 'path';
 import { glob } from 'glob';
 
 import { Dependency } from '@alliage/di';
+import { INITIALIZATION_CONTEXT } from '@alliage/framework';
+import { LoggerFactory } from '@alliage/logger';
 import { AbstractLifeCycleAwareModule, EventManager, InitEvent, on } from '@alliage/lifecycle';
 
 import { config as moduleConfig } from './config.js';
@@ -24,6 +26,10 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
   handleInit = async (event: InitEvent) => {
     const serviceContainer = event.getServiceContainer();
     const eventManager = serviceContainer.getInstanceOf(EventManager);
+
+    const log = serviceContainer.getInstanceOf(LoggerFactory).getLogger('service-loader');
+    let filesCount = 0;
+    let servicesCount = 0;
 
     const config = serviceContainer.getParameter(moduleConfig);
     const servicesConfig = config;
@@ -48,12 +54,14 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
           nodir: true,
           ignore: exclude as string[],
         });
+        filesCount += files.length;
         await Promise.all(
           files.map(async (file) => {
             const module = await import(pathToFileURL(file).href);
             const service = module.default ?? module;
             const definition = extractServiceDefinition(service);
             if (!definition) {
+              log.debug('File without a service skipped', { file });
               return;
             }
             const beforeOneEvent = await eventManager.emit(
@@ -70,6 +78,8 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
             const deps = beforeOneEvent.getDependencies();
 
             serviceContainer.registerService(name, ctor, deps as Dependency[]);
+            servicesCount += 1;
+            log.debug('Service registered', { name, file });
 
             await eventManager.emit(
               new ServiceLoaderAfterOneEvent({
@@ -85,6 +95,10 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
     );
 
     await eventManager.emit(new ServiceLoaderAfterAllEvent({ basePath, paths, exclude }));
+
+    // An installation starts a script for every phase and dependency: a detail there
+    const level = event.getContext() === INITIALIZATION_CONTEXT.INSTALL ? 'debug' : 'info';
+    log[level]('Services loaded', { files: filesCount, services: servicesCount });
   };
 }
 

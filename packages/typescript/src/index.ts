@@ -78,6 +78,11 @@ export default class TypeScriptModule extends AbstractModule {
           },
         },
       );
+      if (error) {
+        // The command did not even start: nothing else says why. The logger cannot: this
+        // process ends before any service exists
+        console.error(error);
+      }
       // No status when the command was ended by a signal
       process.exit(error ? 1 : (status ?? 1));
     }

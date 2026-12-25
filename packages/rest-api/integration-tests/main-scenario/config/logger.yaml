@@ -1,0 +1,2 @@
+# Silent unless a test asks for a level: the tests assert on the whole output
+level: "$(LOG_LEVEL?silent)"

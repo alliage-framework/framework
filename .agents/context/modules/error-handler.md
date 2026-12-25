@@ -5,11 +5,18 @@ description: 'How uncaught errors are printed, why only the main script installs
 
 # Error handler
 
-`packages/error-handler`: one file, no dependency on other modules (it extends
-`AbstractModule` and has an empty manifest `dependencies`).
+`packages/error-handler`: one file. It extends `AbstractModule` and depends on
+`di` and `logger` (so it is loaded after them, and after what they depend on).
 
 During the kernel `init` it subscribes to the process's `unhandledRejection`
-and `uncaughtException` and prints the error to stderr with `chalk`:
+and `uncaughtException`. An uncaught error is then:
+
+- **logged**, as one `fatal` record `Uncaught error` under the `error-handler`
+  scope with the error in a field, when the logger is configured and that
+  level is enabled — in production the error is then one JSON line among the
+  others, with its type, stack, own properties and causes;
+- **printed** to stderr with `chalk` otherwise, as it always was:
+
 
 ```text
 DummyError: A dummy error occured        ← class name and message, highlighted
@@ -31,6 +38,16 @@ Error: A dummy error occured
   loaded (`run`), its own handlers terminate the process with exit code 1
   ([processes](/.agents/context/modules/processes.md#what-this-implies)). The
   two modules are independent.
+- **The printed form is what startup failures get**: the logger is only
+  configured at the end of the initialization, so an invalid configuration,
+  a missing module or a service that cannot be registered is displayed for
+  the person at the terminal. It is also the fallback when the level is
+  `silent`: an uncaught error is never swallowed
+  ([why](/.agents/context/modules/logging.md#writing-logs-in-a-module)).
+- The factory is looked up with `getAllInstancesOf(LoggerFactory)`, which
+  returns nothing instead of throwing before the logger registered it.
+- A thrown value that is not an `Error` is printed as it is, under
+  `An uncaught value was thrown:` (it used to print nothing).
 - Own properties are printed, so an error class with public fields documents
   itself; this is what makes validation errors (`ConfigurationSchemaValidationError`,
   `TaskParamsValidationError`) readable in a terminal.

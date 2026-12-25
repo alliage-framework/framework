@@ -7,6 +7,7 @@ A powerful build pipeline system for Alliage applications that streamlines your 
 - [@alliage/lifecycle](../lifecycle)
 - [@alliage/config-loader](../config-loader)
 - [@alliage/module-installer](../module-installer)
+- [@alliage/logger](../logger)
 
 ## Installation
 
@@ -36,7 +37,8 @@ Otherwise, update your `alliage-modules.json` file by adding this to the bottom:
     "deps": [
       "@alliage/lifecycle",
       "@alliage/config-loader",
-      "@alliage/module-installer"
+      "@alliage/module-installer",
+      "@alliage/logger"
     ],
     "envs": ["development"]
   }
@@ -201,12 +203,24 @@ Execute the build with the following command:
 npx alliage-scripts build
 ```
 
-With the example above, you should see:
+With the example above, you should see what the task prints, between the two lines the builder logs on the standard error (here with `LOG_FORMAT=pretty`):
 
-```bash
-Running task: My task...
+```text
+[10:42:07.120] INFO: (builder) Task starting {"task":"my-task","description":"My task"}
 Parameter received: foo
+[10:42:07.131] INFO: (builder) Task done {"task":"my-task","description":"My task","durationMs":11}
 ```
+
+### Logs
+
+Under the `builder` scope:
+
+| Level | Message | Fields |
+|---|---|---|
+| `info` | `Task starting` | `task`, `description` |
+| `info` | `Task done` | `task`, `description`, `durationMs` |
+
+A task that fails has no `Task done`: its error ends the build, and is reported by [@alliage/error-handler](../error-handler). Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
 
 ### Built-in Tasks
 

@@ -36,7 +36,8 @@
       "@alliage/config-loader",
       "@alliage/di",
       "@alliage/lifecycle",
-      "@alliage/service-loader"
+      "@alliage/service-loader",
+      "@alliage/logger"
     ]
   },
   "peerDependencies": {
@@ -44,6 +45,7 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/service-loader": "workspace:^"
   },
   "devDependencies": {
@@ -51,6 +53,7 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/service-loader": "workspace:^"
   }
 }

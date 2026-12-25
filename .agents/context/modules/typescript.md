@@ -37,7 +37,9 @@ alliage-scripts run web --use-typescript --watch
   the child** (1 when it could not be started or was ended by a signal) — a
   failed build must fail the command that asked for it — in the middle of the
   kernel `init`: the handlers of the modules loaded after this one, and the
-  script's own event, never run in it.
+  script's own event, never run in it. No service exists yet either, so the
+  module cannot use the logger: when the command could not be started, the
+  error is printed with `console.error`, as nothing else would say why.
 
 ## Binaries
 

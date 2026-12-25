@@ -24,6 +24,12 @@ sandbox, `tsconfig.json`, Vitest configs, a `README.md` and a `yarn.lock`.
 `dists/.common/` is copied over every template: today it is
 `.scripts/install.js`, the `postinstall` hook of the templates.
 
+All three register `@alliage/logger`, which the core modules need to start.
+Their `config/logger.yaml` is the module's default file (JSON on stderr from
+`info`), and their development scripts (`alliage:install`, `alliage:build`,
+`alliage:run:dev`) set `LOG_FORMAT=pretty`: lines for a person while
+developing, JSON for `alliage:run`.
+
 ## Everything here ships to users
 
 A file added under `dists/<name>` or `dists/.common` lands in every new

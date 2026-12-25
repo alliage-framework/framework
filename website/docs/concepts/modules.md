@@ -82,7 +82,7 @@ The kernel loads a module after everything listed in its `deps`. Because the han
 
 ## The modules of the starter application
 
-Here are the eleven modules of the application you created, grouped by what they give you. Every name in the right-hand column is a concept explained in the next pages.
+Here are the twelve modules of the application you created, grouped by what they give you. Every name in the right-hand column is a concept explained in the next pages.
 
 | Module | What it brings |
 |---|---|
@@ -93,7 +93,8 @@ Here are the eleven modules of the application you created, grouped by what they
 | `@alliage/service-loader` | Discovery of the classes you mark with `@Service`. |
 | `@alliage/events-listener-loader` | The ability for your services to listen to events. |
 | `@alliage/process-manager` | **Processes**: what `alliage-scripts run <name>` executes. |
-| `@alliage/error-handler` | A readable display of uncaught errors. |
+| `@alliage/logger` | **Logs**: what the application tells about what it does, and where it goes. |
+| `@alliage/error-handler` | The report of uncaught errors: readable in your terminal, logged once the application runs. |
 | `@alliage/builder` *(development)* | **Build tasks**: what `alliage-scripts build` executes. |
 | `@alliage/typescript` *(development)* | The TypeScript build task, and running the sources directly. |
 | `@alliage/module-installer` *(development)* | What `alliage-scripts install` executes. |

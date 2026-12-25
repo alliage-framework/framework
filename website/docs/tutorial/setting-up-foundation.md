@@ -27,6 +27,7 @@ my-app/
 ├── .scripts/                         # Build and automation scripts
 ├── config/                          # Application configuration
 │   ├── builder.yaml                 # Build settings
+│   ├── logger.yaml                  # Logging settings
 │   ├── parameters.yaml              # Application parameters
 │   └── services.yaml                # Service discovery configuration
 ├── integration-tests/               # End-to-end tests
@@ -81,7 +82,7 @@ cd my-app
 yarn alliage:run:dev main
 ```
 
-**Expected output**: `Hello, Alliage!`
+**Expected output**: `Hello, Alliage!`, among the log lines of the framework (`INFO: (process-manager) Process starting…`). The tutorial only shows what your own code prints.
 
 **What happened**: Alliage discovered your process class, parsed command line arguments, and executed your code. The framework handled all the infrastructure so you could focus on the actual logic.
 
@@ -92,6 +93,7 @@ yarn alliage:run:dev main
 - **`config/parameters.yaml`**: Stores application-specific settings and values
 - **`config/services.yaml`**: Configures service discovery and dependency injection
 - **`config/builder.yaml`**: Controls how your application is built and packaged
+- **`config/logger.yaml`**: Sets what is logged and where ([Logging](../concepts/logging.md))
 
 ### Source code organization
 

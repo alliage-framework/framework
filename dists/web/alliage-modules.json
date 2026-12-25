@@ -24,17 +24,31 @@
     "envs": [],
     "hash": "aec2d52a5eadae917ba9be062a942552"
   },
-  "@alliage/error-handler": {
-    "module": "@alliage/error-handler",
-    "deps": [],
-    "envs": [],
-    "hash": "aec2d52a5eadae917ba9be062a942552"
-  },
   "@alliage/config-loader": {
     "module": "@alliage/config-loader",
     "deps": [
       "@alliage/di",
       "@alliage/lifecycle"
+    ],
+    "envs": [],
+    "hash": "aec2d52a5eadae917ba9be062a942552"
+  },
+  "@alliage/logger": {
+    "module": "@alliage/logger",
+    "deps": [
+      "@alliage/config-loader",
+      "@alliage/di",
+      "@alliage/lifecycle",
+      "@alliage/module-installer"
+    ],
+    "envs": [],
+    "hash": "aec2d52a5eadae917ba9be062a942552"
+  },
+  "@alliage/error-handler": {
+    "module": "@alliage/error-handler",
+    "deps": [
+      "@alliage/di",
+      "@alliage/logger"
     ],
     "envs": [],
     "hash": "aec2d52a5eadae917ba9be062a942552"
@@ -45,7 +59,8 @@
       "@alliage/config-loader",
       "@alliage/di",
       "@alliage/lifecycle",
-      "@alliage/module-installer"
+      "@alliage/module-installer",
+      "@alliage/logger"
     ],
     "envs": [],
     "hash": "aec2d52a5eadae917ba9be062a942552"
@@ -56,7 +71,8 @@
       "@alliage/config-loader",
       "@alliage/di",
       "@alliage/lifecycle",
-      "@alliage/service-loader"
+      "@alliage/service-loader",
+      "@alliage/logger"
     ],
     "envs": [],
     "hash": "aec2d52a5eadae917ba9be062a942552"
@@ -67,7 +83,8 @@
       "@alliage/config-loader",
       "@alliage/di",
       "@alliage/lifecycle",
-      "@alliage/module-installer"
+      "@alliage/module-installer",
+      "@alliage/logger"
     ],
     "envs": [
       "development"
@@ -90,7 +107,8 @@
     "deps": [
       "@alliage/di",
       "@alliage/lifecycle",
-      "@alliage/service-loader"
+      "@alliage/service-loader",
+      "@alliage/logger"
     ],
     "envs": [],
     "hash": "aec2d52a5eadae917ba9be062a942552"

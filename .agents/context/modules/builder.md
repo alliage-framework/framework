@@ -36,8 +36,9 @@ export class ShellTask extends AbstractTask<typeof schema> {
 Tasks are found with `getAllInstancesOf(AbstractTask)` and matched to the
 config by `getName()`. For each configured task: the params are validated
 against the task's schema (`TaskParamsValidationError`), `BEFORE_TASK` is
-emitted (writable: params and description), `Running task: <description>...`
-is written to stdout, `run()` is awaited, `AFTER_TASK` is emitted. An unknown
+emitted (writable: params and description), `run()` is awaited between two
+`info` logs (`Task starting`, then `Task done` with its duration), `AFTER_TASK`
+is emitted. An unknown
 name is an `UnknownTaskError` listing the available ones. `BEFORE_ALL_TASKS`
 (writable config) and `AFTER_ALL_TASKS` surround the whole build.
 
@@ -60,8 +61,13 @@ Built-in: `shell` (`params.cmd`), which also emits `BEFORE_RUN`, `SUCCESS` and
   [configuration files](/.agents/context/modules/configuration.md#environment-variables)
   — both apply to `builder.yaml`, at different times.
 
-The line `Running task: …` is asserted by the integration suites and parsed
-by nothing else; the description comes from the application's config.
+The build writes nothing on stdout itself: the tasks are told through the
+[logger](/.agents/context/modules/logging.md), under the `builder` scope, with
+the task's name and the description from the application's config. It used to
+print `Running task: <description>...`. A task that fails is not logged by the
+builder: its error ends the build and is told once, by the error handler.
+`ShellTask` does not log, so that its constructor keeps taking the event
+manager only (the TypeScript task builds one with `new`).
 
 ## Related
 
