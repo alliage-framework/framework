@@ -51,16 +51,21 @@ Four suites, each a `test:integration` script run by Nx with `--parallel=1`:
 |---|---|
 | `integration-tests/core` | the framework and the eleven core modules, in two scenarios (below) |
 | `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the adapter events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start |
-| `packages/typescript/integration-tests` | the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
+| `packages/typescript/integration-tests` | the installation (the copied `tsconfig.json`, the build task and the base path merged into the configuration of the other modules), the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
 | `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, the generated OpenAPI specification and its `enable` switch |
 
 The core suite has two scenarios, because they need two different
 applications:
 
 - `main-scenario` **installs** its modules with `alliage-scripts install`: the
-  registration and its hash, the copied files, the generated
-  `alliage-modules.d.ts`, the phases, a module and a compound installed from a
-  local path, an installation procedure of the application, invalid manifests.
+  registration, its hash and the state of its procedures, the copied files,
+  the generated `alliage-modules.d.ts`, the phases, a module and a compound
+  installed from a local path, an installation procedure of the application,
+  invalid manifests and dependencies; then new versions of the local module
+  (a default file replaced, kept, overwritten with `--yes`), `--check`, the
+  installation of the whole project, and the removal. Its tests share one
+  sandbox and **depend on their order**: each starts from what the previous
+  ones installed.
 - `application-scenario` starts from an application that is already set up,
   with **its own modules** registered by path: the order modules and lifecycle
   events come in for each script, environments, configuration (placeholders,

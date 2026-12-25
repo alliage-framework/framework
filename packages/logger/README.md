@@ -224,6 +224,7 @@ The modules this one is built on are loaded before it and cannot log. It tells w
 | `module-installer` | `debug` | `Installation phase starting` / `Installation phase done` | `module`, `phase` |
 | `module-installer` | `info` | `Module installed` | `module`, `version` |
 | `module-installer` | `debug` | `File copied` | `source`, `destination` |
+| `module-installer` | `info` | `Module uninstalled` | `module` |
 
 During an installation, which starts a script for every phase and dependency of the module, the `info` lines of `lifecycle` and `config-loader` are logged at `debug`.
 

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Main scenario > should install correctly and create the tsconfig.json file 1`] = `
+exports[`Main scenario > should install correctly, create the tsconfig.json file and set up the configuration of the other modules 1`] = `
 "{
   "compilerOptions": {
     /* Visit https://aka.ms/tsconfig.json to read more about this file */

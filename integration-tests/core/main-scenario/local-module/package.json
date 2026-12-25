@@ -9,6 +9,8 @@
     "environments": ["development"],
     "installationProcedures": {
       "copyFiles": [["base-files/*.txt", "config/local-module.txt"]],
+      "mergeYaml": { "config/parameters.yaml": { "localModule": { "enabled": true } } },
+      "message": "The local module is installed",
       "writeNote": "Written by an installation procedure of the application"
     }
   }

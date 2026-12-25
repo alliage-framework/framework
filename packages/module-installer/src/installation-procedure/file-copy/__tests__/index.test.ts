@@ -1,11 +1,9 @@
-import { glob } from 'glob';
-import { copy, pathExists } from 'fs-extra';
-import * as path from 'path';
-import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'vitest';
+import { createHash } from 'crypto';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { EventManager } from '@alliage/lifecycle';
 
-import { FileCopyInstallationProcedure } from '..';
+import { FileCopyInstallationProcedure, FileCopyState } from '..';
 import { MODULE_TYPE } from '../../../schemas/manifest';
 import {
   FileCopyBeforeCopyAllEvent,
@@ -13,26 +11,46 @@ import {
   FileCopyAfterCopyFileEvent,
   FileCopyAfterCopyAllEvent,
 } from '../events';
+import { capture, createProject } from '../../../__tests__/helpers';
 
-vi.mock('glob', () => {
-  return {
-    glob: vi.fn(),
-  };
-});
-
-vi.mock(import('fs-extra'), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    copy: vi.fn(),
-    pathExists: vi.fn(),
-  };
-});
+const md5 = (content: string) => createHash('md5').update(content).digest('hex');
 
 describe('module-installer/installation-procedures/file-copy', () => {
   describe('FileCopyInstallationProcedure', () => {
-    const eventManager = new EventManager();
-    const procedure = new FileCopyInstallationProcedure(eventManager);
+    let project: ReturnType<typeof createProject>;
+    let stdout: ReturnType<typeof capture>;
+    let eventManager: EventManager;
+    let procedure: FileCopyInstallationProcedure;
+    let modulePath: string;
+    const confirm = vi.fn<(question: string) => Promise<boolean>>();
+
+    const manifest = (copyFiles?: [string, string][]) => ({
+      type: MODULE_TYPE.MODULE,
+      dependencies: [],
+      installationProcedures: { copyFiles } as { copyFiles: [string, string][] },
+    });
+    const proceed = (copyFiles?: [string, string][], state?: FileCopyState) =>
+      procedure.proceed(manifest(copyFiles), modulePath, { state, confirm });
+    const revert = (copyFiles?: [string, string][], state?: FileCopyState) =>
+      procedure.revert(manifest(copyFiles), modulePath, { state, confirm });
+
+    beforeEach(() => {
+      project = createProject({
+        'module/base-files/config.yaml': 'default: 2\n',
+        'module/base-files/other.yaml': 'other: true\n',
+        'module/base-files/templates/page.html': '<html>',
+      });
+      modulePath = `${project.root}/module`;
+      stdout = capture('stdout');
+      eventManager = new EventManager();
+      procedure = new FileCopyInstallationProcedure(eventManager);
+    });
+
+    afterEach(() => {
+      project.clear();
+      vi.restoreAllMocks();
+      vi.resetAllMocks();
+    });
 
     describe('#getName', () => {
       it('should return the name of the procedure', () => {
@@ -58,256 +76,206 @@ describe('module-installer/installation-procedures/file-copy', () => {
         expect(schema.safeParse([['/etc/passwd', 'config/module.yaml']]).success).toBe(false);
         expect(schema.safeParse([['base-files/hook', '../.git/hooks/pre-commit']]).success).toBe(false);
         expect(schema.safeParse([['base-files/hook', 'config\\..\\..\\hook']]).success).toBe(false);
-        expect(schema.safeParse([['base-files/hook', '/usr/local/bin/hook']]).success).toBe(false);
+        expect(schema.safeParse([['base-files/hook', '/etc/hook']]).success).toBe(false);
       });
     });
 
     describe('#proceed', () => {
-      let globMock: MockInstance;
-      let copyMock: MockInstance;
-      let pathExistsMock: MockInstance;
+      it('should copy the files of the manifest, trigger all the events and return the default file of each destination', async () => {
+        const beforeCopyAllHandler = vi.fn((event: FileCopyBeforeCopyAllEvent) => {
+          expect(event.getModulePath()).toEqual(modulePath);
+          expect(event.getFilesToCopy()).toEqual([['base-files/config.yaml', 'config/module.yaml']]);
 
-      const manifest = {
-        type: MODULE_TYPE.MODULE,
-        dependencies: [],
-        installationProcedures: {
-          copyFiles: [
-            ['path/to/file1*', 'destination1'],
-            ['path/to/file2*', 'destination2'],
-          ] as [string, string][],
-        },
-      };
-
-      const beforeCopyAllEventHandler = vi.fn();
-      const afterCopyAllEventHandler = vi.fn();
-      const beforeCopyFileEventHandler = vi.fn();
-      const afterCopyFileEventHandler = vi.fn();
-
-      eventManager.on(FileCopyBeforeCopyAllEvent, beforeCopyAllEventHandler);
-      eventManager.on(FileCopyAfterCopyAllEvent, afterCopyAllEventHandler);
-      eventManager.on(FileCopyBeforeCopyFileEvent, beforeCopyFileEventHandler);
-      eventManager.on(FileCopyAfterCopyFileEvent, afterCopyFileEventHandler);
-
-      beforeEach(() => {
-        globMock = glob as unknown as MockInstance;
-        globMock
-          .mockResolvedValueOnce([
-            '/path/to/module/path/to/file11',
-            '/path/to/module/path/to/file12',
-          ])
-          .mockResolvedValueOnce([
-            '/path/to/module/path/to/file21',
-            '/path/to/module/path/to/file22',
-          ]);
-
-        copyMock = (copy as unknown as MockInstance).mockResolvedValue(undefined as never);
-        pathExistsMock = (pathExists as unknown as MockInstance).mockResolvedValue(false as never);
-      });
-
-      afterEach(() => {
-        vi.resetAllMocks();
-      });
-
-      it('should proceed to file copy according to the manifest configuration and trigger all the events', async () => {
-        // Test events
-        beforeCopyAllEventHandler.mockImplementationOnce((event: FileCopyBeforeCopyAllEvent) => {
-          expect(event.getModulePath()).toEqual('/path/to/module');
-          expect(event.getFilesToCopy()).toEqual([
-            ['path/to/file1*', 'destination1'],
-            ['path/to/file2*', 'destination2'],
-          ]);
-
-          event.setFilesToCopy([
-            ['transformed/path/to/file1*', 'transformed/destination1'],
-            ['transformed/path/to/file2*', 'transformed/destination2'],
-          ]);
-          event.setModulePath('/transformed/path/to/module');
+          event.setFilesToCopy([...event.getFilesToCopy(), ['base-files/o*.yaml', 'config/other.yaml']]);
         });
-        beforeCopyFileEventHandler
-          .mockImplementationOnce((event: FileCopyBeforeCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual('/path/to/module/path/to/file11');
-            expect(event.getDestination()).toEqual(path.resolve('transformed/destination1'));
+        const beforeCopyFileHandler = vi.fn((event: FileCopyBeforeCopyFileEvent) => {
+          expect(event.getModulePath()).toEqual(modulePath);
+          if (event.getSourceFile() === `${modulePath}/base-files/other.yaml`) {
+            expect(event.getDestination()).toEqual(`${project.root}/config/other.yaml`);
+            event.setDestination(`${project.root}/config/renamed.yaml`);
+          }
+        });
+        const afterCopyFileHandler = vi.fn();
+        const afterCopyAllHandler = vi.fn();
+        eventManager.on(FileCopyBeforeCopyAllEvent, beforeCopyAllHandler);
+        eventManager.on(FileCopyBeforeCopyFileEvent, beforeCopyFileHandler);
+        eventManager.on(FileCopyAfterCopyFileEvent, afterCopyFileHandler);
+        eventManager.on(FileCopyAfterCopyAllEvent, afterCopyAllHandler);
 
-            event.setSourceFile('/re/transformed/path/to/module/transformed/path/to/file11');
-            event.setDestination('/re/transformed/destination1');
-          })
-          .mockImplementationOnce((event: FileCopyBeforeCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual('/path/to/module/path/to/file12');
-            expect(event.getDestination()).toEqual(path.resolve('transformed/destination1'));
+        const state = await proceed([['base-files/config.yaml', 'config/module.yaml']]);
 
-            event.setSourceFile('/re/transformed/path/to/module/transformed/path/to/file12');
-            event.setDestination('/re/transformed/destination1');
-          })
-          .mockImplementationOnce((event: FileCopyBeforeCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual('/path/to/module/path/to/file21');
-            expect(event.getDestination()).toEqual(path.resolve('transformed/destination2'));
+        expect(project.read('config/module.yaml')).toEqual('default: 2\n');
+        expect(project.read('config/renamed.yaml')).toEqual('other: true\n');
+        expect(state).toEqual({
+          'config/module.yaml': md5('default: 2\n'),
+          'config/other.yaml': md5('other: true\n'),
+        });
+        expect(stdout.output).toEqual(
+          `Copy ${modulePath}/base-files/config.yaml -> config/module.yaml\nCopy ${modulePath}/base-files/other.yaml -> config/other.yaml\n`,
+        );
 
-            event.setSourceFile('/re/transformed/path/to/module/transformed/path/to/file21');
-            event.setDestination('/re/transformed/destination2');
-          })
-          .mockImplementationOnce((event: FileCopyBeforeCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual('/path/to/module/path/to/file22');
-            expect(event.getDestination()).toEqual(path.resolve('transformed/destination2'));
+        expect(beforeCopyAllHandler).toHaveBeenCalledTimes(1);
+        expect(beforeCopyFileHandler).toHaveBeenCalledTimes(2);
+        const copied = [
+          [`${modulePath}/base-files/config.yaml`, `${project.root}/config/module.yaml`],
+          [`${modulePath}/base-files/other.yaml`, `${project.root}/config/renamed.yaml`],
+        ];
+        expect(
+          afterCopyFileHandler.mock.calls.map(([event]: [FileCopyAfterCopyFileEvent]) => [
+            event.getModulePath(),
+            event.getSourceFile(),
+            event.getDestination(),
+          ]),
+        ).toEqual(copied.map((files) => [modulePath, ...files]));
+        const [afterCopyAllEvent]: [FileCopyAfterCopyAllEvent] = afterCopyAllHandler.mock.calls[0];
+        expect(afterCopyAllEvent.getModulePath()).toEqual(modulePath);
+        expect(afterCopyAllEvent.getCopiedFiles()).toEqual(copied);
+        expect(confirm).not.toHaveBeenCalled();
+      });
 
-            event.setSourceFile('/re/transformed/path/to/module/transformed/path/to/file22');
-            event.setDestination('/re/transformed/destination2');
-          });
-        afterCopyFileEventHandler
-          .mockImplementationOnce((event: FileCopyAfterCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual(
-              '/re/transformed/path/to/module/transformed/path/to/file11',
-            );
-            expect(event.getDestination()).toEqual('/re/transformed/destination1');
-          })
-          .mockImplementationOnce((event: FileCopyAfterCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual(
-              '/re/transformed/path/to/module/transformed/path/to/file12',
-            );
-            expect(event.getDestination()).toEqual('/re/transformed/destination1');
-          })
-          .mockImplementationOnce((event: FileCopyAfterCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual(
-              '/re/transformed/path/to/module/transformed/path/to/file21',
-            );
-            expect(event.getDestination()).toEqual('/re/transformed/destination2');
-          })
-          .mockImplementationOnce((event: FileCopyAfterCopyFileEvent) => {
-            expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-            expect(event.getSourceFile()).toEqual(
-              '/re/transformed/path/to/module/transformed/path/to/file22',
-            );
-            expect(event.getDestination()).toEqual('/re/transformed/destination2');
-          });
-        afterCopyAllEventHandler.mockImplementationOnce((event: FileCopyAfterCopyAllEvent) => {
-          expect(event.getModulePath()).toEqual('/transformed/path/to/module');
-          expect(event.getCopiedFiles()).toEqual([
-            [
-              '/re/transformed/path/to/module/transformed/path/to/file11',
-              '/re/transformed/destination1',
-            ],
-            [
-              '/re/transformed/path/to/module/transformed/path/to/file12',
-              '/re/transformed/destination1',
-            ],
-            [
-              '/re/transformed/path/to/module/transformed/path/to/file21',
-              '/re/transformed/destination2',
-            ],
-            [
-              '/re/transformed/path/to/module/transformed/path/to/file22',
-              '/re/transformed/destination2',
-            ],
-          ]);
+      it('should copy from the module path set by a listener', async () => {
+        project.write('elsewhere/base-files/config.yaml', 'elsewhere: true\n');
+        eventManager.on(FileCopyBeforeCopyAllEvent, (event) => {
+          event.setModulePath(`${project.root}/elsewhere`);
         });
 
-        // Runs procedure
-        await procedure.proceed(manifest, '/path/to/module');
+        await proceed([['base-files/config.yaml', 'config/module.yaml']]);
 
-        expect(globMock).toHaveBeenNthCalledWith(
-          1,
-          '/transformed/path/to/module/transformed/path/to/file1*',
-        );
-        expect(globMock).toHaveBeenNthCalledWith(
-          2,
-          '/transformed/path/to/module/transformed/path/to/file2*',
-        );
-
-        expect(copyMock).toHaveBeenNthCalledWith(
-          1,
-          '/re/transformed/path/to/module/transformed/path/to/file11',
-          '/re/transformed/destination1',
-        );
-        expect(copyMock).toHaveBeenNthCalledWith(
-          2,
-          '/re/transformed/path/to/module/transformed/path/to/file12',
-          '/re/transformed/destination1',
-        );
-        expect(copyMock).toHaveBeenNthCalledWith(
-          3,
-          '/re/transformed/path/to/module/transformed/path/to/file21',
-          '/re/transformed/destination2',
-        );
-        expect(copyMock).toHaveBeenNthCalledWith(
-          4,
-          '/re/transformed/path/to/module/transformed/path/to/file22',
-          '/re/transformed/destination2',
-        );
-
-        expect(beforeCopyAllEventHandler).toHaveBeenCalledTimes(1);
-        expect(beforeCopyFileEventHandler).toHaveBeenCalledTimes(4);
-        expect(afterCopyFileEventHandler).toHaveBeenCalledTimes(4);
-        expect(afterCopyAllEventHandler).toHaveBeenCalledTimes(1);
-      });
-
-      it('should throw an error if the glob fails', async () => {
-        const error = new Error();
-        globMock.mockReset();
-        globMock.mockRejectedValueOnce(error);
-
-        let thrownError: Error | undefined;
-        try {
-          await procedure.proceed(manifest, '/path/to/module');
-        } catch (e) {
-          thrownError = e as Error;
-        }
-
-        expect(thrownError).toBe(error);
+        expect(project.read('config/module.yaml')).toEqual('elsewhere: true\n');
       });
 
       it("should not do anything if there's no configuration for the procedure in the manifest", async () => {
-        const manifestWithoutCopyFiles = {
-          ...manifest,
-          installationProcedures: {},
-        };
-        await procedure.proceed(manifestWithoutCopyFiles as any, '/path/to/module');
+        const handler = vi.fn();
+        eventManager.on(FileCopyBeforeCopyAllEvent, handler);
 
-        expect(globMock).not.toHaveBeenCalled();
-        expect(pathExistsMock).not.toHaveBeenCalled();
-        expect(copyMock).not.toHaveBeenCalled();
-        expect(beforeCopyAllEventHandler).not.toHaveBeenCalled();
-        expect(beforeCopyFileEventHandler).not.toHaveBeenCalled();
-        expect(afterCopyFileEventHandler).not.toHaveBeenCalled();
-        expect(afterCopyAllEventHandler).not.toHaveBeenCalled();
+        expect(await proceed()).toBeUndefined();
+        expect(handler).not.toHaveBeenCalled();
       });
 
-      it('should not do the copy and trigger the related events if the destination already exits', async () => {
-        pathExistsMock
-          .mockResolvedValueOnce(true)
-          .mockResolvedValueOnce(false)
-          .mockResolvedValueOnce(true)
-          .mockResolvedValueOnce(false);
+      it('should copy a directory, which is not followed afterwards', async () => {
+        const state = await proceed([['base-files/templates', 'templates']]);
 
-        await procedure.proceed(manifest, '/path/to/module');
+        expect(project.read('templates/page.html')).toEqual('<html>');
+        expect(state).toEqual({});
 
-        expect(globMock).toHaveBeenCalledTimes(2);
-        expect(globMock).toHaveBeenNthCalledWith(1, '/path/to/module/path/to/file1*');
-        expect(globMock).toHaveBeenNthCalledWith(2, '/path/to/module/path/to/file2*');
+        project.write('module/base-files/templates/page.html', '<html lang="en">');
+        await proceed([['base-files/templates', 'templates']], state);
 
-        expect(pathExistsMock).toHaveBeenCalledTimes(4);
+        expect(project.read('templates/page.html')).toEqual('<html>');
+        expect(confirm).not.toHaveBeenCalled();
+      });
 
-        expect(copyMock).toHaveBeenCalledTimes(2);
-        expect(copyMock).toHaveBeenNthCalledWith(
-          1,
-          '/path/to/module/path/to/file12',
-          path.resolve('destination1'),
-        );
-        expect(copyMock).toHaveBeenNthCalledWith(
-          2,
-          '/path/to/module/path/to/file22',
-          path.resolve('destination2'),
-        );
+      describe('when the destination already exists', () => {
+        const FILES: [string, string][] = [['base-files/config.yaml', 'config/module.yaml']];
+        const afterCopyFileHandler = vi.fn();
 
-        expect(beforeCopyAllEventHandler).toHaveBeenCalledTimes(1);
-        expect(beforeCopyFileEventHandler).toHaveBeenCalledTimes(2);
-        expect(afterCopyFileEventHandler).toHaveBeenCalledTimes(2);
-        expect(afterCopyAllEventHandler).toHaveBeenCalledTimes(1);
+        beforeEach(() => {
+          eventManager.on(FileCopyAfterCopyFileEvent, afterCopyFileHandler);
+        });
+
+        it('should keep a file whose default was never recorded', async () => {
+          project.write('config/module.yaml', 'mine: true\n');
+
+          const state = await proceed(FILES);
+
+          expect(project.read('config/module.yaml')).toEqual('mine: true\n');
+          expect(state).toEqual({ 'config/module.yaml': md5('default: 2\n') });
+          expect(afterCopyFileHandler).not.toHaveBeenCalled();
+          expect(stdout.output).toEqual('');
+        });
+
+        it('should keep a modified file when the module did not change its default file', async () => {
+          project.write('config/module.yaml', 'mine: true\n');
+
+          await proceed(FILES, { 'config/module.yaml': md5('default: 2\n') });
+
+          expect(project.read('config/module.yaml')).toEqual('mine: true\n');
+          expect(afterCopyFileHandler).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing for a file that already is the new default one', async () => {
+          project.write('config/module.yaml', 'default: 2\n');
+
+          await proceed(FILES, { 'config/module.yaml': md5('default: 1\n') });
+
+          expect(afterCopyFileHandler).not.toHaveBeenCalled();
+          expect(confirm).not.toHaveBeenCalled();
+        });
+
+        it('should replace a file that was not modified when the module changed its default file', async () => {
+          project.write('config/module.yaml', 'default: 1\n');
+
+          const state = await proceed(FILES, { 'config/module.yaml': md5('default: 1\n') });
+
+          expect(project.read('config/module.yaml')).toEqual('default: 2\n');
+          expect(state).toEqual({ 'config/module.yaml': md5('default: 2\n') });
+          expect(afterCopyFileHandler).toHaveBeenCalledTimes(1);
+          expect(confirm).not.toHaveBeenCalled();
+        });
+
+        it('should show the differences and ask before replacing a modified file whose default changed', async () => {
+          project.write('config/module.yaml', 'default: 1\nmine: true\n');
+          confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+          const state = await proceed(FILES, { 'config/module.yaml': md5('default: 1\n') });
+
+          expect(confirm).toHaveBeenCalledWith(
+            'Overwrite config/module.yaml with the new default file?',
+          );
+          expect(stdout.output).toEqual(
+            'config/module.yaml was modified, and the module changed its default file:\n- default: 1\n- mine: true\n+ default: 2\n',
+          );
+          expect(project.read('config/module.yaml')).toEqual('default: 1\nmine: true\n');
+          // The new default is the one to compare with from now on, whatever the answer
+          expect(state).toEqual({ 'config/module.yaml': md5('default: 2\n') });
+          expect(afterCopyFileHandler).not.toHaveBeenCalled();
+
+          await proceed(FILES, { 'config/module.yaml': md5('default: 1\n') });
+
+          expect(project.read('config/module.yaml')).toEqual('default: 2\n');
+          expect(afterCopyFileHandler).toHaveBeenCalledTimes(1);
+        });
+      });
+    });
+
+    describe('#revert', () => {
+      const FILES: [string, string][] = [
+        ['base-files/config.yaml', 'config/module.yaml'],
+        ['base-files/other.yaml', 'config/other.yaml'],
+        ['base-files/templates', 'templates'],
+      ];
+
+      it('should remove the files that still are the default ones, and ask for the others', async () => {
+        const state = (await proceed(FILES)) as FileCopyState;
+        project.write('config/other.yaml', 'other: false\n');
+        confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+        await revert(FILES, state);
+
+        expect(project.exists('config/module.yaml')).toBe(false);
+        expect(project.read('config/other.yaml')).toEqual('other: false\n');
+        expect(project.exists('templates')).toBe(false);
+        expect(confirm.mock.calls).toEqual([
+          ['config/other.yaml may have been modified since it was installed. Remove it?'],
+          ['templates may have been modified since it was installed. Remove it?'],
+        ]);
+        expect(stdout.output).toMatch(/Remove config\/module\.yaml\nRemove templates\n$/);
+      });
+
+      it('should ask for a file whose default was never recorded, and skip what does not exist', async () => {
+        project.write('config/module.yaml', 'default: 2\n');
+        confirm.mockResolvedValueOnce(true);
+
+        await revert(FILES);
+
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(project.exists('config/module.yaml')).toBe(false);
+      });
+
+      it("should not do anything if there's no configuration for the procedure in the manifest", async () => {
+        await revert();
+
+        expect(confirm).not.toHaveBeenCalled();
       });
     });
   });

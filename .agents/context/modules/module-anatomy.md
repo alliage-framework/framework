@@ -87,12 +87,14 @@ packages/<name>/
 ```
 
 Read by the [module installer](/.agents/context/modules/module-installer.md)
-when an application runs `alliage-scripts install <package>`:
+when an application runs `alliage-scripts install` (and `--remove`, which
+undoes it):
 
 - `type`: `module`, or `compound` for a package that only pulls other modules
   in and is not registered itself.
 - `dependencies`: the modules that must be **loaded before** this one. They
-  are installed first and become the `deps` of `alliage-modules.json`. List a
+  are installed first and become the `deps` of `alliage-modules.json`; the
+  installation fails when one is not a module of the application. List a
   module here when this one uses its services, listens to its events or needs
   its configuration loaded — typically `di`, `lifecycle`, and `config-loader`
   as soon as there is a `config.ts`.
@@ -100,10 +102,19 @@ when an application runs `alliage-scripts install <package>`:
 - `installationProcedures.copyFiles`: `[from, to]` pairs, `from` relative to
   the package, `to` to the application. Neither can be absolute or contain
   `..`: the manifest is refused.
+- `installationProcedures.mergeYaml`: fragments to merge into YAML files of
+  the application, by path — what a module needs in the configuration of
+  another one. `installationProcedures.message`: a line printed once
+  installed, for what the installation cannot do
+  ([the built-in procedures](/.agents/context/modules/module-installer.md#the-built-in-ones)).
 
-Three places must agree, and nothing checks it: `alliageManifest.dependencies`,
-`peerDependencies` and `devDependencies`. The former repositories regenerated
-the manifest from `devDependencies` in a pre-commit hook; that hook is gone.
+Three places must agree: `alliageManifest.dependencies`, `peerDependencies`
+and `devDependencies`. Nothing checks it in this repository; the installer
+writes a warning, in the application installing the module, for a manifest
+dependency the package does not declare
+([why one-way](/.agents/context/modules/module-installer.md#phases)). The
+former repositories regenerated the manifest from `devDependencies` in a
+pre-commit hook; that hook is gone.
 
 `base-files` must be in the `files` of `package.json`, or the published
 package cannot be installed.
