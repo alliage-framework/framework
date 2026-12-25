@@ -62,7 +62,7 @@ yarn alliage:run:dev web
 ```
 
 ```text
-Webserver started - Listening on: 8080
+[10:42:07.180] INFO: (webserver) Server started {"adapter":"express","port":8080,"host":"localhost","secured":false}
 ```
 
 It is a long-running process: it starts the HTTP server, sends each request the adapter matched to a route down [the path described below](#the-path-of-a-request), and waits to be shut down. Its settings are in `config/webserver.yaml`:
