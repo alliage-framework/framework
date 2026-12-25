@@ -96,8 +96,6 @@ export class WebProcess extends AbstractProcess {
       host: options.host,
       secured: options.isSecured === true,
     });
-    // Not a log: what starts the application waits for this line on the standard output
-    process.stdout.write(`Webserver started - Listening on: ${port}\n`);
 
     return this.waitToBeShutdown();
   }

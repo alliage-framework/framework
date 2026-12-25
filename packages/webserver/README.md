@@ -371,6 +371,8 @@ $ npx alliage-scripts start web
 $ npx alliage-scripts start web --port 3000
 ```
 
+Once the server listens, the process logs `Server started` ([Logs](#logs)). It writes nothing by itself on the standard output, which is left to your application. To do something when the server is started, listen to the [`AdapterServerStartedEvent`](#adapterserverstartedevent) rather than reading the logs.
+
 ### Integration with Service Loader
 
 Controllers and middlewares are automatically discovered and registered when using [@alliage/service-loader](https://github.com/alliage-framework/core/tree/main/packages/service-loader):
@@ -420,8 +422,6 @@ export default class AuthMiddleware extends AbstractMiddleware {
 ```
 
 To see only what goes wrong, raise the level of the scope in `config/logger.yaml` (`scopes: { webserver.request: warn }`). Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
-
-The line `Webserver started - Listening on: <port>` on the standard output is not a log: tools that start the server wait for it.
 
 ## Events
 

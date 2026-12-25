@@ -128,7 +128,7 @@ describe('webserver/process', () => {
     const loggers = new LoggerFactory();
     const log = vi.spyOn(loggers, 'log');
 
-    const processWriteSpy = vi.spyOn(process.stdout, 'write');
+    const stdoutWriteSpy = vi.spyOn(process.stdout, 'write');
 
     // What the server was like when each event was emitted
     let listeningWhenInitialized: boolean;
@@ -295,8 +295,8 @@ describe('webserver/process', () => {
         ]);
       });
 
-      it('should display a message containing the port when the server is started', () => {
-        expect(processWriteSpy).toHaveBeenCalledWith('Webserver started - Listening on: 0\n');
+      it('should write nothing on the standard output, which is left to the application', () => {
+        expect(stdoutWriteSpy).not.toHaveBeenCalled();
       });
 
       it('should run until it is shut down', async () => {

@@ -41,17 +41,9 @@ It sorts the middlewares, builds the handlers of the
 [pipeline](/.agents/context/web/request-pipeline.md), asks the adapter for a
 request listener, **creates the server itself** (`http` or `https` from the
 config), emits `SERVER_INITIALIZED` (the server exists, not listening yet),
-listens, emits `SERVER_STARTED`, writes
-
-```text
-Webserver started - Listening on: <port>
-```
-
-and waits to be shut down; `terminate()` closes the server and emits
-`SERVER_STOPPED`. **That stdout line is a contract**:
-[`webserver-sandbox`](/.agents/context/sandbox/webserver-sandbox.md) waits for
-it to know the server is up. It is not a log, and the log that says the same
-(`Server started`) does not replace it.
+listens, emits `SERVER_STARTED` and waits to be shut down; `terminate()`
+closes the server and emits
+`SERVER_STOPPED`.
 
 Under the `webserver` scope it logs each route (`Route mapped`, `debug`) and
 the order of the middlewares once the request listener is built, then
@@ -59,6 +51,15 @@ the order of the middlewares once the request listener is built, then
 `info`. **Never the options as a whole**: they hold the private key. A server
 `error` after `listen` has nobody waiting for a promise anymore: it is logged
 (`Server error`) rather than lost.
+
+**The web process writes nothing on the standard streams by itself.** It used
+to print `Webserver started - Listening on: <port>` on stdout for
+[`webserver-sandbox`](/.agents/context/sandbox/webserver-sandbox.md), which
+waited for it: a message had become a contract between two packages, in a
+stream that is the application's (a listener printing JSON lines, a script
+piping the output). The sandbox now probes the port, and `Server started` is
+the log. A program that needs to know the server is up listens to
+`SERVER_STARTED` or connects to the port.
 
 The requests are logged under **`webserver.request`** by the pipeline
 ([how](/.agents/context/web/request-pipeline.md#logs-and-the-branch-of-a-request)),
