@@ -19,7 +19,7 @@ version line:
 | Group | Packages | Tag |
 |---|---|---|
 | `framework` | `@alliage/framework` | `framework@<version>` |
-| `core` | `builder`, `config-loader`, `di`, `error-handler`, `events-listener-loader`, `lifecycle`, `module-installer`, `parameters-loader`, `process-manager`, `service-loader` | `core@<version>` |
+| `core` | `builder`, `config-loader`, `di`, `error-handler`, `events-listener-loader`, `lifecycle`, `logger`, `module-installer`, `parameters-loader`, `process-manager`, `service-loader` | `core@<version>` |
 | `web` | `webserver`, `webserver-express`, `webserver-sandbox` | `web@<version>` |
 | `rest-api`, `typescript`, `sandbox`, `create-app-cli` | the package of the same name | `<group>@<version>` |
 

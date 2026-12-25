@@ -15,6 +15,7 @@
     "@alliage/events-listener-loader": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^",
     "@alliage/parameters-loader": "workspace:^",
     "@alliage/process-manager": "workspace:^",

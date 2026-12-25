@@ -18,7 +18,12 @@
     "@alliage/parameters-loader": "<projectRoot>/packages/parameters-loader",
     "@alliage/builder": "<projectRoot>/packages/builder",
     "@alliage/error-handler": "<projectRoot>/packages/error-handler",
-    "@alliage/events-listener-loader": "<projectRoot>/packages/events-listener-loader"
+    "@alliage/events-listener-loader": "<projectRoot>/packages/events-listener-loader",
+    "@alliage/logger": "<projectRoot>/packages/logger"
   },
-  "alliageModules": ["@alliage/module-installer", "@alliage/lifecycle", "@alliage/di"]
+  "alliageModules": [
+    "@alliage/module-installer",
+    "@alliage/lifecycle",
+    "@alliage/di"
+  ]
 }

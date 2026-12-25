@@ -189,4 +189,4 @@ Events and services, nothing else. Anything this module does, a module of yours 
 
 **Practise it:** the whole [REST API tutorial](../tutorial-rest-api/overview.md).
 
-Next: all the pieces, in one picture.
+Next: knowing what the application is doing once it runs.

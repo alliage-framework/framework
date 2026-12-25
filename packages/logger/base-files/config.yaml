@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../node_modules/@alliage/logger/dist/schemas/logger.json
+level: "$(LOG_LEVEL?info)"
+transports:
+  - type: console
+    format: "$(LOG_FORMAT?json)"

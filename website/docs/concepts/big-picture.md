@@ -1,5 +1,5 @@
 ---
-sidebar_position: 11
+sidebar_position: 12
 title: The big picture
 ---
 
@@ -56,6 +56,7 @@ The kernel was involved in steps 1 to 4 only, and all it did was load classes an
 | [Sandbox](./testing.md#integration-tests) | Runs the real application in a test | `integration-tests/` | `@alliage/sandbox` |
 | [Controller, middleware](./web.md) | HTTP routes and filters | `src/controllers/` | `@alliage/webserver` |
 | [Contract](./web.md#rest-apis-contracts) | The declaration of a REST endpoint | `src/contracts/` | `@alliage/rest-api` |
+| [Logger](./logging.md) | Records what happens, under a scope | `config/logger.yaml` | `@alliage/logger` |
 
 ## Four sentences to keep
 
@@ -138,6 +139,8 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 **Lifecycle** — The sequence of events emitted for a command: the initialization events, then those of the script.
 
+**Logger** — What a service writes its records with, under a scope. It is injected with `logger("scope")`.
+
 **Manifest** — The `alliageManifest` section of a module's `package.json`: its dependencies, its environments, the files to copy at installation.
 
 **Middleware** — A service extending `AbstractMiddleware`, applied to every HTTP request before or after the controllers.
@@ -152,9 +155,13 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 **Script** — One of the three commands of `alliage-scripts`: `install`, `build`, `run`.
 
+**Scope** — The name a logger writes under, such as `app.orders`. The configuration sets levels and destinations by scope.
+
 **Service** — A single, shared instance of a class, built on demand by the service container.
 
 **Service container** — The object that knows how to build every service, and gives each one its dependencies.
+
+**Transport** — A destination of the logs: the console, a file, or a service extending `AbstractLogTransport`.
 
 ## Where to go now
 

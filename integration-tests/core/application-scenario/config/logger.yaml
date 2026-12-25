@@ -1,0 +1,5 @@
+# Silent unless a test asks for a level: the other tests assert on the whole output
+level: "$(LOG_LEVEL?silent)"
+transports:
+  - type: console
+    format: "$(LOG_FORMAT?json)"

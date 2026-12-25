@@ -343,6 +343,196 @@ export default class NamedEventsListener extends AbstractEventsListener {
     });
   });
 
+  describe('Logging', () => {
+    const logs = (stderr: string) =>
+      stderr
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+    const summary = (records: { level: string; scope: string; message: string }[]) =>
+      records.map(({ level, scope, message }) => `${level} ${scope} ${message}`);
+
+    it('should not write anything when the level is "silent"', async () => {
+      const { stdout, stderr, exitCode } = await run(['log']);
+
+      expect(stdout).toEqual('');
+      expect(stderr).toEqual('');
+      expect(exitCode).toBe(0);
+    });
+
+    it('should tell the story of a run, from what happened before its configuration to the exit of the process', async () => {
+      const { stdout, stderr, exitCode } = await run(['log'], { LOG_LEVEL: 'debug' });
+      const records = logs(stderr);
+      // The configuration files are loaded at the same time
+      const isFileLoaded = ({ message }: { message: string }) => message === 'Configuration file loaded';
+
+      expect(stdout).toEqual('');
+      expect(exitCode).toBe(0);
+      expect(summary(records.filter((record) => !isFileLoaded(record)))).toEqual([
+        'info lifecycle Script starting',
+        'info config-loader Configuration loaded',
+        'debug lifecycle Initialization done',
+        'debug app.orders Orders loading',
+        'info app.worker Order prepared',
+        'info app.worker Order prepared',
+        'info app.orders Order placed',
+        // Logged right before the process manager exits
+        'error app.orders Payment failed',
+      ]);
+      expect(
+        records
+          .filter(isFileLoaded)
+          .map(({ level, scope, name, path }) => `${level} ${scope} ${name} ${path.replace(sandbox.getPath(), '')}`)
+          .sort(),
+      ).toEqual([
+        'debug config-loader app /config/app.yaml',
+        'debug config-loader logger /config/logger.yaml',
+        'debug config-loader parameters /config/parameters.yaml',
+        'debug config-loader services /config/services.yaml',
+      ]);
+      expect(records[0]).toEqual({
+        level: 'info',
+        time: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/),
+        scope: 'lifecycle',
+        script: 'run',
+        environment: 'production',
+        message: 'Script starting',
+      });
+      // In the order they were logged, with the time they were logged at
+      expect(records.map(({ time }) => time)).toEqual(records.map(({ time }) => time).sort());
+      expect(records.find(({ message }) => message === 'Configuration loaded').files).toEqual(4);
+    });
+
+    it('should give each service its own scope, and each branch its own fields', async () => {
+      const records = logs((await run(['log'], { LOG_LEVEL: 'info' })).stderr);
+
+      expect(summary(records)).not.toContain('debug app.orders Orders loading');
+      // One worker, called from two branches at the same time
+      expect(records.filter(({ scope }) => scope === 'app.worker')).toEqual([
+        expect.objectContaining({ requestId: 'first', message: 'Order prepared' }),
+        expect.objectContaining({ requestId: 'second', message: 'Order prepared' }),
+      ]);
+      expect(records.find(({ message }) => message === 'Order placed')).toEqual({
+        level: 'info',
+        time: expect.any(String),
+        scope: 'app.orders',
+        orderId: 1,
+        user: { name: 'ada', password: 'secret' },
+        // Added by a processor of the application, which also drops a record
+        processed: true,
+        message: 'Order placed',
+      });
+      expect(records.find(({ message }) => message === 'Payment failed')).toEqual({
+        level: 'error',
+        time: expect.any(String),
+        scope: 'app.orders',
+        step: 'payment',
+        error: {
+          type: 'Error',
+          message: 'Card declined',
+          stack: expect.stringContaining('Error: Card declined\n    at '),
+          code: 'E_CARD',
+        },
+        processed: true,
+        message: 'Payment failed',
+      });
+    });
+
+    it('should write lines made for a person with the "pretty" format', async () => {
+      const { stderr } = await run(['log'], { LOG_LEVEL: 'info', LOG_FORMAT: 'pretty' });
+
+      expect(stderr).toMatch(/^\[\d\d:\d\d:\d\d\.\d{3}\] INFO: \(lifecycle\) Script starting \{"script":"run","environment":"production"\}\n/);
+      expect(stderr).toMatch(/^\[\d\d:\d\d:\d\d\.\d{3}\] INFO: \(app\.worker\) Order prepared \{"requestId":"first"\}$/m);
+      expect(stderr).toMatch(/^\[\d\d:\d\d:\d\d\.\d{3}\] ERROR: \(app\.orders\) Payment failed \{"step":"payment","processed":true\}$/m);
+      expect(stderr).toContain('Error: Card declined\n');
+    });
+
+    it('should apply the levels of the scopes, the filters of the transports, the fields and the redaction', async () => {
+      await replaceFile(
+        'config/logger.yaml',
+        [
+          'level: debug',
+          'scopes:',
+          '  lifecycle: silent',
+          '  config-loader: silent',
+          '  app.orders: info',
+          'fields:',
+          '  service: shop',
+          'redact:',
+          '  - user.password',
+          'transports:',
+          '  - type: console',
+          '    level: error',
+          '  - type: file',
+          '    path: var/log/app.log',
+          '    scopes:',
+          '      only: [app]',
+          // A transport of the application
+          '  - type: plain',
+          '    prefix: "[log]"',
+          '    scopes:',
+          '      except: [app.orders]',
+          '',
+        ].join('\n'),
+        async () => {
+          const { stdout, stderr, exitCode } = await run(['log']);
+
+          expect(exitCode).toBe(0);
+          expect(summary(logs(stderr))).toEqual(['error app.orders Payment failed']);
+          expect(stdout).toEqual('[log] info app.worker Order prepared\n[log] info app.worker Order prepared\n');
+
+          const records = logs(readFile('var/log/app.log'));
+          expect(summary(records)).toEqual([
+            'info app.worker Order prepared',
+            'info app.worker Order prepared',
+            'info app.orders Order placed',
+            'error app.orders Payment failed',
+          ]);
+          expect(records.every(({ service }) => service === 'shop')).toBe(true);
+          expect(records[2].user).toEqual({ name: 'ada', password: '[REDACTED]' });
+        },
+      );
+    });
+
+    it('should write the warnings logged before a configuration that cannot be loaded', async () => {
+      await replaceFile('config/logger.yaml', 'level: verbose\n', async () => {
+        const { stdout, stderr, exitCode } = await run(['log'], { APP_EARLY_WARNING: '1' });
+        const [error, ...rest] = stderr.trim().split('\n').reverse();
+
+        expect(stdout).toEqual('');
+        expect(exitCode).toBe(1);
+        expect(stderr).toMatch(/^ConfigurationSchemaValidationError: /);
+        // Written when the process ends, after the error
+        expect(JSON.parse(error)).toEqual({
+          level: 'warn',
+          time: expect.any(String),
+          scope: 'app.module',
+          early: true,
+          message: 'Early warning',
+        });
+        expect(rest.join('\n')).not.toContain('Script starting');
+      });
+    });
+
+    it('should reject a transport that does not exist and the options a transport does not know', async () => {
+      await replaceFile('config/logger.yaml', 'transports:\n  - type: loki\n', async () => {
+        const { stderr, exitCode } = await run(['log']);
+
+        expect(stderr).toContain(
+          'UnknownTransportError: Unknown log transport "loki". Available transports: ["console", "file", "plain"]',
+        );
+        expect(exitCode).toBe(1);
+      });
+      await replaceFile('config/logger.yaml', 'transports:\n  - type: console\n    colour: true\n', async () => {
+        const { stderr, exitCode } = await run(['log']);
+
+        expect(stderr).toContain('TransportParamsValidationError: Invalid params for the "console" log transport');
+        expect(stderr).toMatch(/keys: \[ 'colour' \]/);
+        expect(exitCode).toBe(1);
+      });
+    });
+  });
+
   describe('Processes', () => {
     it('should parse the arguments and the options of a process', async () => {
       const { stdout } = await run(['args', 'bob', '5', '--loud', '--suffix=?', '--env=development']);

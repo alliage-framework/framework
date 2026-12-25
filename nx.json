@@ -43,6 +43,7 @@
           "@alliage/error-handler",
           "@alliage/events-listener-loader",
           "@alliage/lifecycle",
+          "@alliage/logger",
           "@alliage/module-installer",
           "@alliage/parameters-loader",
           "@alliage/process-manager",
