@@ -1,6 +1,8 @@
 // eslint-disable-next-line max-classes-per-file
 import * as http from 'http';
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import * as https from 'https';
+import { AddressInfo } from 'net';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 
 import { Arguments, CommandBuilder } from '@alliage/framework';
 import { EventManager } from '@alliage/lifecycle';
@@ -12,35 +14,50 @@ import {
 } from '@alliage/webserver';
 
 import { WebProcess } from '../index.js';
-import { AbstractAdapter, REQUEST_PHASE } from '../../adapter/index.js';
+import {
+  AbstractAdapter,
+  REQUEST_PHASE,
+  RequestListenerParameters,
+} from '../../adapter/index.js';
 import { AbstractController } from '../../controller/index.js';
+import { HTTP_METHOD } from '../../network/index.js';
 import { AbstractMiddleware } from '../../middleware/index.js';
+import { createExchange } from '../../network/__tests__/fixtures.js';
+
+import { certificate, privateKey } from './certificate.js';
 
 class DummyAdapter extends AbstractAdapter {
   getName = () => 'dummy_adapter';
 
-  initialize = vi.fn().mockReturnThis();
-
-  setMiddlewares = vi.fn().mockReturnThis();
-
-  setControllers = vi.fn().mockReturnThis();
-
-  getNativeServer = vi.fn().mockReturnValue(http.createServer());
-
-  start = vi.fn().mockResolvedValue(undefined);
-
-  stop = vi.fn().mockResolvedValue(undefined);
+  // The adapter answers every request by itself
+  createRequestListener = vi.fn(
+    (_parameters: RequestListenerParameters): http.RequestListener =>
+      (_req, res) =>
+        res.end('answered by the adapter'),
+  );
 }
 
 class DummyController1 extends AbstractController {
-  getRoutes() {
-    return [
-      ['GET', '/dummy', () => undefined],
-      ['POST', '/dummy/:id', () => undefined],
-    ] as ReturnType<AbstractController['getRoutes']>;
+  constructor() {
+    super();
+    this.addRoute(HTTP_METHOD.GET, '/one', () => undefined);
   }
 }
-class DummyController2 extends AbstractController {}
+class DummyController2 extends AbstractController {
+  constructor() {
+    super();
+    this.addRoute(HTTP_METHOD.POST, '/two', () => undefined);
+  }
+}
+
+// The last two arguments of a process whose logs are not looked at
+function silentLoggers() {
+  const loggers = new LoggerFactory();
+  return [loggers.getLogger('webserver'), loggers] as const;
+}
+
+// The names of the middlewares, in the order they were applied
+let applied: string[] = [];
 
 function createMiddleware(
   name: string,
@@ -57,7 +74,7 @@ function createMiddleware(
     applyAfter = () => after();
 
     apply() {
-      // empty
+      applied.push(name);
     }
   }
 
@@ -113,8 +130,17 @@ describe('webserver/process', () => {
 
     const processWriteSpy = vi.spyOn(process.stdout, 'write');
 
-    const adapterServerInitializedEventHandler = vi.fn();
-    const adapterServerStartedEventHandler = vi.fn();
+    // What the server was like when each event was emitted
+    let listeningWhenInitialized: boolean;
+    let listeningWhenStarted: boolean;
+    let server: http.Server;
+    const adapterServerInitializedEventHandler = vi.fn((event: AdapterServerInitializedEvent) => {
+      server = event.getServer();
+      listeningWhenInitialized = server.listening;
+    });
+    const adapterServerStartedEventHandler = vi.fn(() => {
+      listeningWhenStarted = server.listening;
+    });
     const adapterServerStoppedEventHandler = vi.fn();
 
     eventManager.on(AdapterServerInitializedEvent, adapterServerInitializedEventHandler);
@@ -131,7 +157,10 @@ describe('webserver/process', () => {
       [controller1, controller2],
       eventManager,
       loggers.getLogger('webserver'),
+      loggers,
     );
+
+    const getUrl = (path = '/') => `http://localhost:${(server.address() as AddressInfo).port}${path}`;
 
     describe('#getName', () => {
       it('should return the process name', () => {
@@ -151,31 +180,41 @@ describe('webserver/process', () => {
     });
 
     describe('#execute', () => {
+      let execution: Promise<boolean>;
       beforeAll(async () => {
-        const args = Arguments.create({ port: 4242 });
-        setTimeout(() => webProcess.shutdown(true), 1);
-        await webProcess.execute(args);
+        // The port is chosen by the system
+        execution = webProcess.execute(Arguments.create({ port: 0 }));
+        await vi.waitFor(() => expect(adapterServerStartedEventHandler).toHaveBeenCalled());
       });
 
-      it('should initialize the adapter by providing the controllers, middlewares and server options', () => {
-        expect(adapter.initialize).toHaveBeenCalledWith({
-          middlewares: [
-            middleware1,
-            middleware2,
-            middleware3,
-            middleware4,
-            middleware5,
-            middleware6,
+      it('should ask the adapter for a request listener, with the routes of the controllers and a fallback', () => {
+        expect(adapter.createRequestListener).toHaveBeenCalledWith({
+          routes: [
+            { method: 'GET', path: '/one', handle: expect.any(Function) },
+            { method: 'POST', path: '/two', handle: expect.any(Function) },
           ],
-          controllers: [controller1, controller2],
-          options: {
-            port: 4242,
-            host: 'localhost',
-          },
+          fallback: expect.any(Function),
         });
       });
 
-      it('should have triggered the ADAPTER_EVENT.SERVER_INITIALIZED event', () => {
+      it('should apply the middlewares in the order they ask for', async () => {
+        const { fallback } = adapter.createRequestListener.mock.calls[0][0];
+        const { request, response } = createExchange();
+        applied = [];
+
+        await fallback(request, response);
+
+        expect(applied).toEqual([
+          'Middleware1',
+          'Middleware2',
+          'Middleware3',
+          'Middleware4',
+          'Middleware5',
+          'Middleware6',
+        ]);
+      });
+
+      it('should have triggered the ADAPTER_EVENT.SERVER_INITIALIZED event before the server listens', () => {
         expect(adapterServerInitializedEventHandler).toHaveBeenCalled();
 
         const event: AdapterServerInitializedEvent =
@@ -184,20 +223,21 @@ describe('webserver/process', () => {
         expect(event.getType()).toEqual('@webserver/ADAPTER_EVENTS/SERVER_INITIALIZED');
         expect(event.getAdapter()).toEqual('dummy_adapter');
         expect(event.getOptions()).toEqual({
-          port: 4242,
+          port: 0,
           host: 'localhost',
         });
-        expect(event.getServer()).toBe(adapter.getNativeServer());
+        expect(event.getServer()).toBeInstanceOf(http.Server);
+        expect(event.getServer()).not.toBeInstanceOf(https.Server);
+        expect(listeningWhenInitialized).toBe(false);
       });
 
-      it('should start the adapter', () => {
-        expect(adapter.start).toHaveBeenCalledWith({
-          port: 4242,
-          host: 'localhost',
-        });
+      it('should start a server that gives the requests to the listener of the adapter', async () => {
+        const res = await fetch(getUrl());
+
+        expect(await res.text()).toEqual('answered by the adapter');
       });
 
-      it('should have triggered the ADAPTER_EVENT.SERVER_STARTED event', () => {
+      it('should have triggered the ADAPTER_EVENT.SERVER_STARTED event once the server listens', () => {
         expect(adapterServerStartedEventHandler).toHaveBeenCalled();
 
         const event: AdapterServerStartedEvent = adapterServerStartedEventHandler.mock.calls[0][0];
@@ -205,13 +245,10 @@ describe('webserver/process', () => {
         expect(event.getType()).toEqual('@webserver/ADAPTER_EVENTS/SERVER_STARTED');
         expect(event.getAdapter()).toEqual('dummy_adapter');
         expect(event.getOptions()).toEqual({
-          port: 4242,
+          port: 0,
           host: 'localhost',
         });
-      });
-
-      it('should display a message containing the port when the server is started', () => {
-        expect(processWriteSpy).toHaveBeenCalledWith('Webserver started - Listening on: 4242\n');
+        expect(listeningWhenStarted).toBe(true);
       });
 
       it('should tell the routes, the order of the middlewares and that the server is started', () => {
@@ -221,14 +258,14 @@ describe('webserver/process', () => {
             'webserver',
             'Route mapped',
             undefined,
-            { method: 'GET', path: '/dummy', controller: 'DummyController1' },
+            { method: 'GET', path: '/one', controller: 'DummyController1' },
           ],
           [
             'debug',
             'webserver',
             'Route mapped',
             undefined,
-            { method: 'POST', path: '/dummy/:id', controller: 'DummyController1' },
+            { method: 'POST', path: '/two', controller: 'DummyController2' },
           ],
           [
             'debug',
@@ -242,29 +279,113 @@ describe('webserver/process', () => {
             'webserver',
             'Server started',
             undefined,
-            { adapter: 'dummy_adapter', port: 4242, host: 'localhost', secured: false },
+            { adapter: 'dummy_adapter', port: 0, host: 'localhost', secured: false },
           ],
         ]);
+      });
+
+      it('should log an error of the server once it is started', () => {
+        const error = new Error('EMFILE');
+        log.mockClear();
+
+        server.emit('error', error);
+
+        expect(log.mock.calls).toEqual([
+          ['error', 'webserver', 'Server error', undefined, { error }],
+        ]);
+      });
+
+      it('should display a message containing the port when the server is started', () => {
+        expect(processWriteSpy).toHaveBeenCalledWith('Webserver started - Listening on: 0\n');
+      });
+
+      it('should run until it is shut down', async () => {
+        webProcess.shutdown(true);
+
+        expect(await execution).toBe(true);
+      });
+
+      it('should fail when the server cannot listen', async () => {
+        const { port } = server.address() as AddressInfo;
+        const failingProcess = new WebProcess(
+          { port, host: 'localhost' },
+          new DummyAdapter(),
+          [],
+          [],
+          new EventManager(),
+          ...silentLoggers(),
+        );
+
+        await expect(failingProcess.execute(Arguments.create({ port }))).rejects.toThrow(
+          'EADDRINUSE',
+        );
+      });
+    });
+
+    describe('secured server', () => {
+      it('should serve HTTPS with the certificate and the private key of the configuration', async () => {
+        const secureEventManager = new EventManager();
+        let secureServer!: https.Server;
+        secureEventManager.on(AdapterServerInitializedEvent, (event) => {
+          secureServer = event.getServer() as https.Server;
+        });
+        const secureProcess = new WebProcess(
+          { port: 0, host: 'localhost', isSecured: true, certificate, privateKey },
+          // The listener may be asynchronous to build
+          Object.assign(new DummyAdapter(), {
+            createRequestListener: async () => (_req: unknown, res: http.ServerResponse) =>
+              res.end('answered over HTTPS'),
+          }),
+          [],
+          [],
+          secureEventManager,
+          ...silentLoggers(),
+        );
+        secureProcess.execute(Arguments.create({ port: 0 }));
+        await vi.waitFor(() => expect(secureServer?.listening).toBe(true));
+
+        const body = await new Promise((resolve, reject) => {
+          https
+            .get(
+              { port: (secureServer.address() as AddressInfo).port, rejectUnauthorized: false },
+              (res) => res.on('data', (data) => resolve(data.toString())),
+            )
+            .on('error', reject);
+        });
+
+        expect(secureServer).toBeInstanceOf(https.Server);
+        expect(body).toEqual('answered over HTTPS');
+        await secureProcess.terminate();
       });
     });
 
     describe('order of the middlewares', () => {
+      const processes: WebProcess[] = [];
+
       async function getOrder(middlewares: AbstractMiddleware[]) {
         const orderAdapter = new DummyAdapter();
+        const orderEventManager = new EventManager();
+        const started = vi.fn();
+        orderEventManager.on(AdapterServerStartedEvent, started);
         const orderedProcess = new WebProcess(
-          { port: 4242 },
+          { port: 0 },
           orderAdapter,
           middlewares,
           [],
-          new EventManager(),
-          new LoggerFactory().getLogger('webserver'),
+          orderEventManager,
+          ...silentLoggers(),
         );
-        setTimeout(() => orderedProcess.shutdown(true), 1);
-        await orderedProcess.execute(Arguments.create({ port: 4242 }));
-        return orderAdapter.initialize.mock.calls[0][0].middlewares.map(
-          (middleware: { name: string }) => middleware.name,
-        );
+        processes.push(orderedProcess);
+        const execution = orderedProcess.execute(Arguments.create({ port: 0 }));
+        await Promise.race([execution, vi.waitFor(() => expect(started).toHaveBeenCalled())]);
+
+        const { request, response } = createExchange();
+        applied = [];
+        await orderAdapter.createRequestListener.mock.calls[0][0].fallback(request, response);
+        return applied;
       }
+
+      afterAll(() => Promise.all(processes.map((orderedProcess) => orderedProcess.terminate())));
 
       it('should honour a constraint between two middlewares separated by unrelated ones', async () => {
         const Logger = createMiddleware('Logger');
@@ -302,13 +423,15 @@ describe('webserver/process', () => {
     });
 
     describe('#terminate', () => {
-      it('should stop the adapter', async () => {
+      it('should stop the server', async () => {
+        const url = getUrl();
+
         log.mockClear();
+
         await webProcess.terminate();
-        expect(adapter.stop).toHaveBeenCalled();
-        expect(log.mock.calls).toEqual([
-          ['info', 'webserver', 'Server stopped', undefined, { adapter: 'dummy_adapter' }],
-        ]);
+
+        expect(server.listening).toBe(false);
+        await expect(fetch(url)).rejects.toThrow();
       });
 
       it('should have triggered the ADAPTER_EVENT.SERVER_STOPPED event', () => {
@@ -318,6 +441,30 @@ describe('webserver/process', () => {
 
         expect(event.getType()).toEqual('@webserver/ADAPTER_EVENTS/SERVER_STOPPED');
         expect(event.getAdapter()).toEqual('dummy_adapter');
+      });
+
+      it('should tell that the server is stopped', () => {
+        expect(log.mock.calls).toEqual([
+          ['info', 'webserver', 'Server stopped', undefined, { adapter: 'dummy_adapter' }],
+        ]);
+      });
+
+      it('should do nothing but trigger the event when the server has not been started', async () => {
+        const stopped = vi.fn();
+        const notStartedEventManager = new EventManager();
+        notStartedEventManager.on(AdapterServerStoppedEvent, stopped);
+        const notStartedProcess = new WebProcess(
+          { port: 0 },
+          new DummyAdapter(),
+          [],
+          [],
+          notStartedEventManager,
+          ...silentLoggers(),
+        );
+
+        await notStartedProcess.terminate();
+
+        expect(stopped).toHaveBeenCalledTimes(1);
       });
     });
   });

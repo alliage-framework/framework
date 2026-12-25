@@ -1,6 +1,6 @@
 import { allInstancesOf, defineService, instanceOf, parameter } from '@alliage/di';
 import { AbstractLifeCycleAwareModule, EventManager } from '@alliage/lifecycle';
-import { logger } from '@alliage/logger';
+import { LoggerFactory, logger } from '@alliage/logger';
 
 import { AbstractAdapter } from './adapter/index.js';
 import { AbstractController } from './controller/index.js';
@@ -18,6 +18,8 @@ export default class WebserverModule extends AbstractLifeCycleAwareModule {
       allInstancesOf(AbstractController),
       instanceOf(EventManager),
       logger('webserver'),
+      // For what is logged about each request
+      instanceOf(LoggerFactory),
     ]),
   ];
 

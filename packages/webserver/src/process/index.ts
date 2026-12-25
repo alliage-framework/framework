@@ -1,5 +1,9 @@
+import { once } from 'events';
+import http from 'http';
+import https from 'https';
+
 import { EventManager } from '@alliage/lifecycle';
-import { Logger } from '@alliage/logger';
+import { Logger, LoggerFactory } from '@alliage/logger';
 import { AbstractProcess } from '@alliage/process-manager';
 import { Arguments, CommandBuilder } from '@alliage/framework';
 
@@ -8,12 +12,17 @@ import {
   AdapterServerStartedEvent,
   AdapterServerStoppedEvent,
   AbstractAdapter,
+  ServerOptions,
 } from '../adapter/index.js';
 import { Config } from '../config.js';
 import { AbstractController } from '../controller/index.js';
 import { AbstractMiddleware } from '../middleware/index.js';
 
+import { createRequestHandlers } from './pipeline.js';
+
 export class WebProcess extends AbstractProcess {
+  private server?: http.Server | https.Server;
+
   constructor(
     private config: Config,
     private adapter: AbstractAdapter,
@@ -21,6 +30,7 @@ export class WebProcess extends AbstractProcess {
     private controllers: AbstractController[],
     private eventManager: EventManager,
     private log: Logger,
+    private loggers: LoggerFactory,
   ) {
     super();
   }
@@ -38,17 +48,22 @@ export class WebProcess extends AbstractProcess {
   async execute(args: Arguments) {
     const port = args.get<number>('port');
 
-    const options = {
+    const options: ServerOptions = {
       ...this.config,
       port,
     };
+    const adapter = this.adapter.getName();
 
     const middlewares = this.getSortedMiddlewares();
-    this.adapter.initialize({
-      controllers: this.controllers,
-      middlewares,
-      options,
-    });
+    const listener = await this.adapter.createRequestListener(
+      createRequestHandlers({
+        controllers: this.controllers,
+        middlewares,
+        eventManager: this.eventManager,
+        loggers: this.loggers,
+        adapter,
+      }),
+    );
     this.controllers.forEach((controller) => {
       controller.getRoutes().forEach(([method, path]) => {
         this.log.debug('Route mapped', { method, path, controller: controller.constructor.name });
@@ -57,16 +72,21 @@ export class WebProcess extends AbstractProcess {
     this.log.debug('Middlewares ordered', {
       middlewares: middlewares.map((middleware) => middleware.constructor.name),
     });
-    const adapter = this.adapter.getName();
-    await this.eventManager.emit(
-      new AdapterServerInitializedEvent({
-        options,
-        adapter,
-        server: this.adapter.getNativeServer(),
-      }),
-    );
+    const server = options.isSecured
+      ? https.createServer({ cert: options.certificate, key: options.privateKey }, listener)
+      : http.createServer(listener);
+    this.server = server;
+    await this.eventManager.emit(new AdapterServerInitializedEvent({ options, adapter, server }));
 
-    await this.adapter.start(options);
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, options.host, () => {
+        // Once it listens, nothing waits for the promise anymore: an error is logged
+        server.off('error', reject);
+        server.on('error', (error) => this.log.error('Server error', { error }));
+        resolve();
+      });
+    });
     await this.eventManager.emit(new AdapterServerStartedEvent({ options, adapter }));
 
     // Never the options as a whole: they hold the private key
@@ -83,7 +103,10 @@ export class WebProcess extends AbstractProcess {
   }
 
   async terminate() {
-    await this.adapter.stop();
+    if (this.server?.listening) {
+      this.server.close();
+      await once(this.server, 'close');
+    }
     await this.eventManager.emit(
       new AdapterServerStoppedEvent({ adapter: this.adapter.getName() }),
     );

@@ -49,11 +49,12 @@ describe('webserver', () => {
           allInstancesOf(<Constructor>AbstractController),
           instanceOf(EventManager),
           expect.objectContaining({ type: 'DEPENDENCY/DERIVED', source: instanceOf(LoggerFactory) }),
+          instanceOf(LoggerFactory),
         ]);
         // Its own logger, under the scope of the module
         const [, , dependencies] = registerServiceSpy.mock.calls[0];
         expect(
-          (dependencies!.at(-1) as any).derive(new LoggerFactory()).getScope(),
+          (dependencies!.at(-2) as any).derive(new LoggerFactory()).getScope(),
         ).toEqual('webserver');
       });
     });

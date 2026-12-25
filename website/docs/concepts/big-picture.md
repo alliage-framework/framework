@@ -115,7 +115,7 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 ## Glossary
 
-**Adapter** — A module that implements the web server defined by `@alliage/webserver` with a specific HTTP library. `@alliage/webserver-express` is one.
+**Adapter** — A module that plugs a specific HTTP library into the web server defined by `@alliage/webserver`: it matches the routes, reads the requests and writes the responses. `@alliage/webserver-express` is one.
 
 **Branch** — A part of the execution started with `fork`, in which a `BranchState` has its own value while the services stay shared.
 

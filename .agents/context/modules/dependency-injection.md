@@ -176,10 +176,10 @@ fork(() => {                    // one branch per request
 - A callback registered **outside** the branch (a listener added at startup,
   a pooled connection) runs outside it, and a listener of an emitter runs
   where the event is emitted from, not where it was added. Nothing binds one
-  to a branch yet: pass it what it needs explicitly, as the Express adapter
-  does for the `close` listener of a response.
-- The Express adapter forks one branch per request
-  ([logs and the branch of a request](/.agents/context/web/express-adapter.md#logs-and-the-branch-of-a-request)).
+  to a branch yet: pass it what it needs explicitly, as the request pipeline
+  of the web server does for the `close` listener of a response.
+- The web server forks one branch per request
+  ([logs and the branch of a request](/.agents/context/web/request-pipeline.md#logs-and-the-branch-of-a-request)).
 
 ## Names
 

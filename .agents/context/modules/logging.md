@@ -32,7 +32,7 @@ log. The logger **narrates** the last three from their events
 A module that logs lists it like any other dependency: `peerDependencies`,
 `devDependencies`, and the manifest's `dependencies`. Today: `service-loader`,
 `events-listener-loader`, `process-manager`, `builder`, `error-handler`,
-`webserver`, `webserver-express` and `rest-api`; what each one logs is in its
+`webserver` and `rest-api`; what each one logs is in its
 README. Not at all:
 `parameters-loader` (its file is told by the narration of `config-loader`)
 and `typescript` (the process that re-executes the command ends during the
@@ -63,9 +63,9 @@ its `alliage-modules.json`.
   [`BranchState`](/.agents/context/modules/dependency-injection.md#branches):
   that is what makes a request's fields appear in what every singleton logs
   during that request. The state belongs to the factory, so it is shared by
-  every scope. The Express adapter forks a branch per request and binds its
+  every scope. The web server forks a branch per request and binds its
   `requestId`
-  ([how](/.agents/context/web/express-adapter.md#logs-and-the-branch-of-a-request));
+  ([how](/.agents/context/web/request-pipeline.md#logs-and-the-branch-of-a-request));
   anything else that handles units of work at the same time (jobs, messages)
   does the same.
 - Fields are merged in this order, the later replacing the earlier: `fields`

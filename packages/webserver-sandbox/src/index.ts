@@ -94,3 +94,5 @@ export class WebserverSandbox {
     return new WebserverSandbox(sandbox);
   }
 }
+
+export * from './adapter-conformance.js';
