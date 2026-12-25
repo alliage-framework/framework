@@ -1,6 +1,6 @@
 ---
 name: web-express-adapter
-description: 'How the Express adapter maps controllers, middlewares and events onto an Express app: the request pipeline in order, one Request/Response per native request, native middlewares.'
+description: 'How the Express adapter maps controllers, middlewares and events onto an Express app: the request pipeline in order, the branch and the logs of each request, one Request/Response per native request, native middlewares.'
 ---
 
 # Express adapter
@@ -23,7 +23,8 @@ error handler sends the stack trace to the client unless `env` is
 `initialize()` builds the Express app in this order — the order *is* the
 behaviour:
 
-1. a handler emitting `PRE_REQUEST`;
+1. a handler that **forks a branch** for the request
+   ([below](#logs-and-the-branch-of-a-request)) and emits `PRE_REQUEST`;
 2. the `PRE_CONTROLLER` middlewares;
 3. one Express route per controller route. If the response is not finished:
    `PRE_CONTROLLER` event → the action, called with the event's (writable)
@@ -32,7 +33,9 @@ behaviour:
 4. a handler answering `404 Not found` and emitting `NOT_FOUND` when no route
    matched;
 5. the `POST_CONTROLLER` middlewares;
-6. a last handler that ends the response and emits `POST_REQUEST`.
+6. a last handler that ends the response and emits `POST_REQUEST`;
+7. an error handler that logs the error nothing handled and gives it back to
+   Express.
 
 Things that are easy to break:
 
@@ -57,6 +60,39 @@ Things that are easy to break:
   always reach the last handler (unhandled error, native middleware answering
   by itself, aborted connection), and a `Map` cleaned there kept those forever.
 - A matched route is recorded with `request.setExtraPayload('controller_matched', true)`.
+
+## Logs and the branch of a request
+
+The first handler wraps everything that follows in
+[`fork()`](/.agents/context/modules/dependency-injection.md#branches) and
+binds a `requestId` (a UUID) with `LoggerFactory.bind`: **whatever any service
+logs while the request is handled carries that id**, and whatever the
+application binds itself (a user id, in an authentication middleware). It
+works because Express calls each handler from the previous one's `next()`.
+
+- **The request is logged from the native response's `close` event**, not
+  from `POST_REQUEST`: that event is not emitted when an error is left to
+  Express or when a native middleware answers by itself, and the adapter's
+  `Response` can say `404` after a listener already sent a `204`. The native
+  response sees every end and the status that was really sent.
+- `Request handled` (`webserver.request`): `info`, or `error` from status
+  500. `Request aborted` (`warn`, no status) when the connection closed before
+  the response was complete.
+- **`path` is `req.path`, without the query string**, where tokens travel.
+  No header, no body, no address.
+- The fields are passed explicitly (`requestId` included) rather than left to
+  the branch: a `close` listener can be called from outside it.
+- `Request failed` (`error`) is logged by the last error handler for an error
+  no error middleware handled. **Express then prints the same stack with
+  `console.error`** (its `logerror`, in every `env` but `test`), which cannot
+  be turned off without replacing its final handler: an unstructured line in
+  the middle of the logs, for a plain web application. `rest-api` handles
+  every error itself and never gets there.
+- A server `error` after `listen` has nobody waiting for the promise of
+  `start()`: it is logged (`Server error`, scope `webserver-express`). It
+  used to be lost.
+- The constructor is `(config, eventManager, loggers, env)`: the factory and
+  not a logger, because it binds to the branch.
 
 ## Native Express middlewares
 

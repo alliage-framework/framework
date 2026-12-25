@@ -132,7 +132,8 @@
     "deps": [
       "@alliage/module-installer",
       "@alliage/config-loader",
-      "@alliage/process-manager"
+      "@alliage/process-manager",
+      "@alliage/logger"
     ],
     "envs": [],
     "hash": "5f0dcd17c7514ae45834419d1fa60037"
@@ -140,7 +141,8 @@
   "@alliage/webserver-express": {
     "module": "@alliage/webserver-express",
     "deps": [
-      "@alliage/webserver"
+      "@alliage/webserver",
+      "@alliage/logger"
     ],
     "envs": [],
     "hash": "5f0dcd17c7514ae45834419d1fa60037"
@@ -153,7 +155,8 @@
       "@alliage/lifecycle",
       "@alliage/process-manager",
       "@alliage/module-installer",
-      "@alliage/webserver"
+      "@alliage/webserver",
+      "@alliage/logger"
     ],
     "envs": [],
     "hash": "fc506d682a1c0e415b685311fb57dd4b"

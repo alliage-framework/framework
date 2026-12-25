@@ -280,6 +280,102 @@ describe('Main scenario', () => {
       await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow();
     });
 
+    it('should tell the story of the server, and of each request under its own id', async () => {
+      const port = await getFreePort();
+      const { process: child } = sandbox.run(['web'], {
+        env: { WEB_PORT: port.toString(), WEB_HOST: '127.0.0.1', LOG_LEVEL: 'debug' },
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stderr!.on('data', (chunk) => {
+        stderr += chunk;
+      });
+      await new Promise<void>((resolve) => {
+        child.stdout!.on('data', (chunk) => {
+          stdout += chunk;
+          if (stdout.includes('Webserver started')) {
+            resolve();
+          }
+        });
+      });
+
+      try {
+        await fetch(`http://127.0.0.1:${port}/logged/ada?token=secret`);
+        await fetch(`http://127.0.0.1:${port}/logged/linus`);
+        await fetch(`http://127.0.0.1:${port}/unknown`);
+      } finally {
+        process.kill(Number(/pid: (\d+)/.exec(stdout)![1]), 'SIGTERM');
+        await new Promise((resolve) => {
+          child.on('close', resolve);
+        });
+      }
+
+      const records = stderr
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      const find = (message: string) => records.filter((record) => record.message === message);
+
+      // What the server is made of, then that it listens: never its options as a whole
+      expect(find('Route mapped')).toContainEqual(
+        expect.objectContaining({
+          level: 'debug',
+          scope: 'webserver',
+          method: 'GET',
+          path: '/logged/:name',
+          controller: 'LoggingController',
+        }),
+      );
+      expect(find('Middlewares ordered')[0].middlewares).toContain('AuditMiddlewareServiceWrapper');
+      expect(find('Server started')).toEqual([
+        {
+          level: 'info',
+          time: expect.any(String),
+          scope: 'webserver',
+          adapter: expect.stringMatching(/^express-\d/),
+          port,
+          host: '127.0.0.1',
+          secured: false,
+          message: 'Server started',
+        },
+      ]);
+
+      // One line per request, with the status that was sent and without the query string
+      const requests = records.filter(({ scope }) => scope === 'webserver.request');
+      expect(
+        requests.map(({ level, message, method, path, status }) => ({ level, message, method, path, status })),
+      ).toEqual([
+        { level: 'info', message: 'Request handled', method: 'GET', path: '/logged/ada', status: 200 },
+        { level: 'info', message: 'Request handled', method: 'GET', path: '/logged/linus', status: 200 },
+        { level: 'info', message: 'Request handled', method: 'GET', path: '/unknown', status: 404 },
+      ]);
+      expect(stderr).not.toContain('secret');
+
+      // What a service logs during a request carries the id of that request
+      const [ada, linus] = find('In the action');
+      expect(ada).toEqual(
+        expect.objectContaining({ scope: 'app.web', name: 'ada', requestId: requests[0].requestId }),
+      );
+      expect(linus).toEqual(
+        expect.objectContaining({ scope: 'app.web', name: 'linus', requestId: requests[1].requestId }),
+      );
+      expect(ada.requestId).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+      expect(ada.requestId).not.toEqual(linus.requestId);
+
+      // The end, in order
+      expect(
+        records
+          .slice(records.findIndex(({ message }) => message === 'Process stopping'))
+          .map(({ scope, message }) => `${scope}: ${message}`),
+      ).toEqual([
+        'process-manager: Process stopping',
+        'webserver: Server stopped',
+        'process-manager: Process stopped',
+      ]);
+      expect(find('Process stopping')[0].reason).toEqual('SIGTERM');
+      expect(child.exitCode).toBe(0);
+    });
+
     it('should report what the application wrote when the server does not start', async () => {
       const failingWebserverSandbox = new WebserverSandbox(sandbox);
 

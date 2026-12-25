@@ -1,4 +1,5 @@
 import { EventManager } from '@alliage/lifecycle';
+import { Logger } from '@alliage/logger';
 import { AbstractProcess } from '@alliage/process-manager';
 import { Arguments, CommandBuilder } from '@alliage/framework';
 
@@ -19,6 +20,7 @@ export class WebProcess extends AbstractProcess {
     private middlewares: AbstractMiddleware[],
     private controllers: AbstractController[],
     private eventManager: EventManager,
+    private log: Logger,
   ) {
     super();
   }
@@ -41,10 +43,19 @@ export class WebProcess extends AbstractProcess {
       port,
     };
 
+    const middlewares = this.getSortedMiddlewares();
     this.adapter.initialize({
       controllers: this.controllers,
-      middlewares: this.getSortedMiddlewares(),
+      middlewares,
       options,
+    });
+    this.controllers.forEach((controller) => {
+      controller.getRoutes().forEach(([method, path]) => {
+        this.log.debug('Route mapped', { method, path, controller: controller.constructor.name });
+      });
+    });
+    this.log.debug('Middlewares ordered', {
+      middlewares: middlewares.map((middleware) => middleware.constructor.name),
     });
     const adapter = this.adapter.getName();
     await this.eventManager.emit(
@@ -58,6 +69,14 @@ export class WebProcess extends AbstractProcess {
     await this.adapter.start(options);
     await this.eventManager.emit(new AdapterServerStartedEvent({ options, adapter }));
 
+    // Never the options as a whole: they hold the private key
+    this.log.info('Server started', {
+      adapter,
+      port,
+      host: options.host,
+      secured: options.isSecured === true,
+    });
+    // Not a log: what starts the application waits for this line on the standard output
     process.stdout.write(`Webserver started - Listening on: ${port}\n`);
 
     return this.waitToBeShutdown();
@@ -68,6 +87,7 @@ export class WebProcess extends AbstractProcess {
     await this.eventManager.emit(
       new AdapterServerStoppedEvent({ adapter: this.adapter.getName() }),
     );
+    this.log.info('Server stopped', { adapter: this.adapter.getName() });
   }
 
   /**

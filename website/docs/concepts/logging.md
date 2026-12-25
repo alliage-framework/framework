@@ -112,6 +112,15 @@ await fork(async () => {
 
 `this.loggers` is the `LoggerFactory` service, injected with `instanceOf(LoggerFactory)`.
 
+A [web application](./web.md) gets this without writing it. The web server handles each request in a branch of its own and binds a `requestId` to it, so everything logged while a request is handled can be found by one id, whichever service wrote it:
+
+```text
+INFO: (app.orders) Order placed {"requestId":"3f1c…","orderId":12}
+INFO: (webserver.request) Request handled {"requestId":"3f1c…","method":"POST","path":"/orders","status":201,"durationMs":14}
+```
+
+The second line is written by the web server for every request, with the status that was sent. A middleware that knows who the user is can add to it with `this.loggers.bind({ userId })`.
+
 ## What it costs
 
 - A line that is not kept costs almost nothing, but building its fields does. When a field is expensive to compute, check `log.isLevelEnabled("debug")` first.
@@ -125,6 +134,6 @@ Transports of your own, processors that enrich every line and the full list of o
 - Logs tell a **story**: one fixed sentence per step that matters, with the data in **fields**.
 - A logger is injected with **`logger("scope")`**; scopes are nested names.
 - **`config/logger.yaml`** decides the levels, by scope, and the **transports** the lines go to.
-- **`bind`** inside a **`fork`** attaches fields to everything logged during one piece of work.
+- **`bind`** inside a **`fork`** attaches fields to everything logged during one piece of work; the web server does it for each request, with a `requestId`.
 
 Next: all the pieces, in one picture.

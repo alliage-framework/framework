@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
 import { EventManager } from "@alliage/lifecycle";
+import { LoggerFactory } from "@alliage/logger";
 import { AbstractController, Get } from "@alliage/webserver";
 
 import { Config as OpenApiSpecs } from "../../config/openapi-specs.js";
@@ -65,13 +66,16 @@ describe("service/schema-generator", () => {
         validateResponse: vi.fn(),
         generateSpecs: vi.fn().mockResolvedValue(generatedSpecs),
       };
+      const loggers = new LoggerFactory();
+      const log = vi.spyOn(loggers, "log");
       const schemaGenerator = new SchemaGenerator(
         eventManager,
         engine,
         [new UserController(), new HelloController()],
-        openApiSpecs
+        openApiSpecs,
+        loggers.getLogger("rest-api")
       );
-      return { eventManager, engine, schemaGenerator };
+      return { eventManager, engine, schemaGenerator, log };
     }
 
     describe("#getSchema", () => {
@@ -99,12 +103,21 @@ describe("service/schema-generator", () => {
       });
 
       it("should generate the schema only once", async () => {
-        const { engine, schemaGenerator } = createSchemaGenerator();
+        const { engine, schemaGenerator, log } = createSchemaGenerator();
 
         const schema = await schemaGenerator.getSchema();
 
         expect(await schemaGenerator.getSchema()).toBe(schema);
         expect(engine.generateSpecs).toHaveBeenCalledTimes(1);
+        expect(log.mock.calls).toEqual([
+          [
+            "debug",
+            "rest-api",
+            "OpenAPI specification generated",
+            undefined,
+            { contracts: CONTRACTS.length, durationMs: expect.any(Number) },
+          ],
+        ]);
       });
 
       it("should allow to change the contracts before the generation and the schema after it", async () => {

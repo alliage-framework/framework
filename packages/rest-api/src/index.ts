@@ -5,6 +5,7 @@ import {
   PostInitEvent,
   on,
 } from "@alliage/lifecycle";
+import { logger, Logger, LoggerFactory } from "@alliage/logger";
 import {
   AbstractController,
   AdapterPostControllerEvent,
@@ -17,7 +18,7 @@ import { config as mainConfig, Config as MainConfig } from "./config/main.js";
 import { config as openapiSpecsConfig } from "./config/openapi-specs.js";
 import { DEFAULT_STATUS } from "./contract.js";
 import { getContract } from "./decorations.js";
-import { RestEngine } from "./engine/interface.js";
+import { RestEngine, ValidationErrors } from "./engine/interface.js";
 import { ORPCEngine } from "./engine/orpc/index.js";
 import { createHttpError } from "./error.js";
 import { ErrorMiddleware } from "./middleware/error-middleware.js";
@@ -39,6 +40,18 @@ import { SchemaMiddleware } from "./middleware/schema-middleware.js";
 import { addAccessControlHeaders } from "./utils/http.js";
 import { CORSMiddleware } from "./middleware/cors-middleware.js";
 
+const SCOPE = "rest-api";
+
+// Where and why, never the values: they are what the client sent, or what the action returned
+const summarize = (errors: ValidationErrors[]) =>
+  errors.flatMap(({ source, errors: issues }) =>
+    issues.map(({ path, message }) => ({
+      source,
+      path: path.map(String).join("."),
+      message,
+    }))
+  );
+
 export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   provides = [
     mainConfig,
@@ -49,6 +62,7 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       instanceOf(ORPCEngine),
       allInstancesOf(AbstractController),
       parameter(openapiSpecsConfig),
+      logger(SCOPE),
     ]),
     defineService("rest-json-parser-middleware", JSONParserMiddleware, [
       parameter(
@@ -59,6 +73,7 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
     defineService("rest-error-middleware", ErrorMiddleware, [
       instanceOf(EventManager),
       parameter("environment"),
+      logger(SCOPE),
     ]),
     defineService("rest-cors-middleware", CORSMiddleware, [
       // Not `undefined`, which the container reads as a missing parameter
@@ -76,6 +91,7 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
   private engine!: RestEngine;
   private eventManager!: EventManager;
   private config!: MainConfig;
+  private log!: Logger;
 
   getEventHandlers() {
     return [
@@ -92,6 +108,7 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
     this.eventManager =
       serviceContainer.getInstanceOf(EventManager);
     this.config = serviceContainer.getParameter(mainConfig);
+    this.log = serviceContainer.getInstanceOf(LoggerFactory).getLogger(SCOPE);
   };
 
   /**
@@ -113,6 +130,7 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
       addAccessControlHeaders(request, response, corsConfigs);
       response.setStatus(204);
       response.end();
+      this.log.debug("Preflight request answered", { origin: reqOrigin });
     }
   };
 
@@ -149,6 +167,12 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
             errors: result.errors,
           })
         );
+        // The client's mistake: a detail for whoever runs the API
+        this.log.debug("Request validation failed", {
+          method: contract.method,
+          path: contract.path,
+          issues: summarize(result.errors),
+        });
         throw createHttpError(400, invalidRequestEvent.getErrors());
       }
       input = result.value;
@@ -206,6 +230,12 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
           errors: result.errors,
         })
       );
+      // The application's mistake: the action does not honour its contract
+      this.log.error("Response validation failed", {
+        method: contract.method,
+        path: contract.path,
+        issues: summarize(result.errors),
+      });
       // Never sent as it is: it may hold what the contract does not declare
       throw createHttpError(
         statusCode,

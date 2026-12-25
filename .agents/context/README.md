@@ -67,7 +67,7 @@ The web server abstractions, the Express adapter and the REST API module.
 
 | Doc | Summary |
 |---|---|
-| [web/express-adapter.md](/.agents/context/web/express-adapter.md) | How the Express adapter maps controllers, middlewares and events onto an Express app: the request pipeline in order, one Request/Response per native request, native middlewares. |
+| [web/express-adapter.md](/.agents/context/web/express-adapter.md) | How the Express adapter maps controllers, middlewares and events onto an Express app: the request pipeline in order, the branch and the logs of each request, one Request/Response per native request, native middlewares. |
 | [web/rest-api.md](/.agents/context/web/rest-api.md) | The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, the schema of the base specs. |
 | [web/webserver.md](/.agents/context/web/webserver.md) | The webserver module: abstractions only, the web process, controllers and route decorators, middlewares and their ordering, the adapter contract and its events, and what a change ripples into. |
 

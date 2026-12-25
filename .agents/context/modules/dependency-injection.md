@@ -174,7 +174,12 @@ fork(() => {                    // one branch per request
   [install scripts](/.agents/context/modules/module-installer.md#phases))
   never read each other's values.
 - A callback registered **outside** the branch (a listener added at startup,
-  a pooled connection) runs outside it. Nothing binds one to a branch yet.
+  a pooled connection) runs outside it, and a listener of an emitter runs
+  where the event is emitted from, not where it was added. Nothing binds one
+  to a branch yet: pass it what it needs explicitly, as the Express adapter
+  does for the `close` listener of a response.
+- The Express adapter forks one branch per request
+  ([logs and the branch of a request](/.agents/context/web/express-adapter.md#logs-and-the-branch-of-a-request)).
 
 ## Names
 

@@ -115,6 +115,8 @@ response
 
 Every line is a place where you can step in, with a middleware or with an [event listener](./events.md). The events are classes exported by `@alliage/webserver`.
 
+The web server also writes a line for each request once it is answered, with its status and its duration, and gives the request an id that follows it everywhere. The [next page](./logging.md) explains how to read it.
+
 ## REST APIs: contracts
 
 A controller as written above reads the request and writes the response by hand. For an API, that leaves you to validate the input, document the endpoint, and keep both in sync with the code.

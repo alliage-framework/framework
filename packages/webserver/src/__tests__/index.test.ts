@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ServiceContainer, allInstancesOf, Constructor, instanceOf, parameter } from '@alliage/di';
 import { EventManager } from '@alliage/lifecycle';
+import { LoggerFactory } from '@alliage/logger';
 
 import { config } from '../config';
 import { AbstractAdapter } from '../adapter';
@@ -47,7 +48,13 @@ describe('webserver', () => {
           allInstancesOf(<Constructor>AbstractMiddleware),
           allInstancesOf(<Constructor>AbstractController),
           instanceOf(EventManager),
+          expect.objectContaining({ type: 'DEPENDENCY/DERIVED', source: instanceOf(LoggerFactory) }),
         ]);
+        // Its own logger, under the scope of the module
+        const [, , dependencies] = registerServiceSpy.mock.calls[0];
+        expect(
+          (dependencies!.at(-1) as any).derive(new LoggerFactory()).getScope(),
+        ).toEqual('webserver');
       });
     });
   });

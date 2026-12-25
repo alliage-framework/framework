@@ -31,8 +31,9 @@ log. The logger **narrates** the last three from their events
 
 A module that logs lists it like any other dependency: `peerDependencies`,
 `devDependencies`, and the manifest's `dependencies`. Today: `service-loader`,
-`events-listener-loader`, `process-manager`, `builder` and `error-handler`;
-what each one logs is in its README. Not yet: the web modules. Not at all:
+`events-listener-loader`, `process-manager`, `builder`, `error-handler`,
+`webserver`, `webserver-express` and `rest-api`; what each one logs is in its
+README. Not at all:
 `parameters-loader` (its file is told by the narration of `config-loader`)
 and `typescript` (the process that re-executes the command ends during the
 kernel `init`, before any service exists, and its build task is told by the
@@ -62,7 +63,11 @@ its `alliage-modules.json`.
   [`BranchState`](/.agents/context/modules/dependency-injection.md#branches):
   that is what makes a request's fields appear in what every singleton logs
   during that request. The state belongs to the factory, so it is shared by
-  every scope.
+  every scope. The Express adapter forks a branch per request and binds its
+  `requestId`
+  ([how](/.agents/context/web/express-adapter.md#logs-and-the-branch-of-a-request));
+  anything else that handles units of work at the same time (jobs, messages)
+  does the same.
 - Fields are merged in this order, the later replacing the earlier: `fields`
   of the configuration, bound fields, fields of the logger (`child`), fields
   of the call.
@@ -84,9 +89,9 @@ Logger.info()
   it does not know the levels yet. `configure()` writes them through the
   same path, filtered by the levels it just received, with the time they were
   logged at.
-- **Configuration happens on `POST_INIT`**, not `INIT`: the transports and
+- **Configuration happens on `PostInitEvent`**, not `InitEvent`: the transports and
   processors are found with `getAllInstancesOf`, and those of the application
-  are only registered by the service loader during `INIT`.
+  are only registered by the service loader on `InitEvent`.
 - **A process that ends unconfigured** (invalid configuration, a module that
   throws) writes the kept records from `warn` up as JSON on stderr, from a
   listener of the process `exit` event. Lower levels are dropped: nothing says
@@ -146,14 +151,14 @@ this module's. Check `dist/**/*.d.ts` after a change to the engine.
   The service loader follows the same rule for `Services loaded`: any module
   logging a milestone during the initialization checks
   `event.getContext() === INITIALIZATION_CONTEXT.INSTALL`.
-- `Initialization done` is logged on `PRE_INSTALL` / `PRE_BUILD` / `PRE_RUN`,
-  not on `POST_INIT`: the modules loaded after the logger still work on
-  `POST_INIT` (the events listeners are subscribed there).
+- `Initialization done` is logged on `PreInstallEvent` / `PreBuildEvent` /
+  `PreRunEvent`, not on `PostInitEvent`: the modules loaded after the logger
+  still work on `PostInitEvent` (the events listeners are subscribed there).
 - It never logs the content of a configuration, only names and paths.
 - A step without an event cannot be told (an environment variable falling
   back to its default, a file that was not copied because it exists): add the
   event to the module rather than a hook to the logger.
-- `POST_RUN` is rarely reached: the process manager exits first
+- `PostRunEvent` is rarely reached: the process manager exits first
   ([processes](/.agents/context/modules/processes.md#what-this-implies)).
 
 ## Writing logs in a module
@@ -194,9 +199,12 @@ there. Each module tells its part:
   `logger('<scope>')` as a dependency — unless the class is also built with
   `new` elsewhere (`ShellTask` is, by the TypeScript task): its constructor
   is public API.
-- The class name a module logs (`listener` of the events listener loader) is
-  the one at run time: `<Class>ServiceWrapper` for a class decorated with
-  `@Service`.
+- The class name a module logs (`listener` of the events listener loader,
+  `controller` and `middlewares` of the web process) is `constructor.name` at
+  run time. `@Service` wraps the class and names the wrapper
+  `<Class>ServiceWrapper`; whether that name or the original one shows
+  depends on what else decorates the class (listeners and middlewares show
+  the wrapper under `tsx`, controllers the original). Do not rely on it.
 
 ## Tests
 

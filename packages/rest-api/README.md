@@ -20,6 +20,7 @@ This module builds upon several other Alliage packages:
 - `@alliage/config-loader`: For loading module configurations.
 - `@alliage/service-loader`: For service registration and dependency injection.
 - `@alliage/process-manager`: For the `rest:dump-schema` command.
+- `@alliage/logger`: For telling what the API does and why a request failed.
 
 It also needs [`zod`](https://zod.dev) (version 4), with which the contracts are written. It is a peer dependency: install it in your application.
 
@@ -359,6 +360,25 @@ Defines Cross-Origin Resource Sharing policy. Array of origin rule objects.
 
 When origins are configured, every response carries `Vary: Origin`, so that a shared cache does not serve the response made for one origin to another.
   If empty/undefined, CORS is disabled.
+
+## Logs
+
+Under the `rest-api` scope:
+
+| Level | Message | Fields |
+|---|---|---|
+| `debug` | `Request validation failed` | the `method` and `path` of the contract, and the `issues` |
+| `error` | `Response validation failed` | the `method` and `path` of the contract, and the `issues` |
+| `error` | `Unexpected error` | the `error` |
+| `debug` | `HTTP error returned` | `status` |
+| `debug` | `Preflight request answered` | `origin` |
+| `debug` | `OpenAPI specification generated` | `contracts`, `durationMs` |
+
+- **`Unexpected error` is where to look for a `500`.** The client of an error that is not an `HttpError` only receives `Internal error`; the error itself, with its stack, is in this record.
+- An issue is logged as its `source` (`params`, `query`, `body`), its `path` and its `message`, never the value that was sent or returned.
+- Each of these records carries the `requestId` of its request, like the `Request handled` line that [@alliage/webserver](../webserver#logs) logs with the status.
+
+Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
 
 ## Listening to the API lifecycle: Events
 

@@ -7,6 +7,7 @@ Add web server capabilities to your Alliage application with automatic controlle
 - [@alliage/config-loader](https://github.com/alliage-framework/core/beta/main/packages/configuration-loader) - Configuration management
 - [@alliage/module-installer](https://github.com/alliage-framework/core/beta/main/packages/module-installer) - Module installation utilities
 - [@alliage/process-manager](https://github.com/alliage-framework/core/beta/main/packages/process-manager) - Process management
+- [@alliage/logger](../logger) - Logging
 
 ## Installation
 
@@ -39,7 +40,8 @@ Otherwise, update your `alliage-modules.json` file by adding:
     "deps": [
       "@alliage/config-loader",
       "@alliage/module-installer", 
-      "@alliage/process-manager"
+      "@alliage/process-manager",
+      "@alliage/logger"
     ],
     "envs": []
   }
@@ -88,7 +90,7 @@ yarn add @alliage/webserver-express
 {
   "@alliage/webserver-express": {
     "module": "@alliage/webserver-express",
-    "deps": ["@alliage/webserver"],
+    "deps": ["@alliage/webserver", "@alliage/logger"],
     "envs": []
   }
 }
@@ -332,6 +334,50 @@ Controllers and middlewares are automatically discovered and registered when usi
 2. Export them as default exports with the `@Service` decorator
 3. They will be automatically registered with the webserver
 
+## Logs
+
+Under the `webserver` scope:
+
+| Level | Message | Fields |
+|---|---|---|
+| `debug` | `Route mapped` | `method`, `path`, `controller` |
+| `debug` | `Middlewares ordered` | `middlewares`, in the order they are applied |
+| `info` | `Server started` | `adapter`, `port`, `host`, `secured` |
+| `info` | `Server stopped` | `adapter` |
+
+Under the `webserver.request` scope, written by the adapter:
+
+| Level | Message | Fields |
+|---|---|---|
+| `info`, or `error` from a `500` status | `Request handled` | `requestId`, `method`, `path`, `status`, `durationMs` |
+| `warn` | `Request aborted` | `requestId`, `method`, `path`, `durationMs` |
+| `error` | `Request failed` | `requestId`, and the `error` nothing handled |
+
+`path` never holds the query string, and no header or body is logged.
+
+**Every request has an id.** The adapter gives each request a `requestId`, and adds it to everything that is logged while the request is handled, by any service and under any scope: looking for one id shows what one request went through. Your own code can add to it, for example in a middleware that authenticates the user:
+
+```ts
+@Service('auth_middleware', [instanceOf(LoggerFactory)])
+export default class AuthMiddleware extends AbstractMiddleware {
+  constructor(private loggers: LoggerFactory) {
+    super();
+  }
+
+  getRequestPhase = () => REQUEST_PHASE.PRE_CONTROLLER;
+
+  apply(context: Context) {
+    const user = authenticate(context.getRequest());
+    // In every log of this request from now on, and of no other
+    this.loggers.bind({ userId: user.id });
+  }
+}
+```
+
+To see only what goes wrong, raise the level of the scope in `config/logger.yaml` (`scopes: { webserver.request: warn }`). Shown or not according to the levels of `config/logger.yaml`: see [@alliage/logger](../logger).
+
+The line `Webserver started - Listening on: <port>` on the standard output is not a log: tools that start the server wait for it.
+
 ## Events
 
 The webserver module emits several events during the request lifecycle that you can listen to for logging, monitoring, or custom processing.
@@ -508,6 +554,7 @@ Creating a custom adapter requires understanding the theoretical rules and patte
 4. **Controller Routing**: Adapters must route requests to the appropriate controller methods based on HTTP method and path
 5. **Error Handling**: Adapters must handle errors thrown by controllers and middlewares gracefully
 6. **Resource Management**: Adapters must manage request/response object lifecycle to prevent memory leaks
+7. **Request Branch and Logs**: Adapters must handle each request in a branch of its own (`fork()` of `@alliage/di`), bind a `requestId` to it with `LoggerFactory.bind`, and log how the request ends under the `webserver.request` scope, as described in [Logs](#logs)
 
 #### Request Lifecycle and Event Flow
 

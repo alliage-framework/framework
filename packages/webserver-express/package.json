@@ -34,7 +34,8 @@
   "alliageManifest": {
     "type": "module",
     "dependencies": [
-      "@alliage/webserver"
+      "@alliage/webserver",
+      "@alliage/logger"
     ],
     "installationProcedures": {
       "copyFiles": [
@@ -46,7 +47,9 @@
     }
   },
   "peerDependencies": {
+    "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/webserver": "workspace:^",
     "express": "^5.1.0"
   },
@@ -55,6 +58,7 @@
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
     "@alliage/webserver": "workspace:^",
     "@types/express": "^5.0.2",
     "axios": "^1.9.0",
