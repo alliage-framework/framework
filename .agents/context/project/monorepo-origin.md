@@ -47,9 +47,9 @@ otherwise the first changelog of each group would have listed the entire
 history of every other imported repository, none of which is an ancestor of
 that tag. Older tags point to the original commits.
 
-They are created by the one-off `import-release-tags.yml` workflow, which is
-meant to be deleted once it has run. It also creates the baseline tags of the
-groups that were created here and never released
+They were created by a one-off workflow, `import-release-tags.yml`, which was
+deleted once it had run: the history has it. It also created the baseline tags
+of the groups that were created here and never released
 ([release groups](/.agents/context/project/releasing.md#release-groups)).
 
 ## What still depends on the old repositories
