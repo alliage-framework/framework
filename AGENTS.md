@@ -58,8 +58,9 @@ Before you consider any task finished:
    new leaf; a new repeatable procedure gets a skill.
 3. **Keep the index true:** a leaf or skill added, moved, renamed or
    re-described is reflected in [`.agents/context/README.md`](.agents/context/README.md).
-4. **Run `pnpm docs:check`.** It covers the agent docs and the links of the
-   READMEs, and also runs in the pre-commit hook and in CI.
+4. **Run `pnpm docs:check`.** It covers the agent docs, the links of the
+   READMEs and those of the website to this repository, and also runs in the
+   pre-commit hook and in CI.
 5. **Say what you updated** in your final summary — or why no doc needed to
    change.
 

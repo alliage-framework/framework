@@ -15,7 +15,7 @@ How to run, test, release and document work here; the conventions; where the rep
 
 | Doc | Summary |
 |---|---|
-| [project/agent-docs.md](/.agents/context/project/agent-docs.md) | How these docs are organised and written: leaves vs skills, front matter, links, and what docs:check verifies in them and in the READMEs. |
+| [project/agent-docs.md](/.agents/context/project/agent-docs.md) | How these docs are organised and written: leaves vs skills, front matter, links, and what docs:check verifies in them, in the READMEs and in the website pages. |
 | [project/ci.md](/.agents/context/project/ci.md) | The GitHub workflows (CI, Release, Website, tag import), what triggers them, and the secrets and settings they rely on. |
 | [project/commands.md](/.agents/context/project/commands.md) | Install, build, lint, unit/integration/template tests, website, docs check; how to target one package. |
 | [project/conventions.md](/.agents/context/project/conventions.md) | The house rules visible in the code: ESM and .js imports, decorators, public API stability, peer dependencies, formatting per package, lint scope, commits. |

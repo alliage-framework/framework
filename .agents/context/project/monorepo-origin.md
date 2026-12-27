@@ -60,8 +60,9 @@ meant to be deleted once it has run.
   target of the website ([website](/.agents/context/website/overview.md#deployment)).
 
 Nothing else may point to them. The READMEs did for a while, with paths that
-had never existed there; `pnpm docs:check` now refuses a link to any
-repository of the organization but this one and the website's
+had never existed there; `pnpm docs:check` now refuses, in the READMEs and
+in the pages of the website, a link to any repository of the organization but
+this one and the website's
 ([links in the READMEs](/.agents/context/project/agent-docs.md#links-in-the-readmes)).
 
 ## Related

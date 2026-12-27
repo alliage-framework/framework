@@ -24,7 +24,7 @@ pnpm test:unit         # Vitest, every package, with coverage (fails under 100%)
 pnpm test:integration  # builds what is needed, then each integration suite, one at a time
 pnpm test:dists        # scaffolds each template of dists/ with the built packages
 pnpm test              # lint + build + unit + integration
-pnpm docs:check        # agent docs: front matter, links, index; READMEs: links
+pnpm docs:check        # agent docs: front matter, links, index; READMEs and website: links
 ```
 
 What each tier covers and needs: [testing](/.agents/context/project/testing.md).
@@ -55,7 +55,7 @@ build <B>` rebuilds B's dependencies; `pnpm test:integration` builds by itself;
 
 ```bash
 pnpm website:start   # dev server on port 3000, live reload
-pnpm website:build   # static build in website/build; fails on broken links
+pnpm website:build   # static build in website/build; fails on broken links and anchors
 ```
 
 In Claude Code, start it with the `website` entry of `.claude/launch.json` (the

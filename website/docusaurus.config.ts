@@ -50,10 +50,12 @@ const config: Config = {
   organizationName: 'alliage-framework', // Usually your GitHub org/user name.
   projectName: 'alliage-framework.github.io', // Usually your repo name.
 
+  // A link to a page, a file or a heading that does not exist fails the build
   onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
   markdown: {
     hooks: {
-      onBrokenMarkdownLinks: 'warn',
+      onBrokenMarkdownLinks: 'throw',
     },
   },
 

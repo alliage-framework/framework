@@ -38,10 +38,11 @@ Read first: [website](/.agents/context/website/overview.md).
    under `config/`, class and event names. Copy from the templates in `dists/`
    or from an integration scenario rather than from memory.
 5. **Links.** Internal links are relative to the docs (`./setup.md`,
-   `../tutorial/overview.md`); a broken one fails the build, a broken anchor
-   (`./events.md#listening-to-an-event`) only warns — read the build output.
+   `../tutorial/overview.md`); a broken one fails the build, and so does a
+   broken anchor (`./events.md#listening-to-an-event`).
    Links to source
-   point to `https://github.com/alliage-framework/framework/tree/beta/…`.
+   point to `https://github.com/alliage-framework/framework/tree/beta/…`;
+   `pnpm docs:check` fails when what they point to does not exist.
 6. **Preview.** `pnpm website:start` (in Claude Code, the `website` entry of
    `.claude/launch.json`) and read the page in the browser, including its
    position in the sidebar and the previous/next links.
