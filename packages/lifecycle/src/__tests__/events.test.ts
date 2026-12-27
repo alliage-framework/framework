@@ -138,6 +138,11 @@ describe('lifecycle/events', () => {
 
       expect(on(PreRunEvent, listener)).toEqual({ type: '@lifecycle/RUN_EVENTS/PRE_RUN', listener });
     });
+
+    it('should keep the priority of the listener', () => {
+      expect(on(PreRunEvent, () => {}, { priority: 10 }).priority).toBe(10);
+      expect(on(PreRunEvent, () => {}).priority).toBeUndefined();
+    });
   });
 
   describe('defineEvent', () => {

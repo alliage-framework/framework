@@ -126,8 +126,9 @@ In the TypeScript code of an application, `service('event_manager')` works as we
 The EventManager's API is similar to `EventEmitter` but allows for async listeners that execute sequentially. An event is an object, and its class is what you subscribe with:
 
 - `on(EventClass, listener)`: Subscribes a listener to a class of events and returns an unsubscribe function. The listener receives the event, typed from the class. The unsubscribe function can be called from a listener: the listeners of the event being emitted are all still called, and the change applies from the next emission
+- `on(EventClass, listener, { priority })`: Same, with a [priority](#priority-of-a-listener)
 - `on(binding)`: Subscribes a binding created by the [`on()` helper](#abstractlifecycleawaremodule)
-- `emit(event)`: Calls the listeners of the event one after the other, then returns the event
+- `emit(event)`: Calls the listeners of the event one after the other, from the highest priority to the lowest, then returns the event
 
 ```ts
 import { EventManager, PreRunEvent } from '@alliage/lifecycle';
@@ -138,6 +139,24 @@ const unsubscribe = eventManager.on(PreRunEvent, (event) => {
 ```
 
 A listener written for another event does not compile, and neither does anything that is not a class of events.
+
+#### Priority of a listener
+
+The listeners of an event are called in the order they were subscribed in, which follows the order of the modules: a module's listeners are called after those of the modules it depends on. When that is not enough — two modules that do not depend on each other, or a listener of an application that must come before those of a module — a listener says where it stands with a priority:
+
+```ts
+import { on } from '@alliage/lifecycle';
+
+// On the event manager
+eventManager.on(PreRunEvent, listener, { priority: 10 });
+
+// In `getEventHandlers()`, of a module or of an events listener
+getEventHandlers() {
+  return [on(PreRunEvent, this.handlePreRun, { priority: 10 })];
+}
+```
+
+The priority is `0` by default. The listeners of a higher priority are called first, those of a negative one after the default ones, and the listeners of a same priority stay in the order they were subscribed in. It must be a finite number.
 
 #### Defining an event
 

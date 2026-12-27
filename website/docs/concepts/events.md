@@ -35,7 +35,7 @@ Events go through one object, the **event manager**, a service provided by `@all
 Three rules describe how it behaves:
 
 1. **Listeners run one after the other**, each one awaited before the next starts. A listener can be `async`.
-2. **They run in the order they were subscribed**, which follows the order of the modules: the listeners of a module run after those of the modules it depends on.
+2. **They run in the order they were subscribed**, which follows the order of the modules: the listeners of a module run after those of the modules it depends on. A listener that must come earlier or later says so with a priority: `on(EventClass, listener, { priority: 10 })`. It is `0` by default, and the higher ones run first.
 3. **An error stops everything.** If a listener throws, the following ones are not called and the error reaches the emitter.
 
 Events are therefore not "fire and forget": emitting an event means *waiting for everyone who has something to say*.

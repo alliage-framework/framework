@@ -58,6 +58,15 @@ export interface EventBinding {
   // The listeners of a list take different events: the type of each is
   // checked by `on()`, which is the only way to create a binding
   readonly listener: EventListener<never>;
+  readonly priority?: number;
+}
+
+export interface ListenerOptions {
+  /**
+   * The listeners of an event are called from the highest priority to the lowest, and in
+   * the order they were subscribed in among those of the same priority. 0 by default
+   */
+  priority?: number;
 }
 
 /**
@@ -67,8 +76,9 @@ export interface EventBinding {
 export function on<C extends EventClass>(
   event: C,
   listener: EventListener<InstanceType<C>>,
+  options: ListenerOptions = {},
 ): EventBinding {
-  return { type: event.type, listener };
+  return { type: event.type, listener, priority: options.priority };
 }
 
 /**
