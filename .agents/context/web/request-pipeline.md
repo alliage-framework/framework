@@ -52,8 +52,18 @@ Built once per route at startup; the order *is* the behaviour:
   after the one that answered are still called, with a finished response. One
   that only makes sense before the answer checks `response.isFinished()`
   first; one that must come before another says so with a
-  [priority](/.agents/context/modules/lifecycle-events.md#priorities)
-  (`rest-api` listens at the default one).
+  [priority](/.agents/context/modules/lifecycle-events.md#priorities).
+
+## Who listens to PRE_CONTROLLER, in order
+
+| Priority | Module | Does |
+|---|---|---|
+| `200` | [`guard`](/.agents/context/web/guard.md) | asks the guards of the action, answers a refusal |
+| `0` | [`rest-api`](/.agents/context/web/rest-api.md) | validates the request, prepends the input to the arguments |
+
+These numbers are public API. What must see every request, refused ones
+included, goes above `200`; what must only see the requests that may reach the
+action goes under it and above `0`, so that it also comes before validation.
 - **The pipeline never uses an action's returned value.** It only passes it to
   `POST_CONTROLLER`. A plain web application writes to the `response`;
   returning a value does something only when a module such as
@@ -116,3 +126,4 @@ web process is given the logger factory, not only a logger, for that.
 - [web/webserver.md](/.agents/context/web/webserver.md)
 - [web/express-adapter.md](/.agents/context/web/express-adapter.md)
 - [web/rest-api.md](/.agents/context/web/rest-api.md)
+- [web/guard.md](/.agents/context/web/guard.md)

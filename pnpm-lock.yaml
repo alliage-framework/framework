@@ -107,6 +107,9 @@ importers:
       '@alliage/framework':
         specifier: workspace:^
         version: link:../../packages/framework
+      '@alliage/guard':
+        specifier: workspace:^
+        version: link:../../packages/guard
       '@alliage/lifecycle':
         specifier: workspace:^
         version: link:../../packages/lifecycle
@@ -300,6 +303,24 @@ importers:
       '@types/yargs':
         specifier: ^17.0.33
         version: 17.0.35
+
+  packages/guard:
+    devDependencies:
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../di
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../logger
+      '@alliage/webserver':
+        specifier: workspace:^
+        version: link:../webserver
 
   packages/lifecycle:
     devDependencies:

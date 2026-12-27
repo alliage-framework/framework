@@ -1,0 +1,56 @@
+{
+  "name": "@alliage/guard",
+  "version": "0.1.0-beta.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Guard module for Alliage: decides whether a request may reach a controller action",
+  "files": [
+    "README.md",
+    "dist",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/guard"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/guard#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/di",
+      "@alliage/lifecycle",
+      "@alliage/logger",
+      "@alliage/webserver"
+    ]
+  },
+  "peerDependencies": {
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  },
+  "devDependencies": {
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  }
+}
