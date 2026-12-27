@@ -9,6 +9,7 @@ Simplify your application architecture with automatic import and registration of
 - [@alliage/module-installer](../module-installer) - Module installation utilities
 - [@alliage/config-loader](../config-loader) - Configuration management
 - [@alliage/logger](../logger) - Logging
+- [@alliage/builder](../builder) - Optional: only to [compile the list of services](#compiling-the-list-of-services-for-production) when the application is built
 
 ## Installation
 
@@ -171,7 +172,7 @@ It imports every file matching `paths` and not `exclude`, as a search would, and
 
 #### Compiling
 
-With [@alliage/builder](../builder), add its built-in `services` task to `config/builder.yaml`, **after** what writes the files:
+When [@alliage/builder](../builder) is installed, this module gives it a `services` task. Add it to `config/builder.yaml`, **after** what writes the files:
 
 ```yaml
 # config/builder.yaml

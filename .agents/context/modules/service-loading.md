@@ -74,8 +74,7 @@ export default [
   The loader gives it the patterns it searched with (`paths` and `exclude`,
   after `BEFORE_ALL`, so with what a listener changed), and
   `compile(basePath)` writes the list of the files they match in a directory,
-  returning its path. The builder's
-  [`services` task](/.agents/context/modules/builder.md#tasks) calls it.
+  returning its path. The [`services` build task](#the-build-task) calls it.
 - **The directory is an argument**, unlike for the configuration: the build
   of a TypeScript application runs with `--use-typescript`, so the `basePath`
   of its own process is `src`, while the list must be the one of `dist`, once
@@ -116,6 +115,33 @@ export default [
   with the services as well.
 - The templates of `dists/` do not list the `services` task either, until
   they pin a version that has it.
+
+### The build task
+
+`services` (`params.basePath`), a
+[task of the builder](/.agents/context/modules/builder.md#tasks) that this
+module contributes itself: `ServicesTask` (`src/task.ts`), registered as the
+`services_task` service.
+
+- **It is not in the builder**, which would then depend on `service-loader`
+  and force it on every application that builds. A task belongs to the module
+  whose work it does, as the `typescript` one does.
+- **But `service-loader` is loaded in production, where the builder is not
+  installed**, and a task extends the builder's `AbstractTask`. So
+  `src/task.ts` is the only file importing `@alliage/builder`, and the module
+  imports it **dynamically, on `PRE_INIT` of a build** (`handlePreInit`,
+  `INITIALIZATION_CONTEXT.BUILD`): a `run` or an `install` never tries. A
+  build without the builder (`ERR_MODULE_NOT_FOUND` naming
+  `@alliage/builder`) registers nothing; any other failure of the import is
+  thrown.
+- `@alliage/builder` is therefore an **optional peer dependency**
+  (`peerDependenciesMeta`), mirrored in `devDependencies` — the only one
+  among the modules — and is **not** in `alliageManifest.dependencies`: it
+  does not have to be a module of the application.
+- Neither `ServicesTask` nor anything of `src/task.ts` is exported by
+  `src/index.ts`: a static export would import the builder with the module.
+  Registered in a handler, the service has no typed name
+  ([why](/.agents/context/modules/module-anatomy.md#the-module-class)).
 
 ## Events listeners
 

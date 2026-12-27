@@ -43,6 +43,12 @@ the repositories were merged:
   `instanceof` check (`getAllInstancesOf(AbstractProcess)`) depend on it.
 - **Mirrored in `devDependencies`** so that the package is linked for its own
   build and tests.
+- **Optional (`peerDependenciesMeta`) for a module imported on demand only**:
+  `@alliage/builder` in `service-loader`, which imports it during a build to
+  contribute a task and must start without it in production
+  ([the build task](/.agents/context/modules/service-loading.md#the-build-task)).
+  Not a pattern to reach for: it is what a production module needs to give
+  the builder a task.
 - The `alliageManifest.dependencies` of a module must be a subset of its peer
   dependencies; nothing checks it here, the module installer only warns about
   it when the module is installed in an application

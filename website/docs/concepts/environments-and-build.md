@@ -88,13 +88,14 @@ tasks:
       cmd: "cp -r assets dist/assets"
 ```
 
-Three tasks are available out of the box:
+Four tasks are available out of the box:
 
 | Task | Provided by | Does |
 |---|---|---|
 | `typescript` | `@alliage/typescript` | Compiles a TypeScript project |
 | `shell` | `@alliage/builder` | Runs a shell command |
 | `config` | `@alliage/builder` | Compiles the configuration files ([below](#compiling-the-configuration)) |
+| `services` | `@alliage/service-loader` | Compiles the list of the services ([below](#compiling-the-list-of-services)) |
 
 Tasks run one after the other, and a task that fails stops the build.
 
@@ -137,6 +138,35 @@ Outside of `development`, a YAML file changed after the build has no effect unti
 
 The task is optional, and the starter application does not list it: add it to `config/builder.yaml` when you want it. The details are in the [README of `@alliage/config-loader`](https://github.com/alliage-framework/framework/tree/beta/packages/config-loader#compiling-the-configuration-for-production).
 
+### Compiling the list of services
+
+One more thing is worked out at every start: [which files hold your services](./services.md). `config/services.yaml` gives patterns, and the directory has to be searched for the files matching them. The `services` task does the search once, and writes a file that imports them all:
+
+```yaml title="config/builder.yaml"
+tasks:
+  - name: typescript
+    description: Compile TypeScript code
+    params:
+      projectPath: "./tsconfig.json"
+  - name: config
+    description: Compile the configuration
+    params: {}
+  - name: services
+    description: Compile the list of services
+    params:
+      basePath: dist
+```
+
+```js title="dist/alliage-services.mjs"
+import * as file0 from "./processes/main.js";
+
+export default [
+  ["processes/main.js", file0],
+];
+```
+
+`basePath` is the directory the built application loads its services from, and the task comes **after** `typescript`: it lists what the compilation wrote. As for the configuration, `development` keeps searching the directory, and the other environments read the compiled list when the build wrote it. A service added after the build is not loaded until you build again.
+
 ## From your machine to production
 
 Putting it together, a deployment looks like this:
@@ -161,6 +191,7 @@ What production needs is `dist/`, `config/`, `alliage-modules.json`, `package.js
 - In development, **`--use-typescript --watch`** runs the sources; in production, the application runs the **`dist/`** produced by `alliage-scripts build`.
 - The build is a list of **tasks** in `config/builder.yaml`.
 - The **`config`** task compiles the configuration too: YAML files in development, `dist/config/` elsewhere, environment variables still read at startup.
+- The **`services`** task compiles the list of the files holding your services, so that production does not search for them.
 
 **Practise it:** [Production and customization](../tutorial-rest-api/production-and-customization.md) in the REST API tutorial.
 

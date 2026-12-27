@@ -730,6 +730,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@alliage/builder':
+        specifier: workspace:^
+        version: link:../builder
       '@alliage/config-loader':
         specifier: workspace:^
         version: link:../config-loader

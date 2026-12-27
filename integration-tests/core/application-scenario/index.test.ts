@@ -936,4 +936,77 @@ export default (env) => ({
       });
     });
   });
+
+  describe('Compiled list of services', () => {
+    const GAMMA_PLUGIN = `import { Service } from '@alliage/service-loader';
+
+import { AbstractPlugin } from '../../lib/AbstractPlugin.js';
+
+@Service('gamma_plugin')
+export default class GammaPlugin extends AbstractPlugin {
+  getName() {
+    return 'gamma';
+  }
+}
+`;
+    // The build of an application whose only task compiles the list of its services. They are
+    // loaded from "src" in this application, which tsx runs
+    const compile = (basePath: string, callback: (result: Awaited<ReturnType<typeof build>>) => void) =>
+      replaceFile(
+        'config/builder.yaml',
+        `tasks:\n  - name: services\n    description: Compile the services\n    params:\n      basePath: ${basePath}\n`,
+        async () => callback(await build(['--env=development'])),
+      );
+    const compileSources = () =>
+      compile('src', (result) => expect(result).toEqual({ stdout: '', stderr: '', exitCode: 0 }));
+
+    // The other tests run in production too, and must keep searching the directory
+    afterEach(() => {
+      fs.rmSync(`${sandbox.getPath()}/src/alliage-services.mjs`, { force: true });
+    });
+
+    it('should compile the files the configuration matches to a file importing them', async () => {
+      await compileSources();
+
+      const compiled = readFile('src/alliage-services.mjs');
+      expect(compiled).toMatch(
+        /^\/\/ Compiled by @alliage\/service-loader .+\nimport \* as file0 from "\.\/services\/LazyService\.ts";\n/,
+      );
+      expect(compiled).toContain('  ["services/plugins/AlphaPlugin.ts", file');
+      // What the "exclude" patterns leave out is not imported
+      expect(compiled).not.toContain('excluded');
+      expect(compiled.match(/^import /gm)).toHaveLength(
+        fs.readdirSync(`${sandbox.getPath()}/src/services`, { recursive: true }).filter((file) =>
+          /(?<!\.excluded)\.ts$/.test(file as string),
+        ).length,
+      );
+    });
+
+    it('should read the compiled list in production and search the directory in development', async () => {
+      await compileSources();
+
+      // A service written after the build
+      await replaceFile('src/services/plugins/GammaPlugin.ts', GAMMA_PLUGIN, async () => {
+        const production = await inspect();
+        expect(production.plugins).toEqual(['alpha', 'beta']);
+        // The services are the ones a search finds, built the same way
+        expect(production.greeting).toEqual('Hello Alliage');
+        expect((await inspect(['--env=development'])).plugins).toEqual(['alpha', 'beta', 'gamma']);
+
+        // Without a compiled list, production searches the directory as well
+        fs.rmSync(`${sandbox.getPath()}/src/alliage-services.mjs`);
+        expect((await inspect()).plugins).toEqual(['alpha', 'beta', 'gamma']);
+      });
+    });
+
+    it('should refuse to compile a directory where no service is', async () => {
+      await compile('dist', ({ stderr, exitCode }) => {
+        expect(stderr).toMatch(
+          /^ServiceCompilationError: No file to compile in '.+\/dist': the services must be there before their list is compiled$/m,
+        );
+        expect(exitCode).toBe(1);
+      });
+      expect(exists('dist')).toBe(false);
+    });
+  });
 });

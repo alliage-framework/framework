@@ -6,7 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'v
 
 import { INITIALIZATION_CONTEXT, Arguments } from '@alliage/framework';
 
-import { EventManager, InitEvent } from '@alliage/lifecycle';
+import { AbstractTask } from '@alliage/builder';
+import { EventManager, InitEvent, PreInitEvent } from '@alliage/lifecycle';
 import { ServiceContainer, service } from '@alliage/di';
 import { LoggerFactory } from '@alliage/logger';
 
@@ -43,8 +44,91 @@ describe('service-loader', () => {
     });
 
     describe('#getEventHandlers', () => {
-      it('should listen to @lifecycle/INIT_EVENTS/POST_INIT events', () => {
-        expect(module.getEventHandlers()).toEqual([{ type: '@lifecycle/INIT_EVENTS/INIT', listener: module.handleInit }]);
+      it('should listen to the PRE_INIT and INIT events', () => {
+        expect(module.getEventHandlers()).toEqual([
+          { type: '@lifecycle/INIT_EVENTS/PRE_INIT', listener: module.handlePreInit },
+          { type: '@lifecycle/INIT_EVENTS/INIT', listener: module.handleInit },
+        ]);
+      });
+    });
+
+    describe('#handlePreInit', () => {
+      const preInit = async (context: INITIALIZATION_CONTEXT) => {
+        const container = new ServiceContainer();
+        container.registerService('service_compiler', ServiceCompiler);
+        await module.handlePreInit(
+          new PreInitEvent({
+            env: 'development',
+            context,
+            serviceContainer: container,
+            arguments: Arguments.create(),
+          }),
+        );
+        return container;
+      };
+
+      afterEach(() => {
+        vi.doUnmock('../task');
+        vi.resetModules();
+      });
+
+      it('should register the task compiling the list of services when a build starts', async () => {
+        const container = await preInit(INITIALIZATION_CONTEXT.BUILD);
+
+        // A task of the builder, found like the others
+        const [task] = container.getAllInstancesOf(AbstractTask);
+        expect(container.getService('services_task')).toBe(task);
+        expect(task.getName()).toEqual('services');
+
+        const compile = vi
+          .spyOn(container.getInstanceOf(ServiceCompiler), 'compile')
+          .mockResolvedValue('dist/alliage-services.mjs');
+        await task.run({ basePath: 'dist' });
+        expect(compile).toHaveBeenCalledWith('dist');
+      });
+
+      it('should not import the builder outside of a build', async () => {
+        const factory = vi.fn(() => ({}));
+        vi.doMock('../task', factory);
+
+        const container = await preInit(INITIALIZATION_CONTEXT.RUN);
+        await preInit(INITIALIZATION_CONTEXT.INSTALL);
+
+        expect(factory).not.toHaveBeenCalled();
+        expect(container.getAllInstancesOf(AbstractTask)).toEqual([]);
+      });
+
+      // What importing the task gives when the import itself fails
+      const failingImport = (error: Error) =>
+        vi.doMock('../task', () => ({
+          get ServicesTask() {
+            throw error;
+          },
+        }));
+
+      it('should register nothing when the builder is not installed', async () => {
+        failingImport(
+          Object.assign(new Error("Cannot find package '@alliage/builder' imported from /app/task.js"), {
+            code: 'ERR_MODULE_NOT_FOUND',
+          }),
+        );
+
+        const container = await preInit(INITIALIZATION_CONTEXT.BUILD);
+
+        expect(container.getAllInstancesOf(AbstractTask)).toEqual([]);
+      });
+
+      it('should fail when the task cannot be imported for another reason', async () => {
+        failingImport(
+          Object.assign(new Error("Cannot find package 'zod' imported from /app/task.js"), {
+            code: 'ERR_MODULE_NOT_FOUND',
+          }),
+        );
+        await expect(preInit(INITIALIZATION_CONTEXT.BUILD)).rejects.toThrow("Cannot find package 'zod'");
+
+        vi.resetModules();
+        failingImport(new SyntaxError('@alliage/builder does not provide an export named AbstractTask'));
+        await expect(preInit(INITIALIZATION_CONTEXT.BUILD)).rejects.toThrow('does not provide');
       });
     });
 
