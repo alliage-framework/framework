@@ -123,6 +123,24 @@ queues:
     });
   });
 
+  it('should carry the jobs through an adapter of the application when the configuration names it', async () => {
+    await withFile(sandbox, 'config/queue.yaml', queueConfig.replace('memory', 'recording'), async () => {
+      const { stdout, exitCode } = await execute(sandbox, 'run', ['inline', '--env=development']);
+      const lines = stdout.trim().split('\n');
+
+      expect(lines.filter((line) => line.startsWith('[adapter]'))).toEqual([
+        '[adapter] emails welcome delay=0',
+        '[adapter] emails welcome delay=0',
+        '[adapter] emails welcome delay=0',
+        '[adapter] emails welcome delay=0',
+        '[adapter] emails newsletter delay=20',
+      ]);
+      // The jobs were processed, retried and rejected as with any adapter
+      expect(lines.filter((line) => !line.startsWith('[adapter]'))).toHaveLength(8);
+      expect(exitCode).toBe(0);
+    });
+  });
+
   it('should refuse to work on a queue the configuration does not declare', async () => {
     await withFile(sandbox, 'config/queue.yaml', queueConfig, async () => {
       const { message, exitCode } = await failure(['queue:work', 'emials', '--env=development']);
@@ -138,7 +156,9 @@ queues:
     await withFile(sandbox, 'config/queue.yaml', queueConfig.replace('memory', 'redis'), async () => {
       const { message, exitCode } = await failure(['inline', '--env=development']);
 
-      expect(message).toContain('Unknown queue adapter "redis". Available adapters: memory.');
+      expect(message).toContain(
+        'Unknown queue adapter "redis". Available adapters: memory, recording.',
+      );
       expect(exitCode).toBe(1);
     });
   });
