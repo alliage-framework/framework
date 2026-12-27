@@ -1,0 +1,74 @@
+{
+  "name": "@alliage/throttler",
+  "version": "0.1.0-beta.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Throttler module for Alliage: limits how many requests a client may send",
+  "files": [
+    "README.md",
+    "dist",
+    "base-files",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && alliage-config-schemas",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/throttler"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/throttler#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/config-loader",
+      "@alliage/di",
+      "@alliage/lifecycle",
+      "@alliage/module-installer",
+      "@alliage/logger",
+      "@alliage/webserver"
+    ],
+    "installationProcedures": {
+      "copyFiles": [
+        [
+          "base-files/config.yaml",
+          "config/throttler.yaml"
+        ]
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  },
+  "devDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

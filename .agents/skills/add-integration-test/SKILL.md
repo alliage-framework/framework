@@ -25,7 +25,7 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
    | installing modules | `integration-tests/core`, `main-scenario` |
    | the framework or core modules at run or build time | `integration-tests/core`, `application-scenario` |
    | `webserver` / `webserver-express` | `integration-tests/web` |
-   | a module acting on the requests of the web server (`guard`) | `integration-tests/web`, `request-modules-scenario` |
+   | a module acting on the requests of the web server (`guard`, `throttler`) | `integration-tests/web`, `request-modules-scenario` |
    | `rest-api`, `typescript` or `cache` alone | the package's own `integration-tests/` |
    | another single package | create `packages/<name>/integration-tests/`, copying the layout and `vitest.config.ts` of `packages/typescript/integration-tests`, and add a `test:integration` script to the package |
 

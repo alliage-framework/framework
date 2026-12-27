@@ -101,6 +101,14 @@
           "createRelease": "github"
         }
       },
+      "throttler": {
+        "projects": ["@alliage/throttler"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "throttler@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
       "create-app-cli": {
         "projects": ["@alliage/create-app-cli"],
         "projectsRelationship": "fixed",

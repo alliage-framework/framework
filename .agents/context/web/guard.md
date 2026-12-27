@@ -106,4 +106,5 @@ answer, like the HTTP errors of `rest-api`) with `guard`, `method`, `path`
 
 - [web/request-pipeline.md](/.agents/context/web/request-pipeline.md)
 - [web/webserver.md](/.agents/context/web/webserver.md)
+- [web/throttler.md](/.agents/context/web/throttler.md)
 - [modules/lifecycle-events.md](/.agents/context/modules/lifecycle-events.md)

@@ -58,6 +58,7 @@ Built once per route at startup; the order *is* the behaviour:
 
 | Priority | Module | Does |
 |---|---|---|
+| `300` | [`throttler`](/.agents/context/web/throttler.md) | counts the request against its limits, answers a `429` |
 | `200` | [`guard`](/.agents/context/web/guard.md) | asks the guards of the action, answers a refusal |
 | `0` | [`rest-api`](/.agents/context/web/rest-api.md) | validates the request, prepends the input to the arguments |
 
@@ -127,3 +128,4 @@ web process is given the logger factory, not only a logger, for that.
 - [web/express-adapter.md](/.agents/context/web/express-adapter.md)
 - [web/rest-api.md](/.agents/context/web/rest-api.md)
 - [web/guard.md](/.agents/context/web/guard.md)
+- [web/throttler.md](/.agents/context/web/throttler.md)

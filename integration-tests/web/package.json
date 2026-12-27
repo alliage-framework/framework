@@ -19,6 +19,7 @@
     "@alliage/process-manager": "workspace:^",
     "@alliage/sandbox": "workspace:^",
     "@alliage/service-loader": "workspace:^",
+    "@alliage/throttler": "workspace:^",
     "@alliage/webserver": "workspace:^",
     "@alliage/webserver-express": "workspace:^",
     "@alliage/webserver-sandbox": "workspace:^",
