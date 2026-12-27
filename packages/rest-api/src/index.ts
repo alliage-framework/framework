@@ -140,7 +140,8 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
    */
   handlePreController = async (event: AdapterPreControllerEvent) => {
     const contract = getContract(event.getHandler());
-    if (!contract) {
+    // A request another listener already answered will not reach the action
+    if (!contract || event.getResponse().isFinished()) {
       return;
     }
 

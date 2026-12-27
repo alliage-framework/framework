@@ -320,6 +320,7 @@ describe("rest-api", () => {
           }),
           getBody: vi.fn(() => body),
           end: vi.fn(),
+          isFinished: vi.fn(() => false),
         };
         return response as typeof response & AbstractResponse;
       }
@@ -743,6 +744,23 @@ describe("rest-api", () => {
           const listeners = listen(eventManager);
           const request = createRequest();
           const event = createEvent(request, () => undefined);
+
+          await restApiModule.handlePreController(event);
+
+          expect(engine.validateRequest).not.toHaveBeenCalled();
+          expect(listeners.pre).not.toHaveBeenCalled();
+          expect(event.getArguments()).toEqual([request, "RESPONSE", "express"]);
+        });
+
+        it("should do nothing if another listener already answered the request", async () => {
+          const {
+            restApiModule,
+            services: { eventManager, engine },
+          } = createServicesAndModule();
+          const listeners = listen(eventManager);
+          const request = createRequest();
+          const event = createEvent(request);
+          vi.mocked(event.getResponse().isFinished).mockReturnValue(true);
 
           await restApiModule.handlePreController(event);
 
