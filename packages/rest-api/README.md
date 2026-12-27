@@ -138,7 +138,7 @@ Only `method` and `path` are required.
 
 ### Request validation
 
-A request that does not match the `params`, `query` and `body` schemas of its contract is answered with a `400` status code and the list of what is wrong, by part of the request:
+A request that does not match the `params`, `query` and `body` schemas of its contract is answered with a `400` status code and the list of what is wrong, by part of the request. A request that another module has already answered when its turn comes — one a guard of [@alliage/guard](../guard) refused, for example — is not validated: whoever may not send a request learns nothing about what it should hold.
 
 ```json
 [

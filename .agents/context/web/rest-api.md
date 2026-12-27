@@ -59,7 +59,12 @@ Everything hangs on the [adapter events](/.agents/context/web/webserver.md#adapt
 | `POST_CONTROLLER` | sets the status code and the body from the action's **returned value**, then validates the response |
 
 Both controller handlers start with `getContract(event.getHandler())` and do
-nothing for a route that implements no contract.
+nothing for a route that implements no contract. The `PRE_CONTROLLER` one
+also does nothing for a response that is already finished: a listener of a
+[higher priority](/.agents/context/web/request-pipeline.md#who-listens-to-pre_controller-in-order)
+(a guard that refused the request) answered it, the action will not run, and
+validating would end in an error for a request nobody waits an answer for —
+which the pipeline could only log as `Request failed`.
 
 plus middlewares: JSON body parser, error middleware (turns `HttpError`s and
 unknown errors into responses), CORS headers, and the schema middleware
