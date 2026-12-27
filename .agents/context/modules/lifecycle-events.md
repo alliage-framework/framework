@@ -13,8 +13,9 @@ that bus is how modules talk to each other.
 `EventManager` (`src/event-manager.ts`), registered as the `event_manager`
 service. An event is an object and **its class is the key**:
 `on(EventClass, listener)` returns an unsubscribe function, and `emit(event)`
-calls the listeners **one after the other, awaiting each**, in registration
-order, then returns the event. Since modules are loaded in dependency order, a
+calls the listeners **one after the other, awaiting each**, from the highest
+[priority](#priorities) to the lowest and in registration order within one,
+then returns the event. Since modules are loaded in dependency order, a
 module's listeners run after those of the modules it depends on. A listener
 that throws stops the emission.
 
@@ -33,6 +34,32 @@ That works because a class is a value one imports, where a service name is a
 bare string. At run time the listeners are still stored by name: an
 `EventClass` is any class with a static `type`, which is the name its events
 are emitted under (`getType()`).
+
+### Priorities
+
+`on(EventClass, listener, { priority })`, on the event manager and in the
+`on()` helper, whose binding carries it. `0` by default; a higher one is
+called earlier, a negative one after the default ones.
+
+- **It is for modules that do not depend on each other.** Registration order
+  only orders a module after its dependencies; two independent modules
+  listening to the same event are ordered by `alliage-modules.json`, that is
+  by the order an application happened to install them in. When that order
+  matters — what refuses a request must come before what answers it from a
+  cache — neither can import the other to say so, and a dependency declared
+  only for the order would force one module on the applications that want the
+  other.
+- **Within a module and its dependencies, leave it out**: the load order
+  already says it, and a priority there is a second statement of the same
+  thing.
+- **A priority a module subscribes with is public API** once published, like
+  the name of the event: other modules and applications place themselves
+  around it. Write it in the module's leaf and its README, with what it must
+  come before and after.
+- The listeners are kept in the order they are called in (inserted before the
+  first one of a lower priority), so `emit` does not sort. A priority that is
+  not a finite number is refused: `NaN` compares to nothing, and the listener
+  would silently land where nobody chose.
 
 `getEventHandlers()`, in a module or an
 [events listener](/.agents/context/modules/service-loading.md#events-listeners),

@@ -132,6 +132,14 @@ describe('lifecycle/events (types)', () => {
       // @ts-expect-error events are not subscribed by name
       eventManager.on('@dummy/EVENTS/BEFORE_COPY', () => {});
     });
+
+    it('should take the priority of a listener as a number', () => {
+      eventManager.on(BeforeCopyEvent, () => {}, { priority: 10 });
+      // @ts-expect-error a priority is a number
+      eventManager.on(BeforeCopyEvent, () => {}, { priority: 'high' });
+      // @ts-expect-error the priority of a binding is the one it was created with
+      eventManager.on(on(BeforeCopyEvent, () => {}), { priority: 10 });
+    });
   });
 
   describe('on', () => {
@@ -146,6 +154,12 @@ describe('lifecycle/events (types)', () => {
     it('should refuse a listener written for another event', () => {
       // @ts-expect-error a listener of AfterCopyEvent
       on(BeforeCopyEvent, (_event: AfterCopyEvent) => {});
+    });
+
+    it('should take the priority of the listener as a number', () => {
+      expectTypeOf(on(BeforeCopyEvent, () => {}, { priority: 10 })).toEqualTypeOf<EventBinding>();
+      // @ts-expect-error a priority is a number
+      on(BeforeCopyEvent, () => {}, { priority: 'high' });
     });
 
     it('should only take a class of events', () => {

@@ -65,6 +65,63 @@ describe('lifecycle/event-manager', () => {
       });
     });
 
+    describe('priorities', () => {
+      const subscribe = (eventManager: EventManager, name: string, priority?: number) =>
+        eventManager.on(FirstEvent, (event) => void event.getCalls().push(name), { priority });
+
+      it('should call the listeners from the highest priority to the lowest', async () => {
+        const eventManager = new EventManager();
+        subscribe(eventManager, 'low', -10);
+        subscribe(eventManager, 'default');
+        subscribe(eventManager, 'high', 10);
+        eventManager.on(FirstEvent, (event) => void event.getCalls().push('zero'));
+
+        expect(await emitFirst(eventManager)).toEqual(['high', 'default', 'zero', 'low']);
+      });
+
+      it('should keep the order of subscription among the listeners of a priority', async () => {
+        const eventManager = new EventManager();
+        subscribe(eventManager, 'A', 5);
+        subscribe(eventManager, 'B', 10);
+        subscribe(eventManager, 'C', 5);
+        subscribe(eventManager, 'D', 10);
+
+        expect(await emitFirst(eventManager)).toEqual(['B', 'D', 'A', 'C']);
+      });
+
+      it('should use the priority of a binding', async () => {
+        const eventManager = new EventManager();
+        subscribe(eventManager, 'default');
+        eventManager.on(
+          on(FirstEvent, (event) => void event.getCalls().push('bound'), { priority: 1 }),
+        );
+
+        expect(await emitFirst(eventManager)).toEqual(['bound', 'default']);
+      });
+
+      it('should only remove its own subscription, whatever its place', async () => {
+        const eventManager = new EventManager();
+        subscribe(eventManager, 'A');
+        const unsubscribe = subscribe(eventManager, 'B', 10);
+        subscribe(eventManager, 'C', 20);
+
+        unsubscribe();
+
+        expect(await emitFirst(eventManager)).toEqual(['C', 'A']);
+      });
+
+      it('should refuse a priority that is not a finite number', () => {
+        const eventManager = new EventManager();
+
+        expect(() => subscribe(eventManager, 'A', NaN)).toThrow(
+          'The priority of a listener must be a finite number',
+        );
+        expect(() => eventManager.on(on(FirstEvent, () => {}, { priority: Infinity }))).toThrow(
+          TypeError,
+        );
+      });
+    });
+
     describe('unsubscribing', () => {
       const createListeners = (eventManager: EventManager, names: string[]) =>
         names.map((name) => eventManager.on(FirstEvent, (event) => void event.getCalls().push(name)));
