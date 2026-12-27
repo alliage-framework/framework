@@ -26,7 +26,7 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
    | the framework or core modules at run or build time | `integration-tests/core`, `application-scenario` |
    | `webserver` / `webserver-express` | `integration-tests/web` |
    | a module acting on the requests of the web server (`guard`, `throttler`, `response-cache`) | `integration-tests/web`, `request-modules-scenario` |
-   | `rest-api`, `typescript` or `cache` alone | the package's own `integration-tests/` |
+   | `rest-api`, `typescript`, `cache`, `queue` or a queue adapter alone | the package's own `integration-tests/` |
    | another single package | create `packages/<name>/integration-tests/`, copying the layout and `vitest.config.ts` of `packages/typescript/integration-tests`, and add a `test:integration` script to the package |
 
 2. **Extend a scenario or add one.** Prefer adding a case to an existing

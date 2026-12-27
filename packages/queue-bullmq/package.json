@@ -1,0 +1,87 @@
+{
+  "name": "@alliage/queue-bullmq",
+  "version": "0.1.0-beta.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "BullMQ adapter for the Alliage queue module: jobs go through Redis",
+  "files": [
+    "README.md",
+    "dist",
+    "base-files",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && alliage-config-schemas",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run --config ./integration-tests/vitest.config.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/queue-bullmq"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/queue-bullmq#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/config-loader",
+      "@alliage/di",
+      "@alliage/lifecycle",
+      "@alliage/module-installer",
+      "@alliage/logger",
+      "@alliage/queue"
+    ],
+    "installationProcedures": {
+      "copyFiles": [
+        [
+          "base-files/config.yaml",
+          "config/queue-bullmq.yaml"
+        ]
+      ],
+      "mergeYaml": {
+        "config/queue.yaml": {
+          "adapter": "bullmq"
+        }
+      },
+      "message": "The jobs now go through BullMQ. Install a Redis client next to it (ioredis) and set the connection in config/queue-bullmq.yaml."
+    }
+  },
+  "peerDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/queue": "workspace:^",
+    "bullmq": "^6.9.3"
+  },
+  "devDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^",
+    "@alliage/queue": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/service-loader": "workspace:^",
+    "bullmq": "^6.9.3",
+    "ioredis": "^6.2.0"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

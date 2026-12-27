@@ -21,6 +21,9 @@ packages/
   events-listener-loader/ # services extending AbstractEventsListener → listeners
   error-handler/          # prints uncaught errors
   cache/                  # the Cache service over a store selected by name; no web dependency
+  queue/                  # jobs sent to a queue and processed by workers; needs an adapter for
+                          # a broker (a memory one is built in); no web dependency
+  queue-bullmq/           # the BullMQ (Redis) adapter of the queue
   typescript/             # TypeScript build task, `--use-typescript`
   webserver/              # the HTTP server, the request pipeline and the `web` process; needs an adapter
   webserver-express/      # the Express adapter
@@ -43,6 +46,7 @@ scripts/                  # repository tooling (check-docs, test-dists)
 framework ← di ← lifecycle ← config-loader, module-installer ← logger
                            ← service-loader, parameters-loader, builder, process-manager,
                              events-listener-loader, cache
+                           ← process-manager ← queue ← queue-bullmq
                            ← webserver ← webserver-express, rest-api, guard, throttler
                   cache, webserver ← response-cache
 sandbox, webserver ← webserver-sandbox (test helpers, no module code; a devDependency of the adapters)

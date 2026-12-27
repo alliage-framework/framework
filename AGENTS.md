@@ -6,7 +6,7 @@
 framework itself does almost nothing: it loads **modules** and dispatches
 lifecycle events to them (`init`, then `install`, `build` or `run`). Every
 feature — dependency injection, configuration, processes, a web server, a REST
-layer — is a module an application chooses to install.
+layer, a job queue — is a module an application chooses to install.
 
 This repository is the monorepo of everything Alliage: the framework, its
 official modules, two test helpers, the application templates, the
@@ -87,6 +87,7 @@ its `Related` links:
 | Publishing packages | [release-packages](.agents/skills/release-packages/SKILL.md) |
 | New or changed website page | [add-website-page](.agents/skills/add-website-page/SKILL.md) |
 | New webserver adapter | [add-webserver-adapter](.agents/skills/add-webserver-adapter/SKILL.md) |
+| New queue adapter (a message broker) | [add-queue-adapter](.agents/skills/add-queue-adapter/SKILL.md) |
 | What happens to an HTTP request? | [web/request-pipeline.md](.agents/context/web/request-pipeline.md) |
 | Where does this code go? | [architecture/packages.md](.agents/context/architecture/packages.md) |
 | How does a module work? | [modules/module-anatomy.md](.agents/context/modules/module-anatomy.md) |
@@ -103,6 +104,7 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
 - **Dependencies point down only:** `framework` ← `di` ← `lifecycle` ←
   `config-loader`, `module-installer` ← `logger` ← the other core modules ←
   `webserver` ← `webserver-express` / `rest-api` / `guard` / `throttler` / `response-cache` (which also builds on `cache`).
+  `queue` is a core module; its adapters (`queue-bullmq`…) build on it.
 - **Alliage modules are `peerDependencies`**, mirrored in `devDependencies`,
   always as `workspace:^`. pnpm is strict: declare what you import.
 - **`alliageManifest.dependencies` is kept in sync by hand** with the peer
