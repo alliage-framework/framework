@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../node_modules/@alliage/queue-nats/dist/schemas/queue-nats.json
+servers: "$(NATS_URL?nats://localhost:4222)"
+# The stream the jobs of every queue are kept in, and what the subject of a queue starts with
+stream: ALLIAGE_QUEUES
+subjectPrefix: alliage.queue

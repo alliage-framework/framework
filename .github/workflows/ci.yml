@@ -39,6 +39,7 @@ jobs:
     env:
       REDIS_URL: redis://127.0.0.1:6379
       AMQP_URL: amqp://guest:guest@127.0.0.1:5672
+      NATS_URL: nats://127.0.0.1:4222
     steps:
       - uses: actions/checkout@v4.4.0
       - uses: pnpm/action-setup@v4.3.0
@@ -48,6 +49,11 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # Not a service: JetStream is enabled by an argument, which a service cannot be given
+      - name: Start NATS with JetStream
+        run: |
+          docker run --detach --publish 4222:4222 nats:2 -js
+          timeout 30 bash -c 'until (echo > /dev/tcp/127.0.0.1/4222) 2>/dev/null; do sleep 1; done'
       - name: Check the docs
         run: pnpm docs:check
       - name: Lint

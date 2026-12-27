@@ -118,7 +118,12 @@
         }
       },
       "queue": {
-        "projects": ["@alliage/queue", "@alliage/queue-bullmq", "@alliage/queue-rabbitmq"],
+        "projects": [
+          "@alliage/queue",
+          "@alliage/queue-bullmq",
+          "@alliage/queue-rabbitmq",
+          "@alliage/queue-nats"
+        ],
         "projectsRelationship": "fixed",
         "releaseTagPattern": "queue@{version}",
         "changelog": {
