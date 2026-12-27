@@ -30,7 +30,7 @@ packages/
 integration-tests/        # suites spanning several modules (private packages)
 dists/                    # application templates; NOT in the workspace
 website/                  # Docusaurus documentation website
-scripts/                  # repository tooling (check-agent-docs, test-dists)
+scripts/                  # repository tooling (check-docs, test-dists)
 ```
 
 ## Dependency direction
