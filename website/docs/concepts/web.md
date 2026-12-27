@@ -115,7 +115,7 @@ response
 
 Every line is a place where you can step in, with a middleware or with an [event listener](./events.md). The events are classes exported by `@alliage/webserver`.
 
-The web server also writes a line for each request once it is answered, with its status and its duration, and gives the request an id that follows it everywhere. The [next page](./logging.md) explains how to read it.
+The web server also writes a line for each request once it is answered, with its status and its duration, and gives the request an id that follows it everywhere. The [Logging](./logging.md) page explains how to read it.
 
 ## REST APIs: contracts
 
@@ -191,4 +191,4 @@ Events and services, nothing else. Anything this module does, a module of yours 
 
 **Practise it:** the whole [REST API tutorial](../tutorial-rest-api/overview.md).
 
-Next: knowing what the application is doing once it runs.
+Next: deciding who may call an action, how often, and what can be answered without running it again.

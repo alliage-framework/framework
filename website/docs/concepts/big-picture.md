@@ -1,5 +1,5 @@
 ---
-sidebar_position: 12
+sidebar_position: 13
 title: The big picture
 ---
 
@@ -56,6 +56,9 @@ The kernel was involved in steps 1 to 4 only, and all it did was load classes an
 | [Sandbox](./testing.md#integration-tests) | Runs the real application in a test | `integration-tests/` | `@alliage/sandbox` |
 | [Controller, middleware](./web.md) | HTTP routes and filters | `src/controllers/` | `@alliage/webserver` |
 | [Contract](./web.md#rest-apis-contracts) | The declaration of a REST endpoint | `src/contracts/` | `@alliage/rest-api` |
+| [Guard](./guards-limits-and-caches.md#guards) | Decides whether a request may reach an action | `src/guards/`, `@Guard` | `@alliage/guard` |
+| [Limit](./guards-limits-and-caches.md#limits) | How many requests a client may send | `config/throttler.yaml`, `@Throttle` | `@alliage/throttler` |
+| [Cache](./guards-limits-and-caches.md#caches) | Keeps what is slow to get, values or whole responses | `config/cache.yaml`, `@CacheResponse` | `@alliage/cache`, `@alliage/response-cache` |
 | [Logger](./logging.md) | Records what happens, under a scope | `config/logger.yaml` | `@alliage/logger` |
 
 ## Four sentences to keep
@@ -121,6 +124,8 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 **Build task** — A service extending `AbstractTask`, run by `alliage-scripts build` when listed in `config/builder.yaml`.
 
+**Cache** — A service that keeps values under a key for a given time, in a store chosen in the configuration.
+
 **Contract** — The declaration of a REST endpoint: its route, and the schemas of what it accepts and returns.
 
 **Controller** — A service extending `AbstractController`, whose decorated methods are HTTP routes.
@@ -135,9 +140,13 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 **Event manager** — The service through which events are emitted and listened to.
 
+**Guard** — A service extending `AbstractGuard`, which decides whether a request may reach the action it targets.
+
 **Kernel** — The core of `@alliage/framework`. It loads the modules and sends them `init`, then `install`, `build` or `run`.
 
 **Lifecycle** — The sequence of events emitted for a command: the initialization events, then those of the script.
+
+**Limit** — A number of requests a client may send to a route in a given time, counted by `@alliage/throttler`.
 
 **Logger** — What a service writes its records with, under a scope. It is injected with `logger("scope")`.
 
