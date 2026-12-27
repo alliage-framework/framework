@@ -152,7 +152,9 @@ The schemas of the first two refuse absolute paths and `..` segments
 (`relative-path.ts`): what a package declares stays in its own directory and
 in the project's.
 
-**`copyFiles`** keeps a destination that exists, as it always did. The state
+**`copyFiles`** keeps a destination that exists, as it always did. It imports
+`glob` where it copies, not at the top of the file, for the reason `mergeYaml`
+imports `yaml` there (below). The state
 is what allows more when a new version changes a default file: a destination
 that still is the previous default is replaced, a modified one is shown as a
 diff (`src/diff.ts`) and [asked about](#questions). The state is updated to

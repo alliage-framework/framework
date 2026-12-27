@@ -1,6 +1,5 @@
 import path from 'path';
 import { promises as fs } from 'fs';
-import { glob } from 'glob';
 import * as fse from 'fs-extra';
 import { z } from 'zod';
 
@@ -67,6 +66,8 @@ export class FileCopyInstallationProcedure extends AbstractInstallationProcedure
       new FileCopyBeforeCopyAllEvent({ modulePath, filesToCopy }),
     );
     const computedModulePath = beforeCopyAllEvent.getModulePath();
+    // Imported where it is used: the module is loaded in production, which copies nothing
+    const { glob } = await import('glob');
     // One file at a time: a question may have to be asked
     for (const [source, destination] of beforeCopyAllEvent.getFilesToCopy()) {
       for (const sourceFile of await glob(`${computedModulePath}/${source}`)) {
