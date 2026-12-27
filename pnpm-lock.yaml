@@ -522,6 +522,46 @@ importers:
         specifier: ^6.2.0
         version: 6.2.0
 
+  packages/queue-rabbitmq:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@alliage/config-loader':
+        specifier: workspace:^
+        version: link:../config-loader
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../di
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../logger
+      '@alliage/module-installer':
+        specifier: workspace:^
+        version: link:../module-installer
+      '@alliage/process-manager':
+        specifier: workspace:^
+        version: link:../process-manager
+      '@alliage/queue':
+        specifier: workspace:^
+        version: link:../queue
+      '@alliage/sandbox':
+        specifier: workspace:^
+        version: link:../sandbox
+      '@alliage/service-loader':
+        specifier: workspace:^
+        version: link:../service-loader
+      amqplib:
+        specifier: ^2.4.5
+        version: 2.4.5
+
   packages/response-cache:
     devDependencies:
       '@alliage/cache':
@@ -3668,6 +3708,10 @@ packages:
   algoliasearch@5.68.0:
     resolution: {integrity: sha512-a+yQLFThLYFkd+VWw8q4Itwk0lIKAaKnAstgow2ogWwtOa9JR0qQP4xMD63aln0Mt4TkntveiGZuYR66ycNfzg==}
     engines: {node: '>= 14.0.0'}
+
+  amqplib@2.4.5:
+    resolution: {integrity: sha512-AlwqUug9rpP4BG2lHETDUVS6J5VDyUPUeRWkJA7NVuKu7QGKFYFs3/U0ztYoSq2RYn3sq45M7z1/9vxGg8HXPA==}
+    engines: {node: '>=18'}
 
   ansi-align@3.0.1:
     resolution: {integrity: sha512-IOfwwBF5iczOjp/WeY4YxyjqAFMQoZufdQWDd19SEExbVLNXqvpzSJ/M7Za4/sCPmQ0+GRquoA7bGcINcxew6w==}
@@ -12274,6 +12318,8 @@ snapshots:
       '@algolia/requester-browser-xhr': 5.68.0
       '@algolia/requester-fetch': 5.68.0
       '@algolia/requester-node-http': 5.68.0
+
+  amqplib@2.4.5: {}
 
   ansi-align@3.0.1:
     dependencies:

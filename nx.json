@@ -118,7 +118,7 @@
         }
       },
       "queue": {
-        "projects": ["@alliage/queue", "@alliage/queue-bullmq"],
+        "projects": ["@alliage/queue", "@alliage/queue-bullmq", "@alliage/queue-rabbitmq"],
         "projectsRelationship": "fixed",
         "releaseTagPattern": "queue@{version}",
         "changelog": {

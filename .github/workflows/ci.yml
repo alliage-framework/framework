@@ -27,8 +27,18 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
     env:
       REDIS_URL: redis://127.0.0.1:6379
+      AMQP_URL: amqp://guest:guest@127.0.0.1:5672
     steps:
       - uses: actions/checkout@v4.4.0
       - uses: pnpm/action-setup@v4.3.0

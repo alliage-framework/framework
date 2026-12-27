@@ -22,7 +22,7 @@ and the queue module shares one with its adapters:
 | `framework` | `@alliage/framework` | `framework@<version>` |
 | `core` | `builder`, `config-loader`, `di`, `error-handler`, `events-listener-loader`, `lifecycle`, `logger`, `module-installer`, `parameters-loader`, `process-manager`, `service-loader` | `core@<version>` |
 | `web` | `webserver`, `webserver-express`, `webserver-sandbox` | `web@<version>` |
-| `queue` | `queue`, `queue-bullmq`: the queue module and its adapters, which implement its contract | `queue@<version>` |
+| `queue` | `queue`, `queue-bullmq`, `queue-rabbitmq`: the queue module and its adapters, which implement its contract | `queue@<version>` |
 | `rest-api`, `typescript`, `sandbox`, `create-app-cli`, `cache`, `guard`, `throttler`, `response-cache` | the package of the same name | `<group>@<version>` |
 
 Every group is `fixed`: all its packages get the same version, changed or not.

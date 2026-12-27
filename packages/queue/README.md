@@ -57,6 +57,7 @@ The module needs an adapter to carry the jobs:
 |---|---|---|
 | built in | `memory` | none: the jobs stay in the process that sent them |
 | [@alliage/queue-bullmq](../queue-bullmq) | `bullmq` | Redis, through [BullMQ](https://docs.bullmq.io) |
+| [@alliage/queue-rabbitmq](../queue-rabbitmq) | `rabbitmq` | [RabbitMQ](https://www.rabbitmq.com) |
 
 Installing an adapter's module makes it the `adapter` of `config/queue.yaml`. To write one, see [Writing an adapter](#writing-an-adapter).
 
@@ -183,7 +184,7 @@ It is a process of its own, apart from your web server: both can be scaled and r
 
 ### When a job fails
 
-A job fails when its processor throws. It is then given another attempt, after a delay, as many times as the `retry` of its queue allows, and **rejected** after the last one. What a rejected job becomes is the broker's business — see your adapter: BullMQ keeps it in its failed jobs.
+A job fails when its processor throws. It is then given another attempt, after a delay, as many times as the `retry` of its queue allows, and **rejected** after the last one. What a rejected job becomes is the broker's business — see your adapter: BullMQ keeps it in its failed jobs, RabbitMQ in a queue of its own.
 
 - Throw an `UnrecoverableJobError` for a job that another attempt will not fix (an address that does not exist): it is rejected at once.
 - A job whose name no processor takes is rejected at once too.

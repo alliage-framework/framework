@@ -49,7 +49,7 @@ and to step-by-step procedures in `.agents/skills`.
 | `packages/rest-api` | `@alliage/rest-api` | `rest-api` |
 | `packages/typescript` | `@alliage/typescript` | `typescript` |
 | `packages/{cache,guard,throttler,response-cache}` | `@alliage/cache`, `@alliage/guard`, `@alliage/throttler`, `@alliage/response-cache` | created in this repository |
-| `packages/{queue,queue-bullmq}` | `@alliage/queue` and its adapters | created in this repository |
+| `packages/{queue,queue-bullmq,queue-rabbitmq}` | `@alliage/queue` and its adapters | created in this repository |
 | `packages/sandbox` | `@alliage/sandbox` | `sandbox` |
 | `packages/create-app-cli` | `@alliage/create-app-cli` | `create-app-cli` |
 | `dists` | Application templates (`standard`, `web`, `rest`) fetched by `create-alliage-app`. They are not part of the workspace: they depend on the published packages | `dists` |
