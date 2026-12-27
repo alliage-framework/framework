@@ -18,6 +18,7 @@ is the only one. Public API: `packages/webserver/README.md`.
 |---|---|
 | `AbstractController` | holds routes (`addRoute`, `getRoutes`) filled by the decorators |
 | `@Get` / `@Post` / `@Put` / `@Delete` / `@Head` / `@Options` / `@Connect` / `@Trace` | method decorators registering a route on the instance |
+| `defineRouteMetadata()` | what a decorator says about a route, read back from the controller and the handler |
 | `AbstractMiddleware` | `getRequestPhase()` (`PRE_CONTROLLER` or `POST_CONTROLLER`), `apply(context, error?)`, `applyBefore()` / `applyAfter()`, `handlesErrors()` |
 | `AbstractRequest` / `AbstractResponse` | request and response over Node's own, completed by the adapter |
 | `AbstractAdapter` | `getName()`, `createRequestListener({ routes, fallback })` |
@@ -132,6 +133,35 @@ the route is registered in `context.addInitializer`, i.e. when the controller
 is **instantiated**, on the instance. Under legacy `experimentalDecorators`
 there is no `context` and they throw
 ([decorators](/.agents/context/project/conventions.md#decorators)).
+
+## Route metadata
+
+`src/controller/metadata.ts`. `defineRouteMetadata<T>()` returns a pair:
+`decorate(value)`, a decorator for an action **or** a controller, and
+`get(controller, handler)`, which gives the values of a route as a list — the
+controller's (the classes it extends first), then the action's. It is how a
+module or an application attaches something to a route (the guards it needs,
+a rate limit, a role) and reads it where a request is handled: the
+`PRE_CONTROLLER` / `POST_CONTROLLER` events carry both arguments.
+
+- **It returns every value, least specific first**, and decides nothing: the
+  reader takes the last one to let an action override its controller, or all
+  of them to add up.
+- **The values of an action are kept by instance and by handler**, written in
+  an initializer like the routes: the handler is read from the instance, so it
+  is the one the route was registered with even when another decorator
+  replaced the method. By instance, because an initializer runs for each one
+  and a key on the shared method would repeat the values.
+- **The values of a controller are kept by class** and found by walking the
+  prototype chain, which gives inheritance and survives a decorator that
+  returns a subclass (`@Service` does), whichever side of it the decorator is
+  written on.
+- On one target the values are in the order the decorators are **written**
+  in, though they are applied from the last to the first.
+- Decorator metadata (`Symbol.metadata`) was ruled out: Node.js does not
+  define the symbol, so it would need a polyfill in every application.
+- `rest-api` keeps its own map for `@Implement`: it holds exactly one contract
+  per action and nothing at the class level, and predates this.
 
 ## Middleware order
 

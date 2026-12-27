@@ -39,6 +39,21 @@ Built once per route at startup; the order *is* the behaviour:
   Consequences: the fallback's `NOT_FOUND` is not emitted for a request that
   was already answered, and the `POST_CONTROLLER` middlewares do not see the
   `404` responses.
+- **It is also checked inside step 3, between the `PRE_CONTROLLER` event and
+  the action**: a listener that finished the response answered the request,
+  so the action is not called and `POST_CONTROLLER` is not emitted. It is the
+  one place that knows the route (the controller and the handler, hence its
+  [metadata](/.agents/context/web/webserver.md#route-metadata)) *and* comes
+  after every `PRE_CONTROLLER` middleware — where a request is refused or
+  answered according to the action it targets. Before this, the only way to
+  keep the action from running there was to throw, which makes an error of
+  what is not one.
+- **Ending the response does not stop the emission**: the listeners that come
+  after the one that answered are still called, with a finished response. One
+  that only makes sense before the answer checks `response.isFinished()`
+  first; one that must come before another says so with a
+  [priority](/.agents/context/modules/lifecycle-events.md#priorities)
+  (`rest-api` listens at the default one).
 - **The pipeline never uses an action's returned value.** It only passes it to
   `POST_CONTROLLER`. A plain web application writes to the `response`;
   returning a value does something only when a module such as

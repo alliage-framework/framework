@@ -186,6 +186,48 @@ A path is made of literal segments and `:name` parameters: `/users/:id`, `/posts
 
 When several routes match a request, the first one that was registered gets it, and only that one.
 
+#### Route Metadata
+
+`defineRouteMetadata` lets you write your own decorators: it attaches a value to an action, or to a controller for all of its actions, and gives it back wherever a request is handled.
+
+```typescript
+import { defineRouteMetadata } from '@alliage/webserver';
+
+const roles = defineRouteMetadata<string>();
+
+// The decorator
+export const Role = roles.decorate;
+```
+
+```typescript
+@Role('member')
+@Service('user-controller')
+export default class UserController extends AbstractController {
+  @Get('/users')
+  async listUsers(request: AbstractRequest, response: AbstractResponse) {
+    // ...
+  }
+
+  @Delete('/users/:id')
+  @Role('admin')
+  async deleteUser(request: AbstractRequest, response: AbstractResponse) {
+    // ...
+  }
+}
+```
+
+`get(controller, handler)` returns the values of a route as a list, from the least specific to the most: those of the controller (the ones of the classes it extends first), then those of the action. The [`PRE_CONTROLLER`](#adapterprecontrollerevent) and [`POST_CONTROLLER`](#adapterpostcontrollerevent) events carry both arguments:
+
+```typescript
+handlePreController = (event: AdapterPreControllerEvent) => {
+  // ['member'] for listUsers, ['member', 'admin'] for deleteUser
+  const required = roles.get(event.getController(), event.getHandler());
+  // ...
+};
+```
+
+Take the last value when an action must override its controller, or all of them when they add up. A route nothing decorated has an empty list.
+
 ### Defining Middlewares
 
 Middlewares process requests before or after controllers. They must extend `AbstractMiddleware`.
@@ -299,7 +341,7 @@ Every request goes through the same steps, in this order, whatever the adapter:
 
 Two rules apply all along:
 
-- **A finished response stops the pipeline.** As soon as a listener, a middleware or an action has ended the response (`response.end()`, `response.send()`, `response.redirect()`), everything up to step 5 is skipped. This is how a middleware refuses a request, and why the `POST_CONTROLLER` middlewares do not see the `404` responses.
+- **A finished response stops the pipeline.** As soon as a listener, a middleware or an action has ended the response (`response.end()`, `response.send()`, `response.redirect()`), everything up to step 5 is skipped. This is how a middleware refuses a request, and why the `POST_CONTROLLER` middlewares do not see the `404` responses. It also holds inside step 3: when a listener of `PRE_CONTROLLER` ends the response, the action is not called and `POST_CONTROLLER` is not emitted. That event carries the controller and the handler, so it is where a request is refused, or answered, according to the action it targets. The other listeners of the event are still called: give yours a [priority](../lifecycle#priority-of-a-listener) when it must come before another one.
 - **An error skips to the error middlewares** (see [above](#error-middlewares)), wherever it was thrown in steps 1 to 4.
 
 The route is matched before the pipeline starts: the `PRE_CONTROLLER` middlewares can read `request.getParams()`, and cannot change which action will run.
