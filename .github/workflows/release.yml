@@ -8,7 +8,7 @@ on:
       groups:
         description: >-
           Release groups to publish, separated by commas
-          (framework, core, web, rest-api, typescript, sandbox, create-app-cli, cache, guard).
+          (framework, core, web, rest-api, typescript, sandbox, create-app-cli, cache, guard, throttler).
           Leave empty to release all of them.
         type: string
         default: ''

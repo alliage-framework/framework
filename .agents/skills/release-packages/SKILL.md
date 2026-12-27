@@ -21,7 +21,7 @@ explicitly delegated.
 ## Steps
 
 1. **Which groups?** `framework`, `core`, `web`, `rest-api`, `typescript`,
-   `sandbox`, `create-app-cli`, `cache`, `guard`. A group is released whole. Release a group
+   `sandbox`, `create-app-cli`, `cache`, `guard`, `throttler`. A group is released whole. Release a group
    when one of its packages changed, **and** the groups whose packages need
    the change to work — a package's published range on another is
    `^<that package's current version>`, so releasing a dependent without its

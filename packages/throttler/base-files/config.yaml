@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../node_modules/@alliage/throttler/dist/schemas/throttler.json
+storage: memory
+headers: true
+throttles:
+  default:
+    limit: 100
+    ttl: 60000

@@ -64,7 +64,7 @@ The shape of a module package and the core modules: events, services, configurat
 
 ## Web
 
-The web server and its request pipeline, the Express adapter, the REST API module and the guards.
+The web server and its request pipeline, the Express adapter, the REST API module, the guards and the throttler.
 
 | Doc | Summary |
 |---|---|
@@ -72,6 +72,7 @@ The web server and its request pipeline, the Express adapter, the REST API modul
 | [web/guard.md](/.agents/context/web/guard.md) | The guard module: guards as services found by class, @Guard on route metadata, the order they are asked in, what a refusal is and who answers it, why it acts on PRE_CONTROLLER with a priority, the events that replace options. |
 | [web/request-pipeline.md](/.agents/context/web/request-pipeline.md) | What every HTTP request goes through in the webserver module, whatever the adapter: the steps in order, what a finished response skips, how errors reach the error middlewares, what happens to an error nobody handles, the branch and the logs of each request. |
 | [web/rest-api.md](/.agents/context/web/rest-api.md) | The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, the schema of the base specs. |
+| [web/throttler.md](/.agents/context/web/throttler.md) | The throttler module: named limits from the configuration changed by decorators, what a count is keyed by, the storage contract and why it is not the cache, where it acts and why before the guards, the headers, the events that replace subclassing. |
 | [web/webserver.md](/.agents/context/web/webserver.md) | The webserver module: the web process and the HTTP server it owns, controllers and route decorators, middlewares and their ordering, the adapter contract and what stays out of it, the base request and response, and what a change ripples into. |
 
 ## Sandboxes

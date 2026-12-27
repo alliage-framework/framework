@@ -128,6 +128,9 @@ importers:
       '@alliage/service-loader':
         specifier: workspace:^
         version: link:../../packages/service-loader
+      '@alliage/throttler':
+        specifier: workspace:^
+        version: link:../../packages/throttler
       '@alliage/webserver':
         specifier: workspace:^
         version: link:../../packages/webserver
@@ -552,6 +555,34 @@ importers:
       '@alliage/module-installer':
         specifier: workspace:^
         version: link:../module-installer
+
+  packages/throttler:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@alliage/config-loader':
+        specifier: workspace:^
+        version: link:../config-loader
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../di
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../logger
+      '@alliage/module-installer':
+        specifier: workspace:^
+        version: link:../module-installer
+      '@alliage/webserver':
+        specifier: workspace:^
+        version: link:../webserver
 
   packages/typescript:
     dependencies:
