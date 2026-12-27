@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../node_modules/@alliage/queue-bullmq/dist/schemas/queue-bullmq.json
+connection:
+  url: "$(REDIS_URL?redis://localhost:6379)"
+# What BullMQ keeps of the jobs once they are done: all of them without these
+defaultJobOptions:
+  removeOnComplete: 1000
+  removeOnFail: 5000

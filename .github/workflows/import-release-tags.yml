@@ -6,7 +6,7 @@ name: Import release tags
 # The latest tag of each release group points to the commit where the import was completed, so that
 # the next changelogs only list what changed since then. Older tags point to the imported commits.
 #
-# The groups created in this repository (cache, guard, response-cache, throttler) were never
+# The groups created in this repository (cache, guard, queue, response-cache, throttler) were never
 # released: their tag points to the commit before their package was added, so that their first
 # release has a previous tag and a changelog that starts with them.
 on:
@@ -46,6 +46,7 @@ jobs:
           create-app-cli@1.0.0-beta.3 5027590b4b58243f4beeaa75bde7ffa2763335d3
           framework@1.0.0-beta.5 5027590b4b58243f4beeaa75bde7ffa2763335d3
           guard@0.1.0-beta.0 54859bf9821cbf751dcefd6f9a1fa975114fb124
+          queue@0.1.0-beta.0 c7d891bbab5e18ed8c34dab9cfa1e7b2a9912cd5
           response-cache@0.1.0-beta.0 aabecfad717ff7ca487ca99a2cda45293cf30b62
           rest-api@1.0.0-beta.1 9d52c6eff9d90195fe48b42060af964c314b80af
           rest-api@1.0.0-beta.2 47591e18622db2a1e98cc456834a20129fb7142d

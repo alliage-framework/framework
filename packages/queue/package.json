@@ -1,0 +1,77 @@
+{
+  "name": "@alliage/queue",
+  "version": "0.1.0-beta.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Queue module for Alliage: sends jobs to a message queue and processes them, whatever the broker",
+  "files": [
+    "README.md",
+    "dist",
+    "base-files",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && alliage-config-schemas",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run --config ./integration-tests/vitest.config.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/queue"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/queue#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/config-loader",
+      "@alliage/di",
+      "@alliage/lifecycle",
+      "@alliage/module-installer",
+      "@alliage/logger",
+      "@alliage/process-manager"
+    ],
+    "installationProcedures": {
+      "copyFiles": [
+        [
+          "base-files/config.yaml",
+          "config/queue.yaml"
+        ]
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^"
+  },
+  "devDependencies": {
+    "@alliage/config-loader": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/module-installer": "workspace:^",
+    "@alliage/process-manager": "workspace:^",
+    "@alliage/sandbox": "workspace:^",
+    "@alliage/service-loader": "workspace:^"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

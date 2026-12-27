@@ -117,6 +117,14 @@
           "createRelease": "github"
         }
       },
+      "queue": {
+        "projects": ["@alliage/queue", "@alliage/queue-bullmq"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "queue@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
       "create-app-cli": {
         "projects": ["@alliage/create-app-cli"],
         "projectsRelationship": "fixed",

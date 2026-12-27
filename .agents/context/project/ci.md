@@ -25,6 +25,13 @@ All in `.github/workflows/`.
    does not fail the job).
 4. `pnpm test:integration`, then `pnpm test:dists`.
 
+The job has **service containers** for the brokers the queue adapters are
+tested against (a Redis for `queue-bullmq`), each with a health check so that
+the tests do not start before it answers, and passes their addresses in the
+environment (`REDIS_URL`). A new adapter adds its broker there
+([add-queue-adapter](/.agents/skills/add-queue-adapter/SKILL.md)). The
+Release workflow calls this one, so it gets them too.
+
 It runs everything on every push rather than only what a change affects: the
 whole job takes a few minutes, and the integration and template tests cross
 package boundaries in ways an "affected" computation would have to be trusted

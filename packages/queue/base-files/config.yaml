@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../node_modules/@alliage/queue/dist/schemas/queue.json
+# "memory" keeps the jobs in the process that sent them: they are only processed there, by
+# a worker started in that same process. Install an adapter to share them between processes.
+adapter: memory
+queues:
+  default:
+    concurrency: 1
+    retry:
+      attempts: 3
+      delay: 1000
+      multiplier: 2

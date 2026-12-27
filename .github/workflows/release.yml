@@ -9,7 +9,7 @@ on:
         description: >-
           Release groups to publish, separated by commas
           (framework, core, web, rest-api, typescript, sandbox, create-app-cli, cache, guard, throttler,
-          response-cache).
+          response-cache, queue).
           Leave empty to release all of them.
         type: string
         default: ''

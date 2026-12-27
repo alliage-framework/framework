@@ -14,13 +14,15 @@ Releases are made **only** by the manual **Release** workflow
 
 The groups mirror the repositories the packages came from
 ([origin](/.agents/context/project/monorepo-origin.md)), so each keeps its own
-version line; a package created here (`cache`, `guard`, `throttler`, `response-cache`) has a group of its own:
+version line; a package created here (`cache`, `guard`, `throttler`, `response-cache`) has a group of its own,
+and the queue module shares one with its adapters:
 
 | Group | Packages | Tag |
 |---|---|---|
 | `framework` | `@alliage/framework` | `framework@<version>` |
 | `core` | `builder`, `config-loader`, `di`, `error-handler`, `events-listener-loader`, `lifecycle`, `logger`, `module-installer`, `parameters-loader`, `process-manager`, `service-loader` | `core@<version>` |
 | `web` | `webserver`, `webserver-express`, `webserver-sandbox` | `web@<version>` |
+| `queue` | `queue`, `queue-bullmq`: the queue module and its adapters, which implement its contract | `queue@<version>` |
 | `rest-api`, `typescript`, `sandbox`, `create-app-cli`, `cache`, `guard`, `throttler`, `response-cache` | the package of the same name | `<group>@<version>` |
 
 Every group is `fixed`: all its packages get the same version, changed or not.
@@ -32,7 +34,7 @@ run included. A group created here therefore gets a **baseline tag**,
 `<group>@<the version of its package.json>`, on the commit *before* its
 package was added: the first release is then the next version, with a
 changelog that starts with the package. Those of `cache`, `guard`,
-`throttler` and `response-cache` are in `import-release-tags.yml`, next to the
+`throttler`, `response-cache` and `queue` are in `import-release-tags.yml`, next to the
 tags of the imported repositories, which use the same trick
 ([tags](/.agents/context/project/monorepo-origin.md#tags)).
 
