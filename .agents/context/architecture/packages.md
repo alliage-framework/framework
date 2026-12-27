@@ -25,6 +25,7 @@ packages/
                           # a broker (a memory one is built in); no web dependency
   queue-bullmq/           # the BullMQ (Redis) adapter of the queue
   queue-rabbitmq/         # the RabbitMQ (AMQP) adapter of the queue
+  queue-nats/             # the NATS JetStream adapter of the queue
   typescript/             # TypeScript build task, `--use-typescript`
   webserver/              # the HTTP server, the request pipeline and the `web` process; needs an adapter
   webserver-express/      # the Express adapter
@@ -47,7 +48,7 @@ scripts/                  # repository tooling (check-docs, test-dists)
 framework ← di ← lifecycle ← config-loader, module-installer ← logger
                            ← service-loader, parameters-loader, builder, process-manager,
                              events-listener-loader, cache
-                           ← process-manager ← queue ← queue-bullmq, queue-rabbitmq
+                           ← process-manager ← queue ← queue-bullmq, queue-rabbitmq, queue-nats
                            ← webserver ← webserver-express, rest-api, guard, throttler
                   cache, webserver ← response-cache
 sandbox, webserver ← webserver-sandbox (test helpers, no module code; a devDependency of the adapters)

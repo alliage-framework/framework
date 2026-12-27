@@ -1,0 +1,9 @@
+# What the application had before it installed the adapter
+adapter: memory
+queues:
+  emails:
+    concurrency: 2
+    retry:
+      attempts: 3
+      delay: 100
+      multiplier: 1

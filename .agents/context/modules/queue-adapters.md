@@ -107,6 +107,54 @@ id given on the spot, the processor without names).
   (`conformance-…`): harmless in CI, to clear now and then on a broker that is
   kept (`rabbitmqctl` or the management UI).
 
+## NATS JetStream (`packages/queue-nats`)
+
+Name `nats`, over `@nats-io/transport-node` and `@nats-io/jetstream`; a server
+with JetStream at `NATS_URL` for the tests (`nats://127.0.0.1:4222` by
+default, `nats-server -js`).
+
+**One stream for every queue** (`stream`, work queue retention, subjects
+`<subjectPrefix>.>`), one subject and one durable consumer per queue. One
+stream rather than one per queue: stream names cannot hold what a queue name
+may, and an operator has one thing to size and replicate. A job is a message
+whose headers say which job it is: `Job-Id`, `Job-Name`, `Job-Attempt`.
+
+| Outcome | JetStream |
+|---|---|
+| `ack` | `msg.ack()` |
+| `retry(delay)` | the message is **published again** with `Job-Attempt + 1` (and `Job-Not-Before`), then acknowledged |
+| `reject(error)` | published on `<subject>.failed` with a `Job-Error` header, then acknowledged |
+
+- **The attempt and the id are headers, not the server's delivery count and
+  sequence**, and a retry is a new message — the RabbitMQ way, though
+  JetStream has `nak(delay)` and a delivery count. Counting from the server
+  was tried and is ambiguous: a delayed job is given back once before its
+  first real attempt *unless* it is picked up late, and nothing in the message
+  tells the two apart. It would also count as attempts the deliveries after a
+  worker died.
+- **JetStream (2.10) does not delay a first delivery.** A delayed job carries
+  `Job-Not-Before`; a worker that gets it early gives it back with
+  `nak(time left)` and does not call the handler.
+- **Concurrency is how many jobs a worker has asked for and not finished**:
+  the worker pulls one message (`consumer.next()`) each time it has a free
+  slot. `max_ack_pending` would be the wrong tool: it is a setting of the
+  consumer, shared by every worker process of the queue.
+- **`msg.working()` every `ackWait / 3`** while a handler runs: the server
+  delivers again what is not acknowledged within `ackWait`, which a long job
+  would otherwise hit.
+- `consumer.next()` cannot expire in less than a second: `close()` waits that
+  long at most for a worker that has nothing to do, and every conformance case
+  takes about a second for it.
+- **The stream is created only when it does not exist**, and never updated:
+  one an operator sized is left alone. `PRE_CREATE` events give its
+  configuration, and that of each consumer, to listeners.
+- A message pulled just as the adapter closes is given back at once (`nak()`).
+- Reconnection is the client's; the adapter only lifts its default limit of
+  ten attempts (`maxReconnectAttempts: -1`), after which a worker would stop
+  for good.
+- The Ubuntu package of the server is 2.10: what was tested here. The stream
+  of each test run is deleted at the end of it.
+
 ## Related
 
 - [modules/queue.md](/.agents/context/modules/queue.md)
