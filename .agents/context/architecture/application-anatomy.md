@@ -19,6 +19,7 @@ my-app/
     webserver.yaml …
   src/                   # TypeScript sources: services, processes, controllers
   dist/                  # compiled output, what production runs
+    config/              # the configuration compiled by the build, when it has the `config` task
   package.json
   tsconfig.json
 ```
@@ -82,6 +83,10 @@ so production loads compiled files from `dist/`, and `--use-typescript` (which
 sets that variable to `src`) loads the sources through `tsx`
 ([typescript](/.agents/context/modules/typescript.md),
 [env variables in config](/.agents/context/modules/configuration.md#environment-variables)).
+
+The configuration follows the same split, without a variable: `config/*.yaml`
+in development, `dist/config/*.mjs` elsewhere when the build wrote them
+([the compiled version](/.agents/context/modules/configuration.md#the-compiled-version)).
 
 ## The scripts of a generated application
 

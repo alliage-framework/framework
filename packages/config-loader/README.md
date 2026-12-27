@@ -328,6 +328,85 @@ export default MyModule;
 
 The parameter path starts with the name of your configuration file (without the `.yaml` extension), followed by the tree structure of your configuration.
 
+### Compiling the Configuration for Production
+
+Reading YAML files has a cost when the application starts: the YAML parser has to be loaded, and each file parsed. The module can **compile the configuration files to JavaScript** when the application is built, and reads the compiled files instead of the YAML ones outside of the `development` environment.
+
+| Environment | What is read |
+|---|---|
+| `development` | `config/<name>.yaml`, always: it is the file you are editing |
+| any other (`production`, `staging`…) | `dist/config/<name>.mjs` when it exists, `config/<name>.yaml` otherwise |
+
+An application that was never built therefore starts as it always did. Once it is built, **the compiled files are the ones that count**: outside of development, a change of a YAML file has no effect until the next build.
+
+#### What a Compiled File Looks Like
+
+```yaml
+# config/webserver.yaml
+host: 127.0.0.1
+port: '$(WEBSERVER_PORT:number?8080)'
+whitelisted_ips: '$(WEBSERVER_WHITELISTED_IPS:array)'
+```
+
+```js
+// dist/config/webserver.mjs
+export default (env) => ({
+  "host": "127.0.0.1",
+  "port": env.number("WEBSERVER_PORT", "8080"),
+  "whitelisted_ips": env.array("WEBSERVER_WHITELISTED_IPS"),
+});
+```
+
+Each environment variable placeholder becomes a call of the helper of its type (`env.string`, `env.number`, `env.boolean`, `env.array`, `env.json`), with the name of the variable and its default value. The variables are thus still read **when the application starts**, never when it is built: nothing of the machine that builds ends up in the files, and the same build runs anywhere. The configuration is validated at startup as well, exactly like the YAML version.
+
+A file is compiled as it was loaded by the build: what a listener of [ConfigPreFileParseEvent](#configprefileparseevent) or [ConfigPostFileParseEvent](#configpostfileparseevent) changed is in the compiled file, and these two events are not emitted when a compiled file is read.
+
+#### Compiling
+
+With [@alliage/builder](../builder), add its built-in `config` task to `config/builder.yaml`:
+
+```yaml
+# config/builder.yaml
+tasks:
+  - name: config
+    description: Compile the configuration
+    params: {}
+```
+
+Without it, use the `config_compiler` service, a `ConfigCompiler`, from any process that loaded the YAML files (in the `development` environment, then):
+
+```ts
+import { ConfigCompiler } from '@alliage/config-loader';
+
+// `compiler` is the service: instanceOf(ConfigCompiler) as a dependency,
+// or serviceContainer.getInstanceOf(ConfigCompiler)
+const files = await compiler.compile(); // ['/app/dist/config/webserver.mjs', …]
+```
+
+`compile()` writes the compiled version of every configuration file the application loaded from YAML, and returns the paths of the files it wrote. A value that cannot be written in a JavaScript file (a `Date` or a function a listener put in the configuration) is refused with a `ConfigCompilationError`.
+
+#### Changing the Directory
+
+The compiled files are written to and read from `./dist/config`. Like the directory of the YAML files, it is changed by a module listening to [ConfigPreLoadEvent](#configpreloadevent) — the same value is used by the build and by the application, as long as the module is loaded in both:
+
+```ts
+import path from 'path';
+import { AbstractLifeCycleAwareModule, on } from '@alliage/lifecycle';
+import { ConfigPreLoadEvent } from '@alliage/config-loader';
+
+export default class MyModule extends AbstractLifeCycleAwareModule {
+  getEventHandlers() {
+    return [
+      on(ConfigPreLoadEvent, (event) => {
+        event.setCompiledConfigPath(path.resolve('build/config'));
+      }),
+    ];
+  }
+}
+```
+
+An [events listener](../events-listener-loader) cannot do it: the listeners of an application are subscribed after its configuration is loaded.
+
 ## Events
 
 Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):
@@ -353,9 +432,9 @@ The tables below give each class with the name its events are emitted under.
 |---|---|---|
 | [ConfigPreLoadEvent](#configpreloadevent) | `@configuration-loader/CONFIG_EVENTS/PRE_LOAD` | Triggered before loading all configuration files |
 | [ConfigLoadEvent](#configloadevent) | `@configuration-loader/CONFIG_EVENTS/LOAD` | Used for registering configuration files and validators |
-| [ConfigPreFileLoadEvent](#configprefileloadevent) | `@configuration-loader/CONFIG_EVENTS/PRE_FILE_LOAD` | Triggered before reading a configuration file |
-| [ConfigPreFileParseEvent](#configprefileparseevent) | `@configuration-loader/CONFIG_EVENTS/PRE_FILE_PARSE` | Triggered before parsing YAML content |
-| [ConfigPostFileParseEvent](#configpostfileparseevent) | `@configuration-loader/CONFIG_EVENTS/POST_FILE_PARSE` | Triggered after parsing YAML content |
+| [ConfigPreFileLoadEvent](#configprefileloadevent) | `@configuration-loader/CONFIG_EVENTS/PRE_FILE_LOAD` | Triggered before reading a configuration file, YAML or [compiled](#compiling-the-configuration-for-production) |
+| [ConfigPreFileParseEvent](#configprefileparseevent) | `@configuration-loader/CONFIG_EVENTS/PRE_FILE_PARSE` | Triggered before parsing YAML content (not for a compiled file) |
+| [ConfigPostFileParseEvent](#configpostfileparseevent) | `@configuration-loader/CONFIG_EVENTS/POST_FILE_PARSE` | Triggered after parsing YAML content (not for a compiled file) |
 | [ConfigPostEnvVariableInjectionEvent](#configpostenvvariableinjectionevent) | `@configuration-loader/CONFIG_EVENTS/POST_ENV_VARIABLE_INJECTION` | Triggered after injecting environment variables |
 | [ConfigPostFileLoadEvent](#configpostfileloadevent) | `@configuration-loader/CONFIG_EVENTS/POST_FILE_LOAD` | Triggered after loading a configuration file into the service container |
 | [ConfigPostLoadEvent](#configpostloadevent) | `@configuration-loader/CONFIG_EVENTS/POST_LOAD` | Triggered after loading all configuration files |
@@ -363,8 +442,10 @@ The tables below give each class with the name its events are emitted under.
 #### ConfigPreLoadEvent
 
 - `getConfigPath(): string`: Returns the path of the configuration files folder
+- `getCompiledConfigPath(): string`: Returns the path of the folder the [compiled configuration files](#compiling-the-configuration-for-production) are written to and read from
 - `getConfigs(): { fileName: string, validator: Function}[]`: Returns the list of configs (usually empty at this point)
 - `setConfigPath(path: string): ConfigPreLoadEvent`: Redefines the config files folder path
+- `setCompiledConfigPath(path: string): ConfigPreLoadEvent`: Redefines the compiled config files folder path
 - `setConfigs(configs: { fileName: string, validator: Function}[]): ConfigPreLoadEvent`: Redefines the configs list
 
 #### ConfigLoadEvent
@@ -375,9 +456,9 @@ The tables below give each class with the name its events are emitted under.
 
 #### ConfigPreFileLoadEvent
 
-- `getConfigPath(): string`: Returns the path of the configuration files folder
+- `getConfigPath(): string`: Returns the path of the folder the file is read from: the one of the YAML files, or the one of the compiled files
 - `getFileName(): string`: Returns the name of the config about to be loaded
-- `getFilePath(): string`: Returns the path of the config file about to be loaded
+- `getFilePath(): string`: Returns the path of the config file about to be loaded, a `.yaml` file or a compiled `.mjs` one
 - `setFilePath(path: string): ConfigPreFileLoadEvent`: Redefines the config file path
 
 #### ConfigPreFileParseEvent

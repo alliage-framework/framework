@@ -1,3 +1,5 @@
+import os from 'os';
+import path from 'path';
 import { promises as fs } from 'fs';
 import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'vitest';
 
@@ -17,6 +19,7 @@ import {
   ConfigPostEnvVariableInjectionEvent,
 } from '../events';
 import { loadConfig } from '../helpers';
+import { ConfigCompiler } from '../compiler';
 
 const fakeConfigFile = `
 configuration:
@@ -45,11 +48,20 @@ describe('configuration-loader', () => {
     });
 
     serviceContainer.addService('event_manager', eventManager);
+    module.provides.forEach((provided) => serviceContainer.register(provided));
 
     const fakeValidator = (_configPath: string, config: unknown) => config;
     eventManager.on(ConfigLoadEvent, loadConfig('fileName', fakeValidator));
 
     const emitMock = vi.spyOn(eventManager, 'emit');
+
+    describe('#provides', () => {
+      it('should provide the configuration compiler', () => {
+        expect(module.provides).toEqual([
+          { kind: 'service', name: 'config_compiler', ctor: ConfigCompiler, dependencies: [] },
+        ]);
+      });
+    });
 
     describe('#getEventHandlers', () => {
       it('should listen to @lifecycle/INIT_EVENTS/INIT events', () => {
@@ -87,6 +99,7 @@ describe('configuration-loader', () => {
 
         const preLoadEvent: ConfigPreLoadEvent = emitMock.mock.calls[0][0];
         expect(preLoadEvent.getConfigPath()).toMatch(/\/config$/);
+        expect(preLoadEvent.getCompiledConfigPath()).toEqual(path.resolve('dist/config'));
         expect(preLoadEvent.getConfigs()).toEqual([]);
 
         const loadEvent: ConfigLoadEvent = emitMock.mock.calls[1][0];
@@ -165,6 +178,143 @@ describe('configuration-loader', () => {
               },
             },
           },
+        });
+      });
+
+      describe('with compiled configuration files', () => {
+        // Each load has its own container, as each is a process of its own
+        const init = async (env: string) => {
+          const container = new ServiceContainer();
+          container.addService('event_manager', eventManager);
+          module.provides.forEach((provided) => container.register(provided));
+          await module.handleInit(
+            new InitEvent({
+              serviceContainer: container,
+              context: INITIALIZATION_CONTEXT.RUN,
+              arguments: Arguments.create(),
+              env,
+            }),
+          );
+          return container;
+        };
+        // The spy of the tests above was restored with the others
+        let emit: MockInstance<EventManager['emit']>;
+        const emittedEvents = () => emit.mock.calls.map(([event]) => event.constructor);
+        let compiledConfigPath: string;
+        let unsubscribe: () => void;
+
+        // The compiled files are what a first load, from the YAML files, registered
+        beforeEach(async () => {
+          compiledConfigPath = await fs.mkdtemp(path.join(os.tmpdir(), 'alliage-config-loader-'));
+          unsubscribe = eventManager.on(ConfigPreLoadEvent, (event) => {
+            event.setCompiledConfigPath(compiledConfigPath);
+          });
+          statMock.mockReturnValue(true);
+          const compiler = (await init('development')).getInstanceOf(ConfigCompiler);
+          expect(compiler.outputPath).toEqual(compiledConfigPath);
+          await compiler.compile();
+          emit = vi.spyOn(eventManager, 'emit');
+        });
+
+        afterEach(async () => {
+          unsubscribe();
+          await fs.rm(compiledConfigPath, { recursive: true });
+        });
+
+        it('should compile to the path set on the pre-load event', async () => {
+          expect(await fs.readdir(compiledConfigPath)).toEqual(['fileName.mjs']);
+        });
+
+        it('should read the compiled version outside of the development environment', async () => {
+          // Read at startup, even though the file was compiled before
+          process.env.DUMMY_INTEGER = '1337';
+          // Would fail if the YAML file was read
+          statMock.mockRejectedValue(new Error());
+
+          const container = await init('production');
+          delete process.env.DUMMY_INTEGER;
+
+          // Nothing is parsed: what the listeners of these events did is in the compiled file
+          expect(emittedEvents()).toEqual([
+            ConfigPreLoadEvent,
+            ConfigLoadEvent,
+            ConfigPreFileLoadEvent,
+            ConfigPostEnvVariableInjectionEvent,
+            ConfigPostFileLoadEvent,
+            ConfigPostLoadEvent,
+          ]);
+
+          const preFileLoadEvent: ConfigPreFileLoadEvent = emit.mock.calls[2][0] as ConfigPreFileLoadEvent;
+          expect(preFileLoadEvent.getConfigPath()).toEqual(compiledConfigPath);
+          expect(preFileLoadEvent.getFilePath()).toEqual(`${compiledConfigPath}/fileName.mjs`);
+
+          const postFileLoadEvent: ConfigPostFileLoadEvent = emit.mock.calls[4][0] as ConfigPostFileLoadEvent;
+          expect(postFileLoadEvent.getFilePath()).toEqual(`${compiledConfigPath}/fileName.mjs`);
+
+          expect(container.getParameter('fileName')).toEqual({
+            configuration: {
+              property1: 1337,
+              property2: {
+                list: ['value1', 'value2', 'test_string'],
+              },
+              property3: {
+                foo: 'bar',
+                property4: {
+                  property5: ['one', 'two', 'three'],
+                },
+              },
+            },
+          });
+        });
+
+        it('should validate what the compiled version holds', async () => {
+          const validator = vi.fn((_configPath: string, _config: unknown) => ({ validated: true }));
+          const unsubscribeConfig = eventManager.on(ConfigLoadEvent, (event) => {
+            event.setConfigs([{ fileName: 'fileName', validator }]);
+          });
+
+          const container = await init('production');
+          unsubscribeConfig();
+
+          expect(validator).toHaveBeenCalledWith(
+            `${compiledConfigPath}/fileName.mjs`,
+            expect.objectContaining({ configuration: expect.objectContaining({ property1: 42 }) }),
+          );
+          expect(container.getParameter('fileName')).toEqual({ validated: true });
+        });
+
+        it('should read the file a listener of the pre-file-load event points to', async () => {
+          await fs.writeFile(
+            `${compiledConfigPath}/other.mjs`,
+            'export default (env) => ({ other: env.number("DUMMY_INTEGER", "7") });\n',
+          );
+          const unsubscribeFile = eventManager.on(ConfigPreFileLoadEvent, (event) => {
+            event.setFilePath(`${compiledConfigPath}/other.mjs`);
+          });
+
+          const container = await init('production');
+          unsubscribeFile();
+
+          expect(container.getParameter('fileName')).toEqual({ other: 7 });
+        });
+
+        it('should keep reading the YAML files in the development environment', async () => {
+          await init('development');
+
+          expect(emittedEvents()).toContain(ConfigPreFileParseEvent);
+          const preFileLoadEvent: ConfigPreFileLoadEvent = emit.mock.calls[2][0] as ConfigPreFileLoadEvent;
+          expect(preFileLoadEvent.getFilePath()).toMatch(/\/config\/fileName\.yaml$/);
+        });
+
+        it('should read the YAML file of a configuration that was not compiled', async () => {
+          await fs.rm(`${compiledConfigPath}/fileName.mjs`);
+
+          await init('production');
+
+          expect(emittedEvents()).toContain(ConfigPreFileParseEvent);
+          const preFileLoadEvent: ConfigPreFileLoadEvent = emit.mock.calls[2][0] as ConfigPreFileLoadEvent;
+          expect(preFileLoadEvent.getConfigPath()).toMatch(/\/config$/);
+          expect(preFileLoadEvent.getFilePath()).toMatch(/\/config\/fileName\.yaml$/);
         });
       });
 

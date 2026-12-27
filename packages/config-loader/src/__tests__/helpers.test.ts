@@ -1,4 +1,5 @@
 import {
+  createEnvVariableReaders,
   injectEnvVariables,
   WrongEnvVariableTypeError,
   EnvVariableSyntaxError,
@@ -159,6 +160,44 @@ describe('configuration-loader/helpers', () => {
       expect(error).toBeInstanceOf(UnprocessableEnvVariableError);
       expect(error.message).toEqual(
         "Failed to process env variable at 'level1.level2.level3.dummyNumber' in '/conf/file/path':\nUnexpected token '.', \"...\" is not valid JSON",
+      );
+    });
+  });
+
+  describe('#createEnvVariableReaders', () => {
+    const env = createEnvVariableReaders('/dist/config/file.mjs');
+
+    beforeAll(() => {
+      Object.assign(process.env, {
+        READER_NUMBER: '42.42',
+        READER_ARRAY: 'one, two',
+        READER_STRING: 'this is a string',
+        READER_JSON: '{"foo": true}',
+        READER_BOOL: '0',
+      });
+    });
+
+    it('should have a reader per type, reading the variable as the placeholder would', () => {
+      expect(Object.keys(env)).toEqual(['number', 'boolean', 'string', 'array', 'json']);
+      expect(env.number('READER_NUMBER')).toEqual(42.42);
+      expect(env.array('READER_ARRAY')).toEqual(['one', 'two']);
+      expect(env.string('READER_STRING')).toEqual('this is a string');
+      expect(env.json('READER_JSON')).toEqual({ foo: true });
+      expect(env.boolean('READER_BOOL')).toBe(false);
+    });
+
+    it('should use the default value of a variable that is not set', () => {
+      expect(env.number('READER_UNKNOWN', '8080')).toEqual(8080);
+      expect(env.number('READER_NUMBER', '8080')).toEqual(42.42);
+      expect(env.string('READER_UNKNOWN')).toBeUndefined();
+      expect(env.boolean('READER_UNKNOWN')).toBeUndefined();
+    });
+
+    it('should raise an error naming the variable and the file if the type processor fails', () => {
+      expect(() => env.json('READER_UNKNOWN', '...')).toThrow(
+        new UnprocessableEnvVariableError(
+          "Failed to process env variable 'READER_UNKNOWN' in '/dist/config/file.mjs':\nUnexpected token '.', \"...\" is not valid JSON",
+        ),
       );
     });
   });

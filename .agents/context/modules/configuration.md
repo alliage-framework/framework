@@ -1,6 +1,6 @@
 ---
 name: modules-configuration
-description: 'How a module declares, validates and reads its YAML configuration; the JSON Schemas generated for editors; the load pipeline and its events; environment variable placeholders; parameters.yaml.'
+description: 'How a module declares, validates and reads its YAML configuration; the JSON Schemas generated for editors; the load pipeline and its events; environment variable placeholders; the compiled version read outside of development; parameters.yaml.'
 ---
 
 # Configuration
@@ -130,12 +130,12 @@ On `InitEvent`, with an event before and after each step
 [old package name](/.agents/context/project/monorepo-origin.md#what-explains-what)):
 
 ```text
-PRE_LOAD                 the config directory can be changed
+PRE_LOAD                 the config directory and the compiled one can be changed
 LOAD                     modules add { fileName, validator } — this is loadConfig()
 for each file, in parallel:
   PRE_FILE_LOAD          the file path can be changed
-  PRE_FILE_PARSE         the raw content can be changed
-  POST_FILE_PARSE        the parsed object can be changed
+  PRE_FILE_PARSE         the raw content can be changed          ┐ not for a file read
+  POST_FILE_PARSE        the parsed object can be changed        ┘ from its compiled version
   (env variables injected, then validated)
   POST_ENV_VARIABLE_INJECTION
   (stored as a parameter)
@@ -166,6 +166,72 @@ missing, instead of a switch (a validation, HTTPS…) being silently turned off.
 
 The builder has a different, unrelated substitution for task parameters (the
 environment name): [builder](/.agents/context/modules/builder.md#parameters).
+
+## The compiled version
+
+Reading YAML at startup has a price: the parser to load (the `yaml` package,
+about 15 ms) and each file to parse. So the configuration can be **compiled to
+JavaScript by the build**, and the compiled files are what is read outside of
+development.
+
+```js
+// dist/config/webserver.mjs, from port: "$(PORT:number?8080)"
+export default (env) => ({
+  "port": env.number("PORT", "8080"),
+});
+```
+
+- **`ConfigCompiler`** (`src/compiler.ts`), the `config_compiler` service.
+  The loader tells it what each YAML file it read holds once parsed
+  (`add()`, after `POST_FILE_PARSE`), and `compile()` writes one file per
+  registered configuration, returning their paths. It reads nothing itself:
+  **a file is compiled as the build loaded it**, with what the listeners of
+  `PRE_FILE_LOAD`, `PRE_FILE_PARSE` and `POST_FILE_PARSE` did, and those events
+  are emitted once. The builder's
+  [`config` task](/.agents/context/modules/builder.md#tasks) calls it.
+- **A placeholder becomes a call**, `env.<type>(name, default)`, so the
+  environment is still read when the application starts, never when it is
+  built: no value of the build machine ends up in the files. The file exports
+  a function and is given `env` (`createEnvVariableReaders()`, one reader per
+  type over the same `TYPE_PROCESSORS` as the placeholders) rather than
+  importing it: it then resolves nothing, wherever the directory is. Both
+  sides share `parseEnvVariable()`, so a placeholder means the same compiled
+  or not.
+- **`.mjs`**, so that the file is an ES module whatever the `type` of the
+  application's `package.json`. The extension is in one place,
+  `ConfigCompiler.getFilePath()`, which the loader reads with.
+- **What cannot be written as a literal is refused**
+  (`ConfigCompilationError`): a `Date`, a `Map`, a function a listener put in
+  the parsed object would otherwise be silently written as `{}`.
+- **Which version is read** is decided per file, on `INIT`: the YAML file in
+  the `development` environment, where it is being edited; elsewhere the
+  compiled file **when it exists**, the YAML file otherwise. The fallback is
+  what lets an application that was not built, or has no builder at all,
+  start in production — the sandboxes of the integration suites among them.
+  It is silent on purpose (`config-loader` sits below the logger); the
+  `Configuration file loaded` debug record of the logger gives the path that
+  was read.
+- A file read from its compiled version skips `PRE_FILE_PARSE` and
+  `POST_FILE_PARSE` — there is nothing to parse, and their effect is already
+  in it. `PRE_FILE_LOAD` carries the compiled path, and so do the events after
+  it and the validation errors. It is still validated at startup: the schema
+  applies its defaults and transforms to what the environment gave.
+- **The directory** is `./dist/config` by default — not `./dist` itself, where
+  `dist/logger.mjs` and the like would sit among the application's compiled
+  sources — and is changed like the one of the YAML files:
+  `ConfigPreLoadEvent.setCompiledConfigPath()`. One value for both sides: the
+  loader gives it to the compiler, so the build writes where the application
+  reads.
+- **The compiled files win over a YAML file edited since**: outside of
+  development, a change of `config/` needs a build. Nothing compares the two.
+- The loader imports `yaml` where it parses, not at the top of the file, and
+  so does the `mergeYaml` procedure of `module-installer`, which is loaded in
+  production: one static import of `yaml` anywhere in a production module
+  gives the 15 ms back. Measured on an application of the core modules,
+  compiled files take a production start from about 205 ms to 185 ms.
+- The templates of `dists/` do not list the `config` task: they pin published
+  versions, and the task only exists from the release that follows this
+  change ([why](/.agents/context/distribution/templates.md#everything-here-ships-to-users)).
 
 ## Related
 

@@ -17,8 +17,8 @@ describe('config-loader/events', () => {
     [
       ConfigPreLoadEvent,
       '@configuration-loader/CONFIG_EVENTS/PRE_LOAD',
-      { configPath: '/config', configs: [] },
-      ['configPath', 'configs'],
+      { configPath: '/config', compiledConfigPath: '/dist/config', configs: [] },
+      ['configPath', 'compiledConfigPath', 'configs'],
       ['configs'],
     ],
     [
