@@ -9,6 +9,7 @@ export default class Calls {
 
   add(action: string) {
     this.counts[action] = (this.counts[action] ?? 0) + 1;
+    return this.counts[action];
   }
 
   getCounts() {

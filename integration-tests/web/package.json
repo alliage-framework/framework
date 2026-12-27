@@ -8,6 +8,7 @@
     "test:integration": "vitest run"
   },
   "devDependencies": {
+    "@alliage/cache": "workspace:^",
     "@alliage/config-loader": "workspace:^",
     "@alliage/di": "workspace:^",
     "@alliage/events-listener-loader": "workspace:^",
@@ -17,6 +18,8 @@
     "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^",
     "@alliage/process-manager": "workspace:^",
+    "@alliage/response-cache": "workspace:^",
+    "@alliage/rest-api": "workspace:^",
     "@alliage/sandbox": "workspace:^",
     "@alliage/service-loader": "workspace:^",
     "@alliage/throttler": "workspace:^",
@@ -24,6 +27,7 @@
     "@alliage/webserver-express": "workspace:^",
     "@alliage/webserver-sandbox": "workspace:^",
     "body-parser": "^2.2.0",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "zod": "^4.6.7"
   }
 }

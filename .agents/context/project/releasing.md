@@ -14,14 +14,14 @@ Releases are made **only** by the manual **Release** workflow
 
 The groups mirror the repositories the packages came from
 ([origin](/.agents/context/project/monorepo-origin.md)), so each keeps its own
-version line; a package created here (`cache`, `guard`, `throttler`) has a group of its own:
+version line; a package created here (`cache`, `guard`, `throttler`, `response-cache`) has a group of its own:
 
 | Group | Packages | Tag |
 |---|---|---|
 | `framework` | `@alliage/framework` | `framework@<version>` |
 | `core` | `builder`, `config-loader`, `di`, `error-handler`, `events-listener-loader`, `lifecycle`, `logger`, `module-installer`, `parameters-loader`, `process-manager`, `service-loader` | `core@<version>` |
 | `web` | `webserver`, `webserver-express`, `webserver-sandbox` | `web@<version>` |
-| `rest-api`, `typescript`, `sandbox`, `create-app-cli`, `cache`, `guard`, `throttler` | the package of the same name | `<group>@<version>` |
+| `rest-api`, `typescript`, `sandbox`, `create-app-cli`, `cache`, `guard`, `throttler`, `response-cache` | the package of the same name | `<group>@<version>` |
 
 Every group is `fixed`: all its packages get the same version, changed or not.
 A new package must be added to a group in `nx.json`, or it is never released.
@@ -29,7 +29,7 @@ A new package must be added to a group in `nx.json`, or it is never released.
 **A group that was never released has no tag, and its first release fails**
 at the changelog step (`Unable to determine the previous git tag`), dry run
 included: the version is bumped, nothing is published. It is the case of
-`cache`, `guard` and `throttler` until they are released once. What the first release needs is not
+`cache`, `guard`, `throttler` and `response-cache` until they are released once. What the first release needs is not
 settled: `--first-release` is not an input of the workflow, and
 `release.changelog.automaticFromRef` was tried and rejected — it makes the
 first changelog of the group out of the whole history of the repository.

@@ -8,7 +8,8 @@ description: 'The cache module: the Cache service and what it owns (default TTL,
 `packages/cache`. A key-value cache for any application, web or not: it
 depends on nothing above `logger`, so that a CLI application can use it
 without installing a web server. Caching HTTP responses is another module's
-job, built on this one. Public API: `packages/cache/README.md`.
+job, built on this one:
+[`response-cache`](/.agents/context/web/response-cache.md). Public API: `packages/cache/README.md`.
 
 ## Two layers
 

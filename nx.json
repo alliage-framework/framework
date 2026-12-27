@@ -109,6 +109,14 @@
           "createRelease": "github"
         }
       },
+      "response-cache": {
+        "projects": ["@alliage/response-cache"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "response-cache@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
       "create-app-cli": {
         "projects": ["@alliage/create-app-cli"],
         "projectsRelationship": "fixed",
