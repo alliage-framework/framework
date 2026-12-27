@@ -4,12 +4,14 @@ export type Config = { fileName: string; validator: (configPath: string, config:
 
 export interface ConfigPreLoadEventPayload {
   configPath: string;
+  /** Where the compiled files are written to by the build, and read from outside of development */
+  compiledConfigPath: string;
   configs: Config[];
 }
 
 export class ConfigPreLoadEvent extends defineEvent<ConfigPreLoadEventPayload>()(
   '@configuration-loader/CONFIG_EVENTS/PRE_LOAD',
-  { writable: ['configPath', 'configs'], frozen: ['configs'] },
+  { writable: ['configPath', 'compiledConfigPath', 'configs'], frozen: ['configs'] },
 ) {}
 
 export interface ConfigLoadEventPayload {

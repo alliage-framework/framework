@@ -25,31 +25,64 @@ const TYPE_PROCESSORS = {
 
 type EnvVariableType = keyof typeof TYPE_PROCESSORS;
 
+type EnvVariableReader = (name: string, defaultValue?: string) => unknown;
+
+/**
+ * Reads `$(NAME:type?default)`: what the placeholder asks for, or nothing when the value is not one
+ */
+export function parseEnvVariable(configFilePath: string, value: string, path: string[]) {
+  const firstMatch = ENV_VARIABLE_REGEXP.exec(value);
+  if (!firstMatch) {
+    return undefined;
+  }
+  const secondMatch = ENV_VARIABLE_PARAMS_REGEXP.exec(firstMatch[1]);
+  if (!secondMatch) {
+    throw new EnvVariableSyntaxError(
+      `Failed to parse env variable at '${path.join('.')}' in '${configFilePath}'`,
+    );
+  }
+
+  const type = <EnvVariableType>(secondMatch[3] ?? 'string');
+  if (!Object.keys(TYPE_PROCESSORS).includes(type)) {
+    throw new WrongEnvVariableTypeError(
+      `Wrong '${type}' env variable type at '${path.join('.')}' in '${configFilePath}'`,
+    );
+  }
+
+  return { name: secondMatch[1], type, defaultValue: secondMatch[5] as string | undefined };
+}
+
+/**
+ * What a compiled configuration file reads the environment with, a function per type:
+ * `env.number('PORT', '8080')` is what `$(PORT:number?8080)` was compiled to
+ */
+export function createEnvVariableReaders(configFilePath: string) {
+  return Object.fromEntries(
+    Object.entries(TYPE_PROCESSORS).map(([type, processor]): [string, EnvVariableReader] => [
+      type,
+      (name, defaultValue) => {
+        try {
+          return processor((process.env[name] ?? defaultValue) as string);
+        } catch (e) {
+          throw new UnprocessableEnvVariableError(
+            `Failed to process env variable '${name}' in '${configFilePath}':\n${
+              (e as Error).message
+            }`,
+          );
+        }
+      },
+    ]),
+  ) as Record<EnvVariableType, EnvVariableReader>;
+}
+
 export function injectEnvVariables(configFilePath: string, config: unknown, path: string[] = []): unknown {
   if (typeof config === 'string' || config instanceof String) {
-    const firstMatch = ENV_VARIABLE_REGEXP.exec(config as string);
-    if (firstMatch) {
-      const secondMatch = ENV_VARIABLE_PARAMS_REGEXP.exec(firstMatch[1]);
-      if (!secondMatch) {
-        throw new EnvVariableSyntaxError(
-          `Failed to parse env variable at '${path.join('.')}' in '${configFilePath}'`,
-        );
-      }
-
-      const envVariableName = secondMatch[1];
-      const envVariableType = <EnvVariableType>(secondMatch[3] ?? 'string');
-      const envVariableDefault = secondMatch[5];
-
-      if (!Object.keys(TYPE_PROCESSORS).includes(envVariableType)) {
-        throw new WrongEnvVariableTypeError(
-          `Wrong '${envVariableType}' env variable type at '${path.join(
-            '.',
-          )}' in '${configFilePath}'`,
-        );
-      }
-
+    const variable = parseEnvVariable(configFilePath, config as string, path);
+    if (variable) {
       try {
-        return TYPE_PROCESSORS[envVariableType](process.env[envVariableName] ?? envVariableDefault);
+        return TYPE_PROCESSORS[variable.type](
+          (process.env[variable.name] ?? variable.defaultValue) as string,
+        );
       } catch (e) {
         throw new UnprocessableEnvVariableError(
           `Failed to process env variable at '${path.join('.')}' in '${configFilePath}':\n${
