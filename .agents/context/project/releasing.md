@@ -31,15 +31,28 @@ A new package must be added to a group in `nx.json`, or it is never released.
 **A group needs a tag before its first release.** Without one the release
 fails at the changelog step (`Unable to determine the previous git tag`), dry
 run included. A group created here therefore gets a **baseline tag**,
-`<group>@<the version of its package.json>`, on the commit *before* its
-package was added: the first release is then the next version, with a
-changelog that starts with the package. Those of `cache`, `guard`,
-`throttler`, `response-cache` and `queue` are in `import-release-tags.yml`, next to the
-tags of the imported repositories, which use the same trick
+`<group>@<the version of its package.json>`, on a commit that comes *before*
+its packages: the first release is then the next version. Those of `cache`,
+`guard`, `throttler`, `response-cache` and `queue` are in
+`import-release-tags.yml`, next to the tags of the imported repositories,
+which use the same trick
 ([tags](/.agents/context/project/monorepo-origin.md#tags)).
 
-- **No group has its tag until that one-off workflow has run**: until then no
-  group can be released, the imported ones included.
+- **A workflow cannot tag a commit that changes a workflow file.** Its token
+  is refused (`refusing to allow a GitHub App to create or update workflow …
+  without workflows permission`), and that permission cannot be given to it.
+  The first run of the import stopped there: the baseline of `guard` was the
+  commit that added `cache`, which also edited `release.yml`. The five
+  baselines are therefore **one commit that changes no workflow file**, the
+  one before the first of these packages. Their first changelogs list
+  everything since it, as every changelog here lists every commit since the
+  previous tag of its group, whatever package it is about. Check a baseline
+  with `git show --stat <commit> -- .github/workflows` before adding one.
+- The import goes on past a tag it cannot create, lists them all at the end
+  and fails; running it again only creates what is missing.
+- **No group has its tag until that one-off workflow has run to the end**:
+  until then a group without its tag cannot be released, the imported ones
+  included.
 - A dry run in a clone without the tags fails the same way for every group
   and proves nothing about one of them: fetch them first
   (`git fetch origin --tags --unshallow`; the cloud sessions clone shallow,
