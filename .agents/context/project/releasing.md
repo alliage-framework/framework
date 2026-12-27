@@ -30,29 +30,32 @@ A new package must be added to a group in `nx.json`, or it is never released.
 
 **A group needs a tag before its first release.** Without one the release
 fails at the changelog step (`Unable to determine the previous git tag`), dry
-run included. A group created here therefore gets a **baseline tag**,
-`<group>@<the version of its package.json>`, on a commit that comes *before*
-its packages: the first release is then the next version. Those of `cache`,
-`guard`, `throttler`, `response-cache` and `queue` are in
-`import-release-tags.yml`, next to the tags of the imported repositories,
-which use the same trick
+run included. Every group has one today. Those of the groups created here
+(`cache`, `guard`, `throttler`, `response-cache`, `queue`) are **baseline
+tags**, `<group>@0.1.0-beta.0`: nothing was ever published under them, they
+only give the first release a previous tag, as the latest imported tag of the
+other groups does
 ([tags](/.agents/context/project/monorepo-origin.md#tags)).
 
+- **A new group has no tag, and nothing here creates one anymore.** The
+  workflow that created the existing ones was a one-off and is gone. A group
+  added since needs its baseline tag, `<group>@<the version of its
+  package.json>` on a commit that comes before its packages, and how it gets
+  it is **not settled**: tags are not made by hand here
+  ([never by hand](#never-by-hand)), so the way is a decision of whoever adds
+  the group. Bringing the one-off workflow back from the history
+  (`git log -- .github/workflows/import-release-tags.yml`) is the path that
+  is known to work.
 - **A workflow cannot tag a commit that changes a workflow file.** Its token
   is refused (`refusing to allow a GitHub App to create or update workflow …
   without workflows permission`), and that permission cannot be given to it.
-  The first run of the import stopped there: the baseline of `guard` was the
-  commit that added `cache`, which also edited `release.yml`. The five
-  baselines are therefore **one commit that changes no workflow file**, the
-  one before the first of these packages. Their first changelogs list
-  everything since it, as every changelog here lists every commit since the
-  previous tag of its group, whatever package it is about. Check a baseline
-  with `git show --stat <commit> -- .github/workflows` before adding one.
-- The import goes on past a tag it cannot create, lists them all at the end
-  and fails; running it again only creates what is missing.
-- **No group has its tag until that one-off workflow has run to the end**:
-  until then a group without its tag cannot be released, the imported ones
-  included.
+  The first run of the import stopped there, on a baseline that was the
+  commit adding `cache`, which also edited `release.yml`. The five baselines
+  are therefore one commit that changes no workflow file. Check a baseline
+  with `git show --stat <commit> -- .github/workflows`.
+- The first changelog of such a group lists everything since its baseline, as
+  every changelog here lists every commit since the previous tag of its
+  group, whatever package it is about.
 - A dry run in a clone without the tags fails the same way for every group
   and proves nothing about one of them: fetch them first
   (`git fetch origin --tags --unshallow`; the cloud sessions clone shallow,
@@ -60,9 +63,6 @@ which use the same trick
 - `--first-release` and `release.changelog.automaticFromRef` are not the
   answer: both make the first changelog of the group out of the whole history
   of the repository.
-- **Not settled: a group added once `import-release-tags.yml` is deleted.**
-  Its baseline tag has to be created some other way, and tags are not made by
-  hand here ([never by hand](#never-by-hand)).
 
 ## What the workflow does
 
