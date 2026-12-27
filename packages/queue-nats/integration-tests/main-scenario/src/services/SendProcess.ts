@@ -6,6 +6,8 @@ import { NatsQueueAdapter, NatsSendOptions } from '@alliage/queue-nats';
 import { Service } from '@alliage/service-loader';
 import { jetstreamManager } from '@nats-io/jetstream';
 
+import { welcome } from '../jobs.js';
+
 /**
  * Sends jobs and ends: something else processes them
  */
@@ -16,7 +18,7 @@ import { jetstreamManager } from '@nats-io/jetstream';
 ])
 export default class SendProcess extends AbstractProcess {
   constructor(
-    private emails: Queue,
+    private emails: Queue<'emails'>,
     private adapter: NatsQueueAdapter,
     private stream: string,
   ) {
@@ -33,21 +35,21 @@ export default class SendProcess extends AbstractProcess {
 
   async execute(args: Arguments) {
     if (args.get('kind') === 'slow') {
-      await this.emails.send('welcome', { to: 'slow', duration: 800 });
+      await this.emails.send(welcome, { to: 'slow', duration: 800 });
       return true;
     }
     if (args.get('kind') === 'broken') {
-      await this.emails.send('welcome', { to: 'nobody', failures: 9 });
+      await this.emails.send(welcome, { to: 'nobody', failures: 9 });
       return true;
     }
 
-    await this.emails.send('welcome', { to: 'jane' });
-    await this.emails.send('welcome', { to: 'john', failures: 1 });
+    await this.emails.send(welcome, { to: 'jane' });
+    await this.emails.send(welcome, { to: 'john', failures: 1 });
     // Options of JetStream, which the queue module knows nothing of
     const native: NatsSendOptions = { msgID: 'welcome-vip', headers: { Tenant: 'acme' } };
-    await this.emails.send('welcome', { to: 'vip' }, { native });
+    await this.emails.send(welcome, { to: 'vip' }, { native });
     // The server has a message of that id already: it does not keep this one
-    await this.emails.send('welcome', { to: 'vip' }, { native });
+    await this.emails.send(welcome, { to: 'vip' }, { native });
 
     // The connection of the NATS client itself, for what the queue module does not offer
     const manager = await jetstreamManager(await this.adapter.getConnection());

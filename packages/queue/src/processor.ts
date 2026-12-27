@@ -1,24 +1,37 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { JobSchema } from './definition.js';
 import { Job } from './job.js';
 
 /**
- * Processes the jobs of a queue. A processor is a service extending this class.
+ * A method of a processor, and the jobs it is given
  */
-export abstract class AbstractJobProcessor<Data = any, Result = unknown> {
+export interface JobHandler {
+  queue: string;
   /**
-   * Name of the queue whose jobs it processes, as declared in the configuration
+   * `undefined` for the jobs of the queue that no other handler names
    */
-  abstract getQueueName(): string;
+  name: string | undefined;
+  /**
+   * What the data of the job is validated against, if anything describes it
+   */
+  schema: JobSchema | undefined;
+  handle: (job: Job) => unknown;
+}
 
-  /**
-   * The names of the jobs it processes: every job of the queue that no other processor
-   * names, without it
-   */
-  getJobNames = (): string[] | undefined => undefined;
+/**
+ * Processes jobs. A processor is a service extending this class, whose methods decorated
+ * with `@Process` are each given the jobs of one kind.
+ */
+export abstract class AbstractJobProcessor {
+  private handlers?: JobHandler[];
 
-  /**
-   * Does the job. An error makes it fail: it is retried or rejected according to the
-   * configuration of the queue
-   */
-  abstract process(job: Job<Data>): Promise<Result> | Result;
+  public addHandler(handler: JobHandler) {
+    if (!this.handlers) {
+      this.handlers = [];
+    }
+    this.handlers.push(handler);
+  }
+
+  public getHandlers() {
+    return this.handlers ?? [];
+  }
 }

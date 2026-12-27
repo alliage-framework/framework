@@ -40,8 +40,12 @@ service container and event manager — no kernel is started.
   must not compile. They have their own `tsconfig.typecheck.json` because the
   regular test files are never type-checked and do not all compile.
   `packages/di` and `packages/service-loader` have some, for the dependency
-  lists and the parameter types, and `packages/lifecycle` for the events and
-  their listeners; a package that needs them copies the two settings.
+  lists and the parameter types, `packages/lifecycle` for the events and
+  their listeners, and `packages/queue` for the jobs declared with
+  `defineJob`; a package that needs them copies the two settings. **Their
+  relative imports end in `.js`**, unlike those of the other test files: `tsc`
+  resolves an import without its extension to `any`, the file then asserts
+  nothing, and the only sign is every `@ts-expect-error` reported as unused.
 
 ## Integration tests
 
@@ -52,7 +56,7 @@ Nine suites, each a `test:integration` script run by Nx with `--parallel=1`:
 | `integration-tests/core` | the framework and the eleven core modules, in two scenarios (below) |
 | `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the request events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start; in a second scenario, `request-modules-scenario`, what the modules acting on `PRE_CONTROLLER` do to a request, and in which order: the guards (`guard`), the limits (`throttler`), the cached responses (`response-cache`), and the three with the validation of `rest-api` |
 | `packages/typescript/integration-tests` | the installation (the copied `tsconfig.json`, the build task and the base path merged into the configuration of the other modules), the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
-| `packages/queue/integration-tests` | the installation, a process that sends jobs and works on them with the memory adapter (routing by job name, retries, a job that cannot be recovered, rejection, the logs of each job), an adapter of the application selected by the configuration, an undeclared queue, an unknown adapter |
+| `packages/queue/integration-tests` | the installation, a process that sends jobs and works on them with the memory adapter (jobs of a definition and jobs nothing describes, data refused when sent and when received, routing by job name, retries, a job that cannot be recovered, rejection, the logs of each job), an adapter of the application selected by the configuration, an undeclared queue, an unknown adapter |
 | `packages/queue-bullmq/integration-tests` | **needs a Redis** (`REDIS_URL`): the adapter conformance cases against BullMQ, and a scenario with two processes — jobs that wait in Redis, processed by `queue:work`, a retry, an option and a job of BullMQ, a job in progress finished before the worker stops |
 | `packages/queue-rabbitmq/integration-tests` | **needs a RabbitMQ** (`AMQP_URL`): the same conformance cases and scenario against RabbitMQ, an option and a message of amqplib, and a rejected job kept in its `.failed` queue with the reason |
 | `packages/queue-nats/integration-tests` | **needs a NATS server with JetStream** (`NATS_URL`): the same conformance cases and scenario against JetStream, a stream created on first use, an option of JetStream that makes one job of two, and a rejected job kept on its `.failed` subject with the reason |

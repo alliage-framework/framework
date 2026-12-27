@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { AbstractQueueAdapter, MemoryQueueAdapter } from '../adapter';
 import { config } from '../config';
+import { Process } from '../decorations';
 import { WorkProcess } from '../process/work-process';
 import { AbstractJobProcessor } from '../processor';
 import { QueueManager } from '../queue';
@@ -52,9 +53,10 @@ describe('queue', () => {
         const serviceContainer = createContainer();
         const processed: unknown[] = [];
         class Processor extends AbstractJobProcessor {
-          getQueueName = () => 'emails';
-
-          process = (job: { data: unknown }) => void processed.push(job.data);
+          @Process({ queue: 'emails' })
+          process(job: { data: unknown }) {
+            processed.push(job.data);
+          }
         }
         serviceContainer.registerService('processor', Processor, []);
 

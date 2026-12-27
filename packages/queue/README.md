@@ -93,6 +93,30 @@ With the defaults, a job that keeps failing is tried three times: at once, one s
 
 ## Usage
 
+### Declaring a job
+
+A job is declared once: the queue it goes through, its name, and the shape of its data as a schema.
+
+```ts
+// src/jobs.ts
+import { defineJob } from '@alliage/queue';
+import { z } from 'zod';
+
+export const confirmation = defineJob({
+  queue: 'emails',
+  name: 'confirmation',
+  data: z.object({
+    orderId: z.string(),
+    placedAt: z.coerce.date(),
+    copies: z.number().default(1),
+  }),
+});
+```
+
+What sends the job and what processes it are both typed from that declaration, and its data is validated on both sides. The examples use [Zod](https://zod.dev); any library that implements [Standard Schema](https://standardschema.dev) works, since that interface is all the module uses.
+
+**The data travels as JSON.** Write the schema for what JSON gives back: a `Date` leaves as a string, so `z.coerce.date()` reads it where `z.date()` would refuse it — which the module tells you when the job is sent, not in the worker.
+
 ### Sending a job
 
 A service asks for a queue of the configuration with the `queue(name)` dependency:
@@ -101,21 +125,23 @@ A service asks for a queue of the configuration with the `queue(name)` dependenc
 import { Queue, queue } from '@alliage/queue';
 import { Service } from '@alliage/service-loader';
 
+import { confirmation } from '../jobs.js';
+
 @Service('order_service', [queue('emails')])
 export default class OrderService {
-  constructor(private emails: Queue) {}
+  constructor(private emails: Queue<'emails'>) {}
 
   async place(order: Order) {
     // ...
-    await this.emails.send('confirmation', { orderId: order.id, to: order.email });
+    await this.emails.send(confirmation, { orderId: order.id, placedAt: new Date() });
   }
 }
 ```
 
-`send(name, data?, options?)` returns the id of the job once the broker has it.
+`send(job, data, options?)` returns the id of the job once the broker has it.
 
-- **`name`** says what kind of job it is: its [processor](#processing-jobs) is chosen from it.
-- **`data`** is anything JSON can hold, and comes back as JSON gives it: a `Date` is a string on the other side. Send ids rather than objects, and let the processor read what it needs.
+- **The compiler checks the data** against the definition: a missing property, a wrong type or a property the job does not have is a compile error. So is a job of another queue, when the queue is typed with its name (`Queue<'emails'>`).
+- **The data is validated before it leaves**, as JSON will give it back: a job that its processor could not read fails here, with an `InvalidJobDataError` saying where it is wrong.
 - **`options.delay`**: how long the job waits before it can be processed, in milliseconds.
 - **`options.native`**: options of the broker itself, given to the adapter as they are ([Going native](#going-native)).
 
@@ -123,51 +149,66 @@ A queue that `config/queue.yaml` does not declare is an error when the service i
 
 ### Processing jobs
 
-A processor is a service that extends `AbstractJobProcessor`:
+A processor is a service that extends `AbstractJobProcessor`. `@Process` gives one of its methods the jobs of a definition:
 
 ```ts
-import { AbstractJobProcessor, Job } from '@alliage/queue';
+import { AbstractJobProcessor, JobOf, Process } from '@alliage/queue';
 import { instanceOf } from '@alliage/di';
 import { Service } from '@alliage/service-loader';
 
-interface Confirmation {
-  orderId: string;
-  to: string;
-}
+import { confirmation } from '../jobs.js';
 
-@Service('confirmation_processor', [instanceOf(Mailer)])
-export default class ConfirmationProcessor extends AbstractJobProcessor<Confirmation> {
+@Service('email_processor', [instanceOf(Mailer)])
+export default class EmailProcessor extends AbstractJobProcessor {
   constructor(private mailer: Mailer) {
     super();
   }
 
-  getQueueName() {
-    return 'emails';
-  }
-
-  getJobNames = () => ['confirmation'];
-
-  async process(job: Job<Confirmation>) {
-    await this.mailer.sendConfirmation(job.data.to, job.data.orderId);
+  @Process(confirmation)
+  async confirm(job: JobOf<typeof confirmation>) {
+    // A Date again, and the default of the schema: `job.data` is what the schema returned
+    const { orderId, placedAt, copies } = job.data;
+    await this.mailer.sendConfirmation(orderId, placedAt, copies);
   }
 }
 ```
 
-- `getQueueName()`: the queue whose jobs it processes.
-- `getJobNames()`: the names of the jobs it takes. **A new kind of job is a new processor**, not a new case in a `switch`. A processor without it takes every job of its queue that no other processor names.
-- `process(job)`: does the job. What it returns is given to the [`POST_PROCESS`](#events) event; what it throws makes the job [fail](#when-a-job-fails).
+- **The method is checked against the definition**: one written for other data does not compile.
+- **The data is validated when the job is received**, and the method gets what the schema returns: parsed, with its defaults. A job whose data does not match is [rejected at once](#when-a-job-fails) without being processed — whatever sent it, an older version of your application included.
+- **A new kind of job is a new method**, here or in another processor: not a new case in a `switch`. A class can hold several, of several queues.
+- What the method returns is given to the [`POST_PROCESS`](#events) event; what it throws makes the job [fail](#when-a-job-fails).
 
-Two processors that take the same jobs of a queue are refused when the worker starts, and so is a processor of a queue that is not declared.
+Two methods given the same jobs are refused when the worker starts, and so is a job of a queue that is not declared.
 
-A `Job` has:
+A job has:
 
 | Property | |
 |---|---|
 | `id` | Given by the broker; the same at each attempt. |
-| `name`, `data` | What was sent. |
+| `name`, `data` | What was sent; the data as the schema returned it. |
 | `attempt` | `1` the first time the job is processed. |
 | `queue` | The name of its queue. |
 | `native` | What the adapter got from the broker for this job ([Going native](#going-native)). |
+
+### Jobs that nothing describes
+
+Some jobs have no definition: the ones another system publishes, for example. They are sent and processed by name, and their data is `unknown`:
+
+```ts
+await this.emails.send('newsletter', { edition: 42 });
+```
+
+```ts
+// The "newsletter" jobs of the queue
+@Process({ queue: 'emails', name: 'newsletter' })
+async sendNewsletter(job: Job) {}
+
+// Every job of the queue that no other method names
+@Process({ queue: 'emails' })
+async sendOther(job: Job) {}
+```
+
+Nothing is validated for them: check what you read.
 
 ### Running the worker
 
@@ -188,7 +229,7 @@ It is a process of its own, apart from your web server: both can be scaled and r
 A job fails when its processor throws. It is then given another attempt, after a delay, as many times as the `retry` of its queue allows, and **rejected** after the last one. What a rejected job becomes is the broker's business — see your adapter: BullMQ keeps it in its failed jobs, RabbitMQ in a queue of its own, NATS on a subject of its own.
 
 - Throw an `UnrecoverableJobError` for a job that another attempt will not fix (an address that does not exist): it is rejected at once.
-- A job whose name no processor takes is rejected at once too.
+- A job whose data does not match its definition, and a job whose name no method takes, are rejected at once too.
 - **A job can be processed more than once**: when its processor fails after it did part of the work, or when a worker dies in the middle of it. Write processors that can run twice for the same job.
 
 To decide case by case, listen to the [`FAILED`](#queuejobfailedevent) event.
@@ -227,13 +268,14 @@ The module only knows what every broker can do: a name, data, a delay, attempts,
 - **When sending**, `options.native` is given to the adapter as it is:
 
   ```ts
-  await this.emails.send('confirmation', data, { native: { priority: 1 } });
+  await this.emails.send(confirmation, data, { native: { priority: 1 } });
   ```
 
-- **When processing**, `job.native` is what the broker delivered (the job of BullMQ, the message of RabbitMQ):
+- **When processing**, `job.native` is what the broker delivered (the job of BullMQ, the message of RabbitMQ). The second type argument of `JobOf` says which:
 
   ```ts
-  async process(job: Job<Confirmation, BullMQJob>) {
+  @Process(confirmation)
+  async confirm(job: JobOf<typeof confirmation, BullMQJob>) {
     await job.native.updateProgress(50);
   }
   ```
@@ -257,7 +299,7 @@ Each adapter documents what it takes and what it gives. What you write this way 
 #### QueuePreSendEvent
 
 - `getQueue(): string`, `getName(): string`
-- `getData(): unknown` / `setData(data): this` - To add something to every job: a correlation id, the user who asked
+- `getData(): unknown` / `setData(data): this` - To add something to every job: a correlation id, the user who asked. The data of a job of a definition is validated as the listeners left it
 - `getDelay(): number` / `setDelay(delay: number): this`
 - `getNative(): unknown` / `setNative(native): this` - The options of the broker
 
@@ -272,9 +314,9 @@ Each adapter documents what it takes and what it gives. What you write this way 
 
 #### QueueJobPreProcessEvent, QueueJobPostProcessEvent
 
-- `getJob(): Job`
-- `getProcessor(): AbstractJobProcessor`
-- `getResult(): unknown` (on `POST_PROCESS`) - What the processor returned
+- `getJob(): Job` - With its data as the schema of its definition returned it
+- `getProcessor(): AbstractJobProcessor` - The processor whose method is given the job
+- `getResult(): unknown` (on `POST_PROCESS`) - What the method returned
 
 A listener of these two that throws makes the job fail.
 

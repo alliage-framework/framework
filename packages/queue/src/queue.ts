@@ -3,16 +3,17 @@ import { Logger } from '@alliage/logger';
 
 import { AbstractQueueAdapter } from './adapter/index.js';
 import { Config } from './config.js';
-import { UnknownQueueAdapterError, UnknownQueueError } from './errors.js';
+import { JobDefinition, JobInput, validateJobData } from './definition.js';
+import { JobQueueMismatchError, UnknownQueueAdapterError, UnknownQueueError } from './errors.js';
 import { QueuePostSendEvent, QueuePreSendEvent } from './events.js';
 import { SendOptions } from './job.js';
 
 /**
  * A queue of the configuration: what jobs are sent with
  */
-export class Queue {
+export class Queue<Name extends string = string> {
   constructor(
-    private name: string,
+    private name: Name,
     private manager: QueueManager,
     private eventManager: EventManager,
   ) {}
@@ -22,12 +23,29 @@ export class Queue {
   }
 
   /**
-   * Sends a job, to be processed once by a worker of the queue
-   * @param name What kind of job it is: its processor is chosen from it
+   * Sends a job of a definition, to be processed once by a worker of the queue. Its data is
+   * checked against the schema of the definition before it leaves
+   * @returns The id of the job
+   */
+  send<D extends JobDefinition<Name>>(
+    definition: D,
+    data: JobInput<D>,
+    options?: SendOptions,
+  ): Promise<string>;
+
+  /**
+   * Sends a job whose data nothing describes
+   * @param name What kind of job it is: the method that processes it is chosen from it
    * @param data Anything JSON can hold
    * @returns The id of the job
    */
-  async send(name: string, data: unknown = null, options: SendOptions = {}) {
+  send(name: string, data?: unknown, options?: SendOptions): Promise<string>;
+
+  async send(job: string | JobDefinition, data: unknown = null, options: SendOptions = {}) {
+    const name = typeof job === 'string' ? job : job.name;
+    if (typeof job !== 'string' && job.queue !== this.name) {
+      throw new JobQueueMismatchError(job.name, job.queue, this.name);
+    }
     const preSendEvent = await this.eventManager.emit(
       new QueuePreSendEvent({
         queue: this.name,
@@ -40,6 +58,11 @@ export class Queue {
     const payload = { data: preSendEvent.getData(), delay: preSendEvent.getDelay() };
     if (!(payload.delay >= 0) || !Number.isFinite(payload.delay)) {
       throw new RangeError(`The delay of a job must be a positive number of milliseconds`);
+    }
+    if (typeof job !== 'string') {
+      // As JSON gives it back: what is checked is what a processor will receive, so that a
+      // schema that cannot read its own data fails here and not in a worker
+      await validateJobData(job, JSON.parse(JSON.stringify(payload.data)));
     }
 
     const id = await this.manager
@@ -110,6 +133,8 @@ export class QueueManager {
   /**
    * A queue of the configuration
    */
+  get<Name extends string>(name: Name): Queue<Name>;
+
   get(name: string) {
     let queue = this.queues.get(name);
     if (!queue) {

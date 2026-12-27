@@ -90,7 +90,7 @@ A lost connection is opened again by the client, as many times as it takes, and 
 | A job that is rejected | The same message, moved to the subject `<subjectPrefix>.<queue>.failed` with the reason in its `Job-Error` header |
 
 - **Nothing consumes `<queue>.failed`**: the messages stay in the stream until you read them, to look at what went wrong or send a job again.
-- **Anything can publish a job**: a message with a JSON payload published on the subject of a queue is one. Its `Job-Name` header chooses its processor; without one, it goes to the processor that names no job.
+- **Anything can publish a job**: a message with a JSON payload published on the subject of a queue is one. Its `Job-Name` header chooses the method that processes it; without one, it goes to the method that names no job. Its data is validated like any other when its name is the one of a definition.
 - A queue name becomes part of a subject: keep to letters, digits, `-`, `_` and `.`.
 - Stopping a worker takes up to a second longer than its jobs: the time for its last request to the server to end.
 
@@ -105,7 +105,7 @@ import { NatsSendOptions } from '@alliage/queue-nats';
 
 // The server keeps one message per id for a while: sending the same order twice makes one job
 const native: NatsSendOptions = { msgID: `confirmation-${order.id}`, headers: { Tenant: 'acme' } };
-await this.emails.send('confirmation', { orderId: order.id }, { native });
+await this.emails.send(confirmation, { orderId: order.id }, { native });
 ```
 
 The headers follow the message when it is retried.
@@ -113,11 +113,12 @@ The headers follow the message when it is retried.
 **The message of JetStream**, as the `native` of the job a processor receives:
 
 ```ts
-import { AbstractJobProcessor, Job } from '@alliage/queue';
+import { AbstractJobProcessor, JobOf, Process } from '@alliage/queue';
 import type { JsMsg } from '@nats-io/jetstream';
 
-export default class ConfirmationProcessor extends AbstractJobProcessor<Confirmation> {
-  async process(job: Job<Confirmation, JsMsg>) {
+export default class EmailProcessor extends AbstractJobProcessor {
+  @Process(confirmation)
+  async confirm(job: JobOf<typeof confirmation, JsMsg>) {
     const tenant = job.native.headers?.get('Tenant');
     // ...
   }

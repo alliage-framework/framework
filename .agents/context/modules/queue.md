@@ -1,6 +1,6 @@
 ---
 name: modules-queue
-description: 'The queue module: queues declared in the configuration, processors routed by job name, the worker and what it decides (retries, outcomes), the adapter contract and its conformance cases, the three ways to reach the broker natively, the memory adapter, shutdown.'
+description: 'The queue module: queues declared in the configuration, jobs declared once and typed on both sides, processors whose methods are given jobs by @Process, the worker and what it decides (retries, outcomes), the adapter contract and its conformance cases, the three ways to reach the broker natively, the memory adapter, shutdown.'
 ---
 
 # Queue
@@ -20,11 +20,54 @@ server. Public API: `packages/queue/README.md`. The adapters:
 | `config/queue.yaml` (`src/config.ts`) | `adapter`, and `queues`: `concurrency` and `retry` of each |
 | `QueueManager` / `Queue` (`src/queue.ts`) | the queues of the configuration, the adapter selected by name; `Queue.send()` |
 | `queue(name)` (`src/dependencies.ts`) | a `derived` dependency on one `Queue`, like `logger(scope)` |
-| `AbstractJobProcessor` (`src/processor.ts`) | `getQueueName()`, `getJobNames()`, `process(job)` |
+| `defineJob`, `JobOf`, `JobInput` (`src/definition.ts`) | a job declared once: queue, name, schema of the data |
+| `AbstractJobProcessor`, `@Process` (`src/processor.ts`, `src/decorations.ts`) | a holder of handlers, filled by the decorator |
 | `QueueWorker` (`src/worker.ts`) | consumes the queues, routes each job, decides what becomes of it |
 | `WorkProcess` (`src/process/`) | the `queue:work` process |
 | `AbstractQueueAdapter`, `MemoryQueueAdapter` (`src/adapter/`) | the contract, and the built-in adapter |
 | `adapterConformanceCases` (`src/conformance.ts`) | the contract as executable cases |
+
+## Jobs are declared once
+
+`defineJob({ queue, name, data })` returns what it receives, like
+`defineContract` of [`rest-api`](/.agents/context/web/rest-api.md#contracts-and-actions):
+a runtime value that carries the types. `Queue.send(definition, data)` and
+`@Process(definition)` are both typed from it, and both validate.
+
+- **Validated twice, for two different reasons.** On `send`, so that a wrong
+  job fails where it was written. On receipt, because a worker cannot trust
+  what a broker holds: an older deployment, another system, or the untyped
+  `send(name, data)` may have put it there. Invalid on receipt is an
+  `InvalidJobDataError`, which is an `UnrecoverableJobError`: the data will
+  be the same at the next attempt.
+- **`send` validates what JSON gives back** (`JSON.parse(JSON.stringify(data))`),
+  not the value it was given, and **sends the value it was given**, not the
+  parsed one. The first so that a schema that cannot read its own data over
+  the wire (`z.date()` for a date) fails at the sender; the second so that a
+  transform is applied once, by the receiver.
+- It validates **after `PRE_SEND`**: a listener that changes the data must
+  leave it valid.
+- **The schema is any [Standard Schema](https://standardschema.dev)**, typed
+  by a copy of that interface (`JobSchema`), not `z.ZodType`. Zod is what the
+  docs show and what this repository uses, but a `ZodType` of this package's
+  copy of Zod would not accept the schema of an application on another
+  version of it, and the cure `rest-api` took — Zod as a peer dependency —
+  would make every user of the queue install Zod for a feature that is
+  optional. Only `~standard.validate` is called, so the application's own
+  copy does the work.
+- **`@Process` is typed by its parameter**, as `@Implement` is: the method
+  must accept `JobOf<D, any>`, `any` being what the broker gives, since a
+  method may ask for the job of its adapter. It does not return the method
+  (TS1270, [rest-api](/.agents/context/web/rest-api.md#contracts-and-actions)).
+- **Unit tests are not type-checked**: what the compiler accepts and refuses
+  is pinned by `src/__tests__/typed-jobs.test-d.ts`
+  ([type tests](/.agents/context/project/testing.md#unit-tests)). Its imports
+  end in `.js`: without the extension they resolve to `any` under `tsc`, and
+  every `@ts-expect-error` is then reported unused — which is how a file that
+  tests nothing shows.
+- A job without a definition is a `JobTarget` without `data`
+  (`@Process({ queue, name? })`, `send(name, data)`): untyped and not
+  validated. It is how what another system publishes is processed.
 
 ## What is the module's, and what is the adapter's
 
@@ -53,21 +96,25 @@ perform: `ack`, `retry(delay)`, `reject(error)`.
 ## Rules that are easy to break
 
 - **A queue is declared in the configuration before it is used.**
-  `QueueManager.get()` and a processor's `getQueueName()` both fail on an
-  unknown name: a typo would otherwise send jobs nothing reads, or wait for
-  jobs nothing sends.
-- **One processor per job name per queue**, plus at most one without names
-  that takes the rest. Checked when the worker starts, before anything is
-  consumed (`DuplicateJobProcessorError`). It replaces the `switch` on the job
-  name: a new kind of job is a new service.
+  `QueueManager.get()` and the queue of a `@Process` both fail on an unknown
+  name: a typo would otherwise send jobs nothing reads, or wait for jobs
+  nothing sends.
+- **A processor is a holder of handlers**, as a controller is of routes:
+  `@Process` registers one in an initializer (`addHandler`), read from the
+  instance, and the worker collects them (`getHandlers()`). A class can hold
+  several, of several queues.
+- **One method per job name per queue**, plus at most one without a name that
+  takes the rest. Checked when the worker starts, before anything is consumed
+  (`DuplicateJobProcessorError`). It replaces the `switch` on the job name: a
+  new kind of job is a new method.
 - **The adapter is always told what became of a job.** `handle()` never
   rejects; a listener of `FAILED` that throws is logged and the decision of
   the configuration applies. Only the adapter failing to perform an outcome
   leaves a job unanswered (`Job outcome not delivered`): the broker then
   redelivers it when it gives the worker up.
-- **Not retried**: `UnrecoverableJobError` (the processor says so) and
-  `UnknownJobError` (no processor takes the name — another attempt changes
-  nothing).
+- **Not retried**: `UnrecoverableJobError` (the processor says so, or the
+  data does not match the definition) and `UnknownJobError` (no method takes
+  the name — another attempt changes nothing).
 - **A listener of `PRE_PROCESS` or `POST_PROCESS` that throws fails the
   job**, even when the processor succeeded: they are part of processing it.
 - **Data is JSON.** Every adapter serializes; the memory one does too
@@ -142,9 +189,11 @@ the data of a job.
 
 ## Tests
 
-- Unit: the worker against the memory adapter with fake timers.
+- Unit: the worker against the memory adapter with fake timers; the typing of
+  jobs in `typed-jobs.test-d.ts`.
 - `packages/queue/integration-tests`: installation, a process that sends and
-  works on jobs (routing, retries, rejection, logs), an adapter that is a
+  works on jobs of a definition and jobs nothing describes (routing, data
+  refused when sent and when received, retries, rejection, logs), an adapter that is a
   service of the application, an undeclared queue, an unknown adapter.
 
 ## Related

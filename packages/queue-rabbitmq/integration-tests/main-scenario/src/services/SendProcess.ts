@@ -5,13 +5,15 @@ import { Queue, queue } from '@alliage/queue';
 import { RabbitMQQueueAdapter, RabbitMQSendOptions } from '@alliage/queue-rabbitmq';
 import { Service } from '@alliage/service-loader';
 
+import { welcome } from '../jobs.js';
+
 /**
  * Sends jobs and ends: something else processes them
  */
 @Service('send_process', [queue('emails'), instanceOf(RabbitMQQueueAdapter)])
 export default class SendProcess extends AbstractProcess {
   constructor(
-    private emails: Queue,
+    private emails: Queue<'emails'>,
     private adapter: RabbitMQQueueAdapter,
   ) {
     super();
@@ -27,19 +29,19 @@ export default class SendProcess extends AbstractProcess {
 
   async execute(args: Arguments) {
     if (args.get('kind') === 'slow') {
-      await this.emails.send('welcome', { to: 'slow', duration: 800 });
+      await this.emails.send(welcome, { to: 'slow', duration: 800 });
       return true;
     }
     if (args.get('kind') === 'broken') {
-      await this.emails.send('welcome', { to: 'nobody', failures: 9 });
+      await this.emails.send(welcome, { to: 'nobody', failures: 9 });
       return true;
     }
 
-    await this.emails.send('welcome', { to: 'jane' });
-    await this.emails.send('welcome', { to: 'john', failures: 1 });
+    await this.emails.send(welcome, { to: 'jane' });
+    await this.emails.send(welcome, { to: 'john', failures: 1 });
     // An option of amqplib, which the queue module knows nothing of
     const native: RabbitMQSendOptions = { correlationId: 'order-42' };
-    await this.emails.send('welcome', { to: 'vip' }, { native });
+    await this.emails.send(welcome, { to: 'vip' }, { native });
 
     // The connection of amqplib itself, for what the queue module does not offer
     const channel = await (await this.adapter.getConnection()).createChannel();

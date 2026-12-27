@@ -1,10 +1,17 @@
 import { ServiceContainer } from '@alliage/di';
 import { EventManager } from '@alliage/lifecycle';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { z } from 'zod';
 
 import { AbstractQueueAdapter } from '../adapter';
+import { defineJob } from '../definition';
 import { queue } from '../dependencies';
-import { UnknownQueueAdapterError, UnknownQueueError } from '../errors';
+import {
+  InvalidJobDataError,
+  JobQueueMismatchError,
+  UnknownQueueAdapterError,
+  UnknownQueueError,
+} from '../errors';
 import { QueuePostSendEvent, QueuePreSendEvent } from '../events';
 import { Queue, QueueManager } from '../queue';
 
@@ -191,6 +198,66 @@ describe('queue/queue', () => {
         );
         expect(events[1].getData()).toEqual({ to: 'jane', traceId: 'abc' });
         expect(events[1].getDelay()).toBe(100);
+      });
+
+      describe('a job of a definition', () => {
+        const welcome = defineJob({
+          queue: 'emails',
+          name: 'welcome',
+          data: z.object({ to: z.string(), at: z.coerce.date().optional() }),
+        });
+
+        it('should be sent under the name of its definition, with its data as it was given', async () => {
+          const at = new Date(0);
+          const id = await createManager().get('emails').send(welcome, { to: 'jane', at }, { delay: 10 });
+
+          expect(id).toEqual('job-1');
+          // Not what the schema makes of it: the processor is the one that parses it
+          expect(adapters[1].send).toHaveBeenCalledWith(
+            'emails',
+            { name: 'welcome', data: { to: 'jane', at } },
+            { delay: 10, native: undefined },
+          );
+          expect(events[0].getName()).toEqual('welcome');
+        });
+
+        it('should not be sent when its data does not match its schema', async () => {
+          const send = createManager().get('emails').send(welcome, { to: 42 } as never);
+
+          await expect(send).rejects.toThrow(InvalidJobDataError);
+          await expect(send).rejects.toThrow(
+            'Invalid data for the "welcome" job of the queue "emails": to: Invalid input: expected string, received number',
+          );
+          expect(adapters[1].send).not.toHaveBeenCalled();
+        });
+
+        it('should not be sent when its schema cannot read what JSON makes of its data', async () => {
+          // A date leaves as a string: a schema that only takes a Date would refuse it in the worker
+          const strict = defineJob({ queue: 'emails', name: 'strict', data: z.object({ at: z.date() }) });
+
+          await expect(
+            createManager().get('emails').send(strict, { at: new Date(0) }),
+          ).rejects.toThrow('at: Invalid input: expected date, received string');
+          expect(adapters[1].send).not.toHaveBeenCalled();
+        });
+
+        it('should be checked as a listener of PRE_SEND left its data', async () => {
+          eventManager.on(QueuePreSendEvent, (event) => void event.setData({ to: null }));
+
+          await expect(createManager().get('emails').send(welcome, { to: 'jane' })).rejects.toThrow(
+            InvalidJobDataError,
+          );
+        });
+
+        it('should not be sent to another queue than the one of its definition', async () => {
+          const send = createManager().get('reports').send(welcome as never, { to: 'jane' } as never);
+
+          await expect(send).rejects.toThrow(JobQueueMismatchError);
+          await expect(send).rejects.toThrow(
+            'The "welcome" jobs go through the queue "emails": they cannot be sent to the queue "reports"',
+          );
+          expect(events).toEqual([]);
+        });
       });
 
       it.each([-1, NaN, Infinity])('should refuse a delay of %d', async (delay) => {
