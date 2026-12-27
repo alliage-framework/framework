@@ -5,6 +5,10 @@ name: Import release tags
 #
 # The latest tag of each release group points to the commit where the import was completed, so that
 # the next changelogs only list what changed since then. Older tags point to the imported commits.
+#
+# The groups created in this repository (cache, guard, response-cache, throttler) were never
+# released: their tag points to the commit before their package was added, so that their first
+# release has a previous tag and a changelog that starts with them.
 on:
   workflow_dispatch:
 
@@ -28,6 +32,7 @@ jobs:
               git push origin "refs/tags/$tag"
             fi
           done <<'TAGS'
+          cache@0.1.0-beta.0 3bc6a7ad33c3c00e44d02c421ca3644ae509eaba
           core@0.1.0-beta.0 0610c9b04157d0f74fa86099e7a330eabaf674ff
           core@0.1.0-beta.1 7ceb58bf2fe1e19d7eb92252f45ae4278d8b9b7d
           core@0.1.0-beta.2 8678abd89d17cd9d4f56cb7e63a1b25abc5d7c4f
@@ -40,6 +45,8 @@ jobs:
           create-app-cli@1.0.0-beta.2 a70446677138a17792056074f599bccbba002720
           create-app-cli@1.0.0-beta.3 5027590b4b58243f4beeaa75bde7ffa2763335d3
           framework@1.0.0-beta.5 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          guard@0.1.0-beta.0 54859bf9821cbf751dcefd6f9a1fa975114fb124
+          response-cache@0.1.0-beta.0 aabecfad717ff7ca487ca99a2cda45293cf30b62
           rest-api@1.0.0-beta.1 9d52c6eff9d90195fe48b42060af964c314b80af
           rest-api@1.0.0-beta.2 47591e18622db2a1e98cc456834a20129fb7142d
           rest-api@1.0.0-beta.3 f2a1305d905095ba203fefc9cc1daa5cbf63d461
@@ -58,6 +65,7 @@ jobs:
           sandbox@1.0.0-beta.2 2befe2f07644f3318a144eb7ddab35902492e569
           sandbox@1.0.0-beta.3 ca9719d5251fa9b4bc923ee7befcb4c3f3cae889
           sandbox@1.0.0-beta.4 5027590b4b58243f4beeaa75bde7ffa2763335d3
+          throttler@0.1.0-beta.0 abf6f2c048382026dedc043cb6dda57ba95660e5
           typescript@1.0.0-beta.1 41cc77d41129ffaa79042e63645370121c664ae8
           typescript@1.0.0-beta.2 1fe1043989297bbbc8c732e19667e616cb7f9a0e
           typescript@1.0.0-beta.3 1712386f1e6ebc617eb522dc5436dcf07f72d1b9

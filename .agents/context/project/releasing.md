@@ -26,13 +26,28 @@ version line; a package created here (`cache`, `guard`, `throttler`, `response-c
 Every group is `fixed`: all its packages get the same version, changed or not.
 A new package must be added to a group in `nx.json`, or it is never released.
 
-**A group that was never released has no tag, and its first release fails**
-at the changelog step (`Unable to determine the previous git tag`), dry run
-included: the version is bumped, nothing is published. It is the case of
-`cache`, `guard`, `throttler` and `response-cache` until they are released once. What the first release needs is not
-settled: `--first-release` is not an input of the workflow, and
-`release.changelog.automaticFromRef` was tried and rejected — it makes the
-first changelog of the group out of the whole history of the repository.
+**A group needs a tag before its first release.** Without one the release
+fails at the changelog step (`Unable to determine the previous git tag`), dry
+run included. A group created here therefore gets a **baseline tag**,
+`<group>@<the version of its package.json>`, on the commit *before* its
+package was added: the first release is then the next version, with a
+changelog that starts with the package. Those of `cache`, `guard`,
+`throttler` and `response-cache` are in `import-release-tags.yml`, next to the
+tags of the imported repositories, which use the same trick
+([tags](/.agents/context/project/monorepo-origin.md#tags)).
+
+- **No group has its tag until that one-off workflow has run**: until then no
+  group can be released, the imported ones included.
+- A dry run in a clone without the tags fails the same way for every group
+  and proves nothing about one of them: fetch them first
+  (`git fetch origin --tags --unshallow`; the cloud sessions clone shallow,
+  without tags).
+- `--first-release` and `release.changelog.automaticFromRef` are not the
+  answer: both make the first changelog of the group out of the whole history
+  of the repository.
+- **Not settled: a group added once `import-release-tags.yml` is deleted.**
+  Its baseline tag has to be created some other way, and tags are not made by
+  hand here ([never by hand](#never-by-hand)).
 
 ## What the workflow does
 
