@@ -123,6 +123,44 @@ describe('Main scenario', () => {
     expect(exitCode).toBe(1);
   });
 
+  it('should compile the configuration and the list of the compiled services after the code', async () => {
+    const read = (file: string) => fs.readFileSync(`${sandbox.getPath()}/${file}`).toString();
+    const tasks = read('config/builder.yaml');
+    fs.writeFileSync(
+      `${sandbox.getPath()}/config/builder.yaml`,
+      `${tasks}  - name: config\n    description: Compile the configuration\n    params: {}\n  - name: services\n    description: Compile the list of services\n    params:\n      basePath: dist\n`,
+    );
+
+    // The build itself loads the services from "src": the list is the one of what "tsc" wrote
+    const build = await execute(sandbox, 'build', ['--env=development', '--use-typescript']);
+    fs.writeFileSync(`${sandbox.getPath()}/config/builder.yaml`, tasks);
+
+    expect(build).toEqual({ stdout: '', stderr: '', exitCode: 0 });
+    expect(read('dist/alliage-services.mjs')).toEqual(
+      `// Compiled by @alliage/service-loader from the files "config/services.yaml" matches: build again instead of editing it
+import * as file0 from "./services/DummyProcess.js";
+
+export default [
+  ["services/DummyProcess.js", file0],
+];
+`,
+    );
+    expect(read('dist/config/services.mjs')).toContain(
+      '"basePath": env.string("ALLIAGE_TS_SERVICES_BASEPATH", "dist"),',
+    );
+
+    const run = await execute(sandbox, 'run', ['dummy-process', 'test']);
+    expect(run.stdout).toContain('Hello Alliage TypeScript ! - test - production\n');
+    expect(run.exitCode).toBe(0);
+
+    // Production reads the list instead of searching "dist": emptied, the process is not found
+    fs.writeFileSync(`${sandbox.getPath()}/dist/alliage-services.mjs`, 'export default [];\n');
+    expect((await execute(sandbox, 'run', ['dummy-process', 'test'])).exitCode).toBe(1);
+
+    // The next build must start from nothing
+    fs.rmSync(`${sandbox.getPath()}/dist`, { recursive: true });
+  });
+
   it('should compile the TypeScript code and run the compiled version', async () => {
     const { waitCompletion: waitBuildCompletion, process: buildProcess } = sandbox.build([
       '--env=development',

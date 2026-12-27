@@ -1,10 +1,16 @@
 import path from 'path';
 import { promises as fs } from 'fs';
 
-import { defineService, Dependency } from '@alliage/di';
+import { defineService, Dependency, instanceOf } from '@alliage/di';
 import { INITIALIZATION_CONTEXT } from '@alliage/framework';
 import { LoggerFactory } from '@alliage/logger';
-import { AbstractLifeCycleAwareModule, EventManager, InitEvent, on } from '@alliage/lifecycle';
+import {
+  AbstractLifeCycleAwareModule,
+  EventManager,
+  InitEvent,
+  on,
+  PreInitEvent,
+} from '@alliage/lifecycle';
 
 import { config as moduleConfig } from './config.js';
 import { findServiceFiles, ServiceCompiler } from './compiler.js';
@@ -22,8 +28,31 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
   provides = [moduleConfig, defineService('service_compiler', ServiceCompiler, [])];
 
   getEventHandlers() {
-    return [on(InitEvent, this.handleInit)];
+    return [on(PreInitEvent, this.handlePreInit), on(InitEvent, this.handleInit)];
   }
+
+  /**
+   * Registers the build task that compiles the list of the services. It is a task of the
+   * builder, which is only installed where an application is built: it is imported when a build
+   * starts, and never by the application that runs.
+   */
+  handlePreInit = async (event: PreInitEvent) => {
+    if (event.getContext() !== INITIALIZATION_CONTEXT.BUILD) {
+      return;
+    }
+    try {
+      const { ServicesTask } = await import('./task.js');
+      event
+        .getServiceContainer()
+        .registerService('services_task', ServicesTask, [instanceOf(ServiceCompiler)]);
+    } catch (e) {
+      // A build without the builder has no task to run; anything else is a real failure
+      const { code, message } = e as NodeJS.ErrnoException;
+      if (code !== 'ERR_MODULE_NOT_FOUND' || !message.includes('@alliage/builder')) {
+        throw e;
+      }
+    }
+  };
 
   handleInit = async (event: InitEvent) => {
     const serviceContainer = event.getServiceContainer();

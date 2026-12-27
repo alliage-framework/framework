@@ -57,8 +57,13 @@ Built-in:
   Nothing lists it by default: the default `config/builder.yaml` stays
   `tasks: []`, and an application adds the task to get compiled files.
 
-Other modules contribute tasks by registering a service:
-`typescript` ([typescript](/.agents/context/modules/typescript.md)).
+Other modules contribute tasks by registering a service: `typescript`
+([typescript](/.agents/context/modules/typescript.md)), and `services`, the
+task of `service-loader` that writes the
+[compiled list](/.agents/context/modules/service-loading.md#the-compiled-list)
+of its services. The builder does not know either: **a task belongs to the
+module whose work it does**, and the builder depends on none of them — it has
+the `config` task only because `config-loader` is already below it.
 
 ## Parameters
 

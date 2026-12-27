@@ -54,6 +54,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@alliage/builder": "workspace:^",
     "@alliage/config-loader": "workspace:^",
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
@@ -62,11 +63,17 @@
     "@alliage/module-installer": "workspace:^"
   },
   "peerDependencies": {
+    "@alliage/builder": "workspace:^",
     "@alliage/config-loader": "workspace:^",
     "@alliage/di": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
     "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@alliage/builder": {
+      "optional": true
+    }
   }
 }

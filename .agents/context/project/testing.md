@@ -55,7 +55,7 @@ Nine suites, each a `test:integration` script run by Nx with `--parallel=1`:
 |---|---|
 | `integration-tests/core` | the framework and the eleven core modules, in two scenarios (below) |
 | `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the request events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start; in a second scenario, `request-modules-scenario`, what the modules acting on `PRE_CONTROLLER` do to a request, and in which order: the guards (`guard`), the limits (`throttler`), the cached responses (`response-cache`), and the three with the validation of `rest-api` |
-| `packages/typescript/integration-tests` | the installation (the copied `tsconfig.json`, the build task and the base path merged into the configuration of the other modules), the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
+| `packages/typescript/integration-tests` | the installation (the copied `tsconfig.json`, the build task and the base path merged into the configuration of the other modules), the TypeScript build task (and a build that does not compile), the configuration and the list of services compiled after it by the tasks of the builder and read by the built application, and `--use-typescript` with and without its options, and its exit code |
 | `packages/queue/integration-tests` | the installation, a process that sends jobs and works on them with the memory adapter (jobs of a definition and jobs nothing describes, data refused when sent and when received, routing by job name, retries, a job that cannot be recovered, rejection, the logs of each job), an adapter of the application selected by the configuration, an undeclared queue, an unknown adapter |
 | `packages/queue-bullmq/integration-tests` | **needs a Redis** (`REDIS_URL`): the adapter conformance cases against BullMQ, and a scenario with two processes — jobs that wait in Redis, processed by `queue:work`, a retry, an option and a job of BullMQ, a job in progress finished before the worker stops |
 | `packages/queue-rabbitmq/integration-tests` | **needs a RabbitMQ** (`AMQP_URL`): the same conformance cases and scenario against RabbitMQ, an option and a message of amqplib, and a rejected job kept in its `.failed` queue with the reason |
@@ -85,8 +85,8 @@ applications:
   events come in for each script, environments, configuration (placeholders,
   schema defaults, every error), the five dependency kinds, branches, processes
   (arguments, exit codes, signals, a replaced process), build tasks and their
-  events, the configuration compiled by the build and read in production,
-  logging (levels, scopes, transports, branches, what is kept before
+  events, the configuration and the list of services compiled by the build
+  and read in production, logging (levels, scopes, transports, branches, what is kept before
   the configuration). Its modules and listeners write `[trace] …` lines when
   `APP_TRACE` is set, which is how the tests assert on an order. Its logger is
   silent unless a test sets `LOG_LEVEL`: the other tests assert on the whole

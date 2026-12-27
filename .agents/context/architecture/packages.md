@@ -60,6 +60,12 @@ application must install: importing `@alliage/webserver` from
 `@alliage/lifecycle` would force every CLI application to install a web
 server. The exact graph is `pnpm nx graph`.
 
+`service-loader` has one **optional** dependency sideways, on `builder`, for
+the build task it contributes: imported only while a build runs, never by an
+application that runs
+([how](/.agents/context/modules/service-loading.md#the-build-task)). The
+builder does not depend on it.
+
 `logger` sits right above what it needs for its configuration file, so that
 every other module can depend on it
 ([which ones do](/.agents/context/modules/logging.md#where-it-sits)).
