@@ -31,8 +31,9 @@ explicitly delegated.
    - The branch is `beta` (pre-release) or `main` (stable), CI is green on its
      head.
    - Each selected group has its previous tag (`git tag --list '<group>@*'`),
-     otherwise the changelog step fails — a group that was never released has
-     none ([release groups](/.agents/context/project/releasing.md#release-groups)).
+     otherwise the changelog step fails. No group has one until the
+     `Import release tags` workflow has run
+     ([release groups](/.agents/context/project/releasing.md#release-groups)).
    - `NPM_TOKEN` is configured.
 3. **Preview locally** (changes nothing):
 
