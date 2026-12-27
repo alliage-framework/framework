@@ -1,0 +1,7 @@
+basePath: 'src'
+paths:
+  - 'services/**/*'
+  - 'controllers/**/*'
+  - 'guards/**/*'
+  - 'middlewares/**/*'
+  - 'listeners/**/*'

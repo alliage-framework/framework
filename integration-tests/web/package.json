@@ -12,6 +12,7 @@
     "@alliage/di": "workspace:^",
     "@alliage/events-listener-loader": "workspace:^",
     "@alliage/framework": "workspace:^",
+    "@alliage/guard": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
     "@alliage/logger": "workspace:^",
     "@alliage/module-installer": "workspace:^",

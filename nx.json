@@ -93,6 +93,14 @@
           "createRelease": "github"
         }
       },
+      "guard": {
+        "projects": ["@alliage/guard"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "guard@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
       "create-app-cli": {
         "projects": ["@alliage/create-app-cli"],
         "projectsRelationship": "fixed",
