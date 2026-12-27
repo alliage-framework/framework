@@ -7,8 +7,13 @@ name: Import release tags
 # the next changelogs only list what changed since then. Older tags point to the imported commits.
 #
 # The groups created in this repository (cache, guard, queue, response-cache, throttler) were never
-# released: their tag points to the commit before their package was added, so that their first
-# release has a previous tag and a changelog that starts with them.
+# released: their tag points to a commit that comes before all of their packages, so that their
+# first release has a previous tag. It is the same commit for the five of them, one that changes
+# no workflow file: the token of a workflow may not push a tag to a commit that changes one
+# ("refusing to allow a GitHub App to create or update workflow").
+#
+# A tag that cannot be created does not stop the others: they are all listed at the end, and the
+# run fails. Running it again only creates what is missing.
 on:
   workflow_dispatch:
 
@@ -24,12 +29,14 @@ jobs:
           fetch-depth: 0
       - name: Create the missing tags
         run: |
+          failed=()
           while read -r tag sha; do
             if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
               echo "$tag already exists"
+            elif git tag "$tag" "$sha" && git push origin "refs/tags/$tag"; then
+              echo "$tag created"
             else
-              git tag "$tag" "$sha"
-              git push origin "refs/tags/$tag"
+              failed+=("$tag")
             fi
           done <<'TAGS'
           cache@0.1.0-beta.0 3bc6a7ad33c3c00e44d02c421ca3644ae509eaba
@@ -45,9 +52,9 @@ jobs:
           create-app-cli@1.0.0-beta.2 a70446677138a17792056074f599bccbba002720
           create-app-cli@1.0.0-beta.3 5027590b4b58243f4beeaa75bde7ffa2763335d3
           framework@1.0.0-beta.5 5027590b4b58243f4beeaa75bde7ffa2763335d3
-          guard@0.1.0-beta.0 54859bf9821cbf751dcefd6f9a1fa975114fb124
-          queue@0.1.0-beta.0 c7d891bbab5e18ed8c34dab9cfa1e7b2a9912cd5
-          response-cache@0.1.0-beta.0 aabecfad717ff7ca487ca99a2cda45293cf30b62
+          guard@0.1.0-beta.0 3bc6a7ad33c3c00e44d02c421ca3644ae509eaba
+          queue@0.1.0-beta.0 3bc6a7ad33c3c00e44d02c421ca3644ae509eaba
+          response-cache@0.1.0-beta.0 3bc6a7ad33c3c00e44d02c421ca3644ae509eaba
           rest-api@1.0.0-beta.1 9d52c6eff9d90195fe48b42060af964c314b80af
           rest-api@1.0.0-beta.2 47591e18622db2a1e98cc456834a20129fb7142d
           rest-api@1.0.0-beta.3 f2a1305d905095ba203fefc9cc1daa5cbf63d461
@@ -66,7 +73,7 @@ jobs:
           sandbox@1.0.0-beta.2 2befe2f07644f3318a144eb7ddab35902492e569
           sandbox@1.0.0-beta.3 ca9719d5251fa9b4bc923ee7befcb4c3f3cae889
           sandbox@1.0.0-beta.4 5027590b4b58243f4beeaa75bde7ffa2763335d3
-          throttler@0.1.0-beta.0 abf6f2c048382026dedc043cb6dda57ba95660e5
+          throttler@0.1.0-beta.0 3bc6a7ad33c3c00e44d02c421ca3644ae509eaba
           typescript@1.0.0-beta.1 41cc77d41129ffaa79042e63645370121c664ae8
           typescript@1.0.0-beta.2 1fe1043989297bbbc8c732e19667e616cb7f9a0e
           typescript@1.0.0-beta.3 1712386f1e6ebc617eb522dc5436dcf07f72d1b9
@@ -75,3 +82,7 @@ jobs:
           web@0.1.0-beta.0 2562aa03d3ce828b68de8dffd121cdd330fb3c94
           web@0.1.0-beta.2 5027590b4b58243f4beeaa75bde7ffa2763335d3
           TAGS
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Could not create: ${failed[*]}"
+            exit 1
+          fi

@@ -84,5 +84,6 @@ pnpm nx release prerelease --preid beta --groups=<group> --skip-publish --dry-ru
 
 The dry run must list the new package with the expected version. For a new
 group it then stops on `Unable to determine the previous git tag`: the group
-needs a baseline tag, on the commit before the package is added
+needs a baseline tag, on a commit before the package is added that changes
+no workflow file
 ([release groups](/.agents/context/project/releasing.md#release-groups)).
