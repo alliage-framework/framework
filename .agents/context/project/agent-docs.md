@@ -1,6 +1,6 @@
 ---
 name: project-agent-docs
-description: 'How these docs are organised and written: leaves vs skills, front matter, links, docs:check.'
+description: 'How these docs are organised and written: leaves vs skills, front matter, links, and what docs:check verifies in them and in the READMEs.'
 ---
 
 # Agent docs
@@ -21,6 +21,20 @@ The package READMEs (`packages/*/README.md`) and the website are the **user**
 documentation: how to use a module from an application. Agent docs are about
 working *on* this repository and do not repeat them — a leaf links to the
 README for the public API and keeps the design, the invariants and the traps.
+
+## Links in the READMEs
+
+- A package README links to another package with a **relative path**
+  (`../di#service-container-api`): it follows the reader's branch, and it is
+  what `docs:check` can resolve.
+- The READMEs of `dists/` link to this repository with **absolute URLs**
+  (`https://github.com/alliage-framework/framework/tree/beta/packages/…`):
+  a template is copied into an application, where a relative path leads
+  nowhere. Inside a template, a relative link points to a file of the
+  template.
+- **Never link to a former repository** (`core`, `web`, `sandbox`, `dists`…):
+  they were merged here and no longer change
+  ([origin](/.agents/context/project/monorepo-origin.md)).
 
 ## Context leaves
 
@@ -69,10 +83,19 @@ sub-procedures go in `references/<topic>.md` beside `SKILL.md`.
   index it affects are true again.
 - A principle stated in review is written into the matching leaf, with its
   reason, before the PR merges.
-- `pnpm docs:check` verifies front matter, that every relative link and
-  anchor resolves, and that every leaf and skill is listed in the index. The
-  pre-commit hook and the CI run it, so broken docs cannot land. It cannot tell
-  whether a claim is still *true* — that part is on whoever made the change.
+- `pnpm docs:check` (`scripts/check-docs.mjs`) verifies front matter and that
+  every leaf and skill is listed in the index; then, in the agent docs **and
+  in the READMEs** (the repository's and its directories', each package's,
+  each template's), that
+  every link and anchor resolves. A link counts when it is relative or when it
+  is a `tree` / `blob` URL of this repository — the path must exist here — and
+  an anchor on a directory is looked up in its `README.md`, as GitHub shows
+  it (`#readme` being that README itself). A link to a former repository of the organization is refused. Other
+  URLs are not fetched: the check stays offline and instant. The pre-commit
+  hook and the CI run it, so broken docs cannot land. It cannot tell whether a
+  claim is still *true* — that part is on whoever made the change.
+- The website is not covered: `pnpm website:build` fails on its broken links
+  ([commands](/.agents/context/project/commands.md#website)).
 
 Procedure: [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md).
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Checks the agent docs: front matter on every context leaf and skill, every
-// relative link and anchor resolves, and the context index lists every leaf
-// and skill. See .agents/context/project/agent-docs.md.
+// Checks the docs: front matter on every context leaf and skill, the context
+// index lists every leaf and skill, and every link and anchor of the agent
+// docs and of the READMEs resolves. See .agents/context/project/agent-docs.md.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -18,7 +18,18 @@ const walk = (dir) =>
 
 const leaves = walk(CONTEXT).filter((p) => p !== INDEX);
 const skills = walk(SKILLS);
-const files = [INDEX, ...leaves, ...skills, join(root, 'AGENTS.md'), join(root, 'README.md')];
+// The README of the repository, of its directories, of each package and of each template
+const readmes = ['.', 'packages', 'dists']
+  .flatMap((dir) => [dir, ...readdirSync(join(root, dir)).map((name) => join(dir, name))])
+  .map((dir) => join(root, dir, 'README.md'))
+  .filter((file, index, all) => existsSync(file) && all.indexOf(file) === index);
+const files = [INDEX, ...leaves, ...skills, join(root, 'AGENTS.md'), ...readmes];
+
+// The repositories of the organization that still exist: the others were merged into this
+// one, and what they held is here (.agents/context/project/monorepo-origin.md)
+const ORGANIZATION = /^https?:\/\/github\.com\/alliage-framework\/([^/]+)(.*)$/;
+const REPOSITORY = 'framework';
+const REPOSITORIES = [REPOSITORY, 'alliage-framework.github.io'];
 const errors = [];
 const fail = (file, message) => errors.push(`${relative(root, file)}: ${message}`);
 
@@ -74,17 +85,39 @@ for (const file of skills.filter((p) => p.endsWith('/SKILL.md'))) {
   }
 }
 
+// What a link leads to in this repository; undefined when it leads elsewhere
+function localTarget(file, url) {
+  const [, repository, rest] = url.match(ORGANIZATION) ?? [];
+  if (repository === REPOSITORY) {
+    // A page of this repository on GitHub shows a file or a directory that is here
+    const [inTree, path = ''] = rest.match(/^\/(?:tree|blob)\/[^/]+(\/.*)?$/) ?? [];
+    return inTree || /^\/?$/.test(rest) ? join(root, path) : undefined;
+  }
+  if (/^[a-z][a-z\d+.-]*:/i.test(url)) return undefined;
+  if (!url) return file;
+  return url.startsWith('/') ? join(root, url) : resolve(dirname(file), url);
+}
+
 for (const file of files) {
   for (const [, href] of prose(readFileSync(file, 'utf8')).matchAll(/\]\(([^)\s]+)\)/g)) {
-    if (/^(https?:|mailto:)/.test(href)) continue;
-    const [path, anchor] = href.split('#');
-    const target = path
-      ? path.startsWith('/')
-        ? join(root, path)
-        : resolve(dirname(file), path)
-      : file;
-    if (!existsSync(target)) fail(file, `broken link ${href}`);
-    else if (anchor && target.endsWith('.md') && !anchors(target).has(anchor)) {
+    const [url, anchor] = href.split('#');
+    const [, repository] = url.match(ORGANIZATION) ?? [];
+    if (repository && !REPOSITORIES.includes(repository.replace(/\.git$/, ''))) {
+      fail(file, `link to a former repository ${href}`);
+      continue;
+    }
+    const target = localTarget(file, url);
+    if (!target) continue;
+    if (!existsSync(target)) {
+      fail(file, `broken link ${href}`);
+      continue;
+    }
+    // GitHub shows the README of a directory, under an anchor of its own: "#readme"
+    const directory = statSync(target).isDirectory();
+    const page = directory ? join(target, 'README.md') : target;
+    const found =
+      existsSync(page) && (anchors(page).has(anchor) || (directory && anchor === 'readme'));
+    if (anchor && page.endsWith('.md') && !found) {
       fail(file, `missing anchor ${href}`);
     }
   }
@@ -101,7 +134,9 @@ for (const file of [...leaves, ...skills.filter((p) => p.endsWith('/SKILL.md'))]
 
 if (errors.length) {
   console.error(errors.join('\n'));
-  console.error(`\n${errors.length} problem(s) in the agent docs.`);
+  console.error(`\n${errors.length} problem(s) in the docs.`);
   process.exit(1);
 }
-console.log(`agent docs ok: ${leaves.length} leaves, ${skills.length} skill files`);
+console.log(
+  `docs ok: ${leaves.length} leaves, ${skills.length} skill files, ${readmes.length} READMEs`,
+);

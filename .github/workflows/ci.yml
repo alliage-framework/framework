@@ -25,7 +25,7 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Check the agent docs
+      - name: Check the docs
         run: pnpm docs:check
       - name: Lint
         run: pnpm lint

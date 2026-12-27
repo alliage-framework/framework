@@ -59,6 +59,11 @@ meant to be deleted once it has run.
   `alliage-framework.github.io` repository, which remains the deployment
   target of the website ([website](/.agents/context/website/overview.md#deployment)).
 
+Nothing else may point to them. The READMEs did for a while, with paths that
+had never existed there; `pnpm docs:check` now refuses a link to any
+repository of the organization but this one and the website's
+([links in the READMEs](/.agents/context/project/agent-docs.md#links-in-the-readmes)).
+
 ## Related
 
 - [project/releasing.md](/.agents/context/project/releasing.md)

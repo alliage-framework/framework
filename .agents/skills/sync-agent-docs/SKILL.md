@@ -44,7 +44,10 @@ Read first: [agent docs](/.agents/context/project/agent-docs.md).
    pnpm docs:check
    ```
 
-   It fails on missing front matter, a broken link or anchor, or a leaf or
-   skill absent from the index. The pre-commit hook and the CI run it too.
+   It fails on missing front matter, a leaf or skill absent from the index,
+   and — in the agent docs as in the READMEs — a broken link or anchor or a
+   link to a former repository
+   ([what it verifies](/.agents/context/project/agent-docs.md#keeping-it-true)).
+   The pre-commit hook and the CI run it too.
 9. **Report** in your final summary which docs you changed, or why none
    needed to.

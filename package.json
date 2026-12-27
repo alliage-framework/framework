@@ -19,7 +19,7 @@
     "test:dists": "node scripts/test-dists.mjs",
     "website:start": "pnpm --filter alliage-documentation start",
     "website:build": "pnpm --filter alliage-documentation build",
-    "docs:check": "node scripts/check-agent-docs.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
     "prepare": "husky"
   },
   "devDependencies": {
