@@ -1,0 +1,2 @@
+# yaml-language-server: $schema=../node_modules/@alliage/queue-rabbitmq/dist/schemas/queue-rabbitmq.json
+url: "$(AMQP_URL?amqp://guest:guest@localhost:5672)"

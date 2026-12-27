@@ -45,7 +45,7 @@ service container and event manager — no kernel is started.
 
 ## Integration tests
 
-Seven suites, each a `test:integration` script run by Nx with `--parallel=1`:
+Eight suites, each a `test:integration` script run by Nx with `--parallel=1`:
 
 | Suite | Covers |
 |---|---|
@@ -54,6 +54,7 @@ Seven suites, each a `test:integration` script run by Nx with `--parallel=1`:
 | `packages/typescript/integration-tests` | the installation (the copied `tsconfig.json`, the build task and the base path merged into the configuration of the other modules), the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
 | `packages/queue/integration-tests` | the installation, a process that sends jobs and works on them with the memory adapter (routing by job name, retries, a job that cannot be recovered, rejection, the logs of each job), an undeclared queue, an unknown adapter |
 | `packages/queue-bullmq/integration-tests` | **needs a Redis** (`REDIS_URL`): the adapter conformance cases against BullMQ, and a scenario with two processes — jobs that wait in Redis, processed by `queue:work`, a retry, an option and a job of BullMQ, a job in progress finished before the worker stops |
+| `packages/queue-rabbitmq/integration-tests` | **needs a RabbitMQ** (`AMQP_URL`): the same conformance cases and scenario against RabbitMQ, an option and a message of amqplib, and a rejected job kept in its `.failed` queue with the reason |
 | `packages/cache/integration-tests` | the installation and its default file, a process using the cache in memory, a store of the application selected by the configuration with the default TTL, an unknown store |
 | `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, the generated OpenAPI specification and its `enable` switch |
 
@@ -91,7 +92,9 @@ They drive a real application through
 - **The suite of a queue adapter needs its broker running**
   ([why it does not skip](/.agents/context/modules/queue-adapters.md)): a
   Redis for `queue-bullmq` (`redis-server`, or
-  `docker run -p 6379:6379 redis`). CI starts them as services. Without one,
+  `docker run -p 6379:6379 redis`), a RabbitMQ for `queue-rabbitmq`
+  (`rabbitmq-server`, or `docker run -p 5672:5672 rabbitmq`). CI starts them
+  as services. Without one,
   `pnpm test:integration` fails on that suite with a message saying what to
   start.
 

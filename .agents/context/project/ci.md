@@ -26,9 +26,9 @@ All in `.github/workflows/`.
 4. `pnpm test:integration`, then `pnpm test:dists`.
 
 The job has **service containers** for the brokers the queue adapters are
-tested against (a Redis for `queue-bullmq`), each with a health check so that
-the tests do not start before it answers, and passes their addresses in the
-environment (`REDIS_URL`). A new adapter adds its broker there
+tested against (a Redis for `queue-bullmq`, a RabbitMQ for `queue-rabbitmq`),
+each with a health check so that the tests do not start before it answers,
+and passes their addresses in the environment (`REDIS_URL`, `AMQP_URL`). A new adapter adds its broker there
 ([add-queue-adapter](/.agents/skills/add-queue-adapter/SKILL.md)). The
 Release workflow calls this one, so it gets them too.
 

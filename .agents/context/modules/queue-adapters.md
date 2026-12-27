@@ -25,7 +25,7 @@ What every adapter has in common:
 
 ## BullMQ (`packages/queue-bullmq`)
 
-Name `bullmq`; Redis at `REDIS_URL` for the tests
+Name `bullmq`, over `bullmq`; Redis at `REDIS_URL` for the tests
 (`redis://127.0.0.1:6379` by default).
 
 | Outcome | BullMQ |
@@ -54,6 +54,58 @@ Name `bullmq`; Redis at `REDIS_URL` for the tests
   `removeOnComplete` / `removeOnFail`: BullMQ keeps every job otherwise.
 - BullMQ 6 has no Redis client of its own anymore (`ioredis` is an optional
   peer): the README installs both.
+
+## RabbitMQ (`packages/queue-rabbitmq`)
+
+Name `rabbitmq`, over `amqplib`; a broker at `AMQP_URL` for the tests
+(`amqp://guest:guest@127.0.0.1:5672` by default). No plugin is needed.
+
+A job is a **persistent message of a durable queue** on the default exchange:
+`messageId` is its id, `type` its name, the body its data in JSON, the
+`x-attempt` header its attempt. That is plain AMQP on purpose: anything can
+publish a job, and a message without those is still delivered (attempt 1, an
+id given on the spot, the processor without names).
+
+| Outcome | RabbitMQ |
+|---|---|
+| `ack` | `channel.ack` |
+| `retry(delay)` | the message is **published again** to wait, with `x-attempt + 1` and the same `messageId`, then acknowledged |
+| `reject(error)` | published to `<queue>.failed` (durable) with the `x-error` header, then acknowledged |
+
+- **RabbitMQ does not delay messages.** A delayed job is published to
+  `<queue>.delay.<ms>`, a queue nothing consumes, declared with that TTL and a
+  dead-letter route back to the queue. One queue *per delay*, because a
+  per-message TTL only expires the head of a queue: a short delay would wait
+  behind a long one. They carry `x-expires` (TTL + one minute), so arbitrary
+  delays do not leave queues behind, and are therefore declared at each use.
+- **Publish, then acknowledge**, on a confirm channel: the copy is in the
+  broker before the original leaves it. A crash between the two delivers the
+  job twice, never zero times.
+- **Rejected messages are republished rather than nack-ed to a dead-letter
+  exchange**: a nack cannot carry the reason, and a dead-letter argument on
+  the main queue would refuse every queue that already exists without it.
+  The main queue is declared `durable` and nothing else.
+- **A body that is not JSON never reaches a processor**: the adapter moves it
+  to `<queue>.failed` itself and logs it. It is the one decision an adapter
+  takes, because there is nothing the worker could be given.
+- **Concurrency is the prefetch** of a channel per consumed queue: every
+  unacknowledged message has a handler in progress, so `close()` (cancel the
+  consumers, wait for the handlers, close the connection) leaves nothing
+  half-delivered.
+- **Recovery is amqplib's** (`connect(url, { recovery })`): its `setup` hook
+  runs at each connection, and is where the adapter creates its confirm
+  channel and consumes again for every known consumer. Everything of the
+  previous connection is forgotten there (the declared queues too).
+  `initialMaxRetries: 0` by default: an unreachable broker fails the first
+  job instead of making it wait for ever. `waitForConnect: false` then
+  `waitForConnect()`, to attach the `error` listener before the first attempt
+  — without one, amqplib's error is an uncaught one.
+- Recovery is not covered by an automated test (nothing in CI can cut the
+  connection of a service container): it was checked by hand with
+  `rabbitmqctl close_all_connections`, and the unit tests call `setup` again.
+- The conformance cases leave durable queues with random names in the broker
+  (`conformance-…`): harmless in CI, to clear now and then on a broker that is
+  kept (`rabbitmqctl` or the management UI).
 
 ## Related
 
