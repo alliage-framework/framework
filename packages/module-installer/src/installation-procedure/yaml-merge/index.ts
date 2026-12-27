@@ -1,7 +1,7 @@
 import path from 'path';
 import { promises as fs } from 'fs';
 import { isDeepStrictEqual } from 'node:util';
-import { parseDocument, YAMLSeq } from 'yaml';
+import type { YAMLSeq } from 'yaml';
 import { z } from 'zod';
 
 import {
@@ -69,6 +69,8 @@ export class YamlMergeInstallationProcedure extends AbstractInstallationProcedur
         // Typically the configuration of a module that is not installed: tried again next time
         process.stdout.write(`Skip ${destination}: it does not exist\n`);
       } else {
+        // Imported where it is used: the module is loaded in production, which merges nothing
+        const { parseDocument } = await import('yaml');
         const document = parseDocument(source);
         const content: unknown = document.toJS();
         const replaced: [Keys, unknown][] = [];
@@ -137,6 +139,7 @@ export class YamlMergeInstallationProcedure extends AbstractInstallationProcedur
     )) {
       const source = await readFile(path.resolve(destination));
       if (source !== undefined) {
+        const { parseDocument } = await import('yaml');
         const document = parseDocument(source);
         const content: unknown = document.toJS();
         const replaced = previous[destination]?.replaced ?? [];

@@ -162,8 +162,12 @@ by the sandbox, or a file that pre-existed) nothing can be told apart, and the
 file is kept silently. Directories are copied when missing and never tracked.
 
 **`mergeYaml`** edits the file through the `yaml` Document API, which is what
-keeps comments and formatting. Three things to know before touching it:
+keeps comments and formatting. Four things to know before touching it:
 
+- the `yaml` package is imported inside `proceed()` and `revert()`, not at
+  the top of the file: this module is loaded in production, where nothing is
+  merged and
+  [the parser is not wanted](/.agents/context/modules/configuration.md#the-compiled-version);
 - whether the file changed is tracked by a flag, never by comparing the
   serialized document with the source: an untouched document does not always
   come back as it was written (an empty file becomes `null`, a multi-line flow
