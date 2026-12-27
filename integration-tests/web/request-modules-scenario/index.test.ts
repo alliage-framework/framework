@@ -269,6 +269,23 @@ describe('Request modules scenario', () => {
       expect((await request('GET', '/calls')).data.greeting).toEqual(2);
     });
 
+    it('should leave the requests with credentials out of the cache, unless the action says otherwise', async () => {
+      // "/cached/report" is in the cache, and says nothing about who it is for
+      const [first, second] = [
+        await request('GET', '/cached/report', as('jane:member')),
+        await request('GET', '/cached/report', as('jane:member')),
+      ];
+      expect([first.data.run, second.data.run]).toEqual([3, 4]);
+      // Nor were they cached for the others
+      expect((await request('GET', '/cached/report')).data.run).toEqual(1);
+
+      // An action that lists the credentials caches one response for each
+      const profile = (user: string) => request('GET', '/cached/profile', as(user));
+      expect((await profile('jane:member')).data).toEqual({ name: 'jane', run: 1 });
+      expect((await profile('john:owner')).data).toEqual({ name: 'john', run: 2 });
+      expect((await profile('jane:member')).data).toEqual({ name: 'jane', run: 1 });
+    });
+
     it('should only give a cached response to who the guards let through', async () => {
       const first = await request('GET', '/cached/secret', as('jane:member'));
       expect(first.data).toEqual({ secret: 42, readBy: 'jane' });
@@ -278,7 +295,7 @@ describe('Request modules scenario', () => {
       expect(anonymous.status).toEqual(401);
       expect(anonymous.data).toEqual('Unauthorized');
 
-      // The same response for everyone the guard lets through: the key does not hold the user
+      // The action says its response is the same for everyone the guard lets through
       expect((await request('GET', '/cached/secret', as('john:owner'))).data).toEqual(first.data);
     });
   });

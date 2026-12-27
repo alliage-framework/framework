@@ -22,6 +22,10 @@ describe('response-cache/decorations', () => {
         @CacheResponse({ ttl: 1000, vary: ['Accept-Language'] })
         custom() {}
 
+        @Get('/shared')
+        @CacheResponse({ shared: true })
+        shared() {}
+
         @Get('/plain')
         plain() {}
       }
@@ -29,6 +33,7 @@ describe('response-cache/decorations', () => {
 
       expect(optionsOf(controller, '/default')).toEqual({ ttl: undefined, vary: undefined });
       expect(optionsOf(controller, '/custom')).toEqual({ ttl: 1000, vary: ['Accept-Language'] });
+      expect(optionsOf(controller, '/shared')).toEqual({ shared: true });
       expect(optionsOf(controller, '/plain')).toBeUndefined();
     });
 

@@ -10,6 +10,12 @@ export interface CacheResponseOptions {
    * not share a cached response
    */
   vary?: string[];
+  /**
+   * Whether the response is the same whoever asks. A request that carries credentials (an
+   * `Authorization` or a `Cookie` header that `vary` does not list) is only answered from
+   * the cache, and its response only cached, when it is
+   */
+  shared?: boolean;
 }
 
 const options = defineRouteMetadata<CacheResponseOptions | false>();
@@ -17,12 +23,12 @@ const options = defineRouteMetadata<CacheResponseOptions | false>();
 /**
  * Caches the responses of an action, or of every action of a controller, to GET requests
  */
-export function CacheResponse({ ttl, vary }: CacheResponseOptions = {}) {
+export function CacheResponse({ ttl, vary, shared }: CacheResponseOptions = {}) {
   // Checked when the class is defined rather than when the first response is cached
   if (ttl !== undefined && !(ttl > 0)) {
     throw new RangeError('The TTL of a cached response must be a positive number');
   }
-  return options.decorate({ ttl, vary });
+  return options.decorate({ ttl, vary, shared });
 }
 
 /**

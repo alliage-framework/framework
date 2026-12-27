@@ -1,6 +1,6 @@
 ---
 name: web-response-cache
-description: 'The response-cache module: @CacheResponse on route metadata, the lookup on PRE_CONTROLLER after the guards and the store on POST_REQUEST, what is kept of a response and what is not, the key and why it holds no user, the events.'
+description: 'The response-cache module: @CacheResponse on route metadata, the lookup on PRE_CONTROLLER after the guards and the store on POST_REQUEST, what is kept of a response and what is not, the key, why a request with credentials bypasses the cache unless the action says otherwise, the events.'
 ---
 
 # Response cache
@@ -63,11 +63,31 @@ SHA-256 of the values of those request headers is appended — hashed, because a
 token or a cookie has nothing to do in the keys of a store, which are listed,
 logged and monitored.
 
-**It holds nothing about the user**, on purpose: the common case is a public
-resource, and a key that silently included the `Authorization` header would
-cache one copy per token of what is the same for all. The README says it where
-it matters; `vary` and the writable `key` of `PRE_LOOKUP` are the two ways to
-make a response personal.
+**It holds nothing about the user**: a key that silently included the
+`Authorization` header would cache one copy per token of what is the same for
+all.
+
+## Requests with credentials
+
+**A request that carries an `Authorization` or a `Cookie` header bypasses the
+cache** — no lookup, no `PRE_LOOKUP`, nothing stored — unless the action is
+`shared: true` or its `vary` lists every such header the request has. It is
+the rule of HTTP shared caches, and what makes the default safe: with a key
+that holds no user, `@CacheResponse()` on `/me` would otherwise answer one
+user with the account of another. A warning in a README does not protect
+whoever did not read it; a cache that does nothing does.
+
+- The cost is on purpose and visible: an application whose clients always
+  send their token caches nothing until the actions say `shared`. One `debug`
+  line (`Response not cached for a request with credentials`) tells why.
+- `shared` is a statement about the response, checked by nobody: the module
+  cannot know what an action puts in it.
+- The check comes before `PRE_LOOKUP`, so a listener that completes the key
+  with the user is only reached for a `shared` action. Otherwise a listener
+  written for some actions would decide the safety of all the others.
+- Only these two headers: they are how a browser and an API client say who
+  they are. A scheme of the application's own (an `X-Api-Key`) is not known
+  here, and goes in `vary`.
 
 `vary` also appends the names to the `Vary` header of every response of the
 action, hit or not: the caches between the client and the application need the
@@ -80,9 +100,9 @@ same information.
 listener can add a header), `PRE_STORE` (writable `entry`, `ttl`,
 `cacheable`). No event after the store: the cache emits its own.
 
-Scope `response-cache`: `Response cached` and `Response served from cache`
-(`debug`), with the method and the path. Never the key: it holds the query
-string.
+Scope `response-cache`: `Response cached`, `Response served from cache` and
+`Response not cached for a request with credentials` (`debug`), with the
+method and the path. Never the key: it holds the query string.
 
 An error of the cache is not caught. On the lookup it fails the request
 (the error middlewares); on the store the response is already sent and the
@@ -93,7 +113,8 @@ pipeline logs it.
 - Unit: the two handlers with stand-ins for the cache, the request and the
   response.
 - `integration-tests/web/request-modules-scenario`: over HTTP, a response
-  served twice, the query string and `vary` in the key, a guarded and cached
+  served twice, the query string and `vary` in the key, requests with
+  credentials left out, cached per credential and shared, a guarded and cached
   action, a `rest-api` action that is guarded and cached; and the logs of a
   denial, a store and a hit, without any error.
 

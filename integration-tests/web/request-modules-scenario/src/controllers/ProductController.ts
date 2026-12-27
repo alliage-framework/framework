@@ -27,7 +27,7 @@ export default class ProductController extends AbstractController {
 
   @Implement(showProduct)
   @Guard(AuthenticatedGuard)
-  @CacheResponse()
+  @CacheResponse({ shared: true })
   show({ params }: ActionInput<typeof showProduct>) {
     return { id: params.id, run: this.calls.add('product') };
   }

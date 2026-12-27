@@ -121,8 +121,8 @@ async list(request: AbstractRequest, response: AbstractResponse) {
 
 The first `GET /products` runs the action. For the next minute, the others get its response and the action does not run.
 
-:::warning[The same response for everyone]
-A cached response is sent to every client that may reach the action: nothing in it says who asked first. That is right for a catalog and a leak for `/account`. Cache a response that depends on the user only after saying what it depends on: the README of the module shows how.
+:::info[Signed-in clients]
+A request that carries credentials (an `Authorization` or a `Cookie` header) is left out of the cache by default: its response may be for that user only, and must not become the answer to everyone else. An action whose response is the same whoever asks says so with `@CacheResponse({ shared: true })`, and one whose response depends on the user with `@CacheResponse({ vary: ["Authorization"] })`.
 :::
 
 ## One place, in one order

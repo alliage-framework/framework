@@ -31,6 +31,9 @@ const SCOPE = 'response-cache';
 // Where a request that found nothing in the cache keeps what its response will be stored with
 const PENDING = '@alliage/response-cache';
 
+// The request headers that say who sends it
+const CREDENTIALS = ['authorization', 'cookie'];
+
 interface Pending {
   key: string;
   ttl: number | undefined;
@@ -89,6 +92,21 @@ export default class ResponseCacheModule extends AbstractLifeCycleAwareModule {
     }
 
     const { cache, eventManager, log } = this.getServices();
+    // A response to someone in particular, as far as the module can tell: neither read from
+    // the cache nor kept in it, unless the action says that it is the same for everyone or
+    // which credentials it depends on
+    const varied = options.vary?.map((name) => name.toLowerCase()) ?? [];
+    const personal = CREDENTIALS.some(
+      (name) => request.getHeader(name) !== undefined && !varied.includes(name),
+    );
+    if (personal && !options.shared) {
+      log.debug('Response not cached for a request with credentials', {
+        method: request.getMethod(),
+        path: request.getPath(),
+      });
+      return;
+    }
+
     const preLookupEvent = await eventManager.emit(
       new ResponseCachePreLookupEvent({
         request,
