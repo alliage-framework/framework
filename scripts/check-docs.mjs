@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks the docs: front matter on every context leaf and skill, the context
-// index lists every leaf and skill, and every link and anchor of the agent
-// docs and of the READMEs resolves. See .agents/context/project/agent-docs.md.
+// index lists every leaf and skill, every link and anchor of the agent docs
+// and of the READMEs resolves, and so do the links of the website to this
+// repository. See .agents/context/project/agent-docs.md.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -23,7 +24,10 @@ const readmes = ['.', 'packages', 'dists']
   .flatMap((dir) => [dir, ...readdirSync(join(root, dir)).map((name) => join(dir, name))])
   .map((dir) => join(root, dir, 'README.md'))
   .filter((file, index, all) => existsSync(file) && all.indexOf(file) === index);
-const files = [INDEX, ...leaves, ...skills, join(root, 'AGENTS.md'), ...readmes];
+// The pages of the website. Docusaurus resolves the links between them, and fails the build
+// on a broken one: only their links to GitHub are checked here, which it knows nothing about
+const pages = walk(join(root, 'website/docs'));
+const files = [INDEX, ...leaves, ...skills, join(root, 'AGENTS.md'), ...readmes, ...pages];
 
 // The repositories of the organization that still exist: the others were merged into this
 // one, and what they held is here (.agents/context/project/monorepo-origin.md)
@@ -102,6 +106,7 @@ for (const file of files) {
   for (const [, href] of prose(readFileSync(file, 'utf8')).matchAll(/\]\(([^)\s]+)\)/g)) {
     const [url, anchor] = href.split('#');
     const [, repository] = url.match(ORGANIZATION) ?? [];
+    if (!repository && pages.includes(file)) continue;
     if (repository && !REPOSITORIES.includes(repository.replace(/\.git$/, ''))) {
       fail(file, `link to a former repository ${href}`);
       continue;
@@ -138,5 +143,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `docs ok: ${leaves.length} leaves, ${skills.length} skill files, ${readmes.length} READMEs`,
+  `docs ok: ${leaves.length} leaves, ${skills.length} skill files, ${readmes.length} READMEs, ${pages.length} website pages`,
 );

@@ -129,10 +129,16 @@ pnpm website:start   # port 3000
 pnpm website:build
 ```
 
-- `onBrokenLinks: 'throw'`: an internal link to a page that does not exist
-  fails the build, and so the CI. Broken Markdown links and anchors only warn:
-  read the output of the build after renaming a heading, the concept pages
-  link to each other's sections.
+- **A broken internal link fails the build**, and so the CI, whatever it
+  points to: a page (`onBrokenLinks`), a Markdown file
+  (`onBrokenMarkdownLinks`) or a heading (`onBrokenAnchors`), all three set to
+  `throw`. The last two only warned, and a warning in the output of a build
+  is not read: the concept pages link to each other's sections, and renaming
+  a heading broke them silently.
+- **The links to GitHub are checked by `pnpm docs:check`**, which Docusaurus
+  cannot do: a link to a package or a file of this repository must exist, and
+  none may point to a former repository
+  ([what it verifies](/.agents/context/project/agent-docs.md#keeping-it-true)).
 - `.md` files are parsed as MDX: `{…}` and `<name>` outside code are
   expressions and tags. Keep them in backticks.
 - An admonition title goes in brackets, `:::info[Title]`. The older

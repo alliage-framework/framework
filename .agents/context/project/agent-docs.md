@@ -1,6 +1,6 @@
 ---
 name: project-agent-docs
-description: 'How these docs are organised and written: leaves vs skills, front matter, links, and what docs:check verifies in them and in the READMEs.'
+description: 'How these docs are organised and written: leaves vs skills, front matter, links, and what docs:check verifies in them, in the READMEs and in the website pages.'
 ---
 
 # Agent docs
@@ -94,8 +94,13 @@ sub-procedures go in `references/<topic>.md` beside `SKILL.md`.
   URLs are not fetched: the check stays offline and instant. The pre-commit
   hook and the CI run it, so broken docs cannot land. It cannot tell whether a
   claim is still *true* — that part is on whoever made the change.
-- The website is not covered: `pnpm website:build` fails on its broken links
-  ([commands](/.agents/context/project/commands.md#website)).
+- In the **pages of the website** (`website/docs`), it only checks the links
+  to GitHub, with the same two rules: a URL of this repository must lead to
+  something that exists, and no former repository. The links between the
+  pages are Docusaurus's to resolve — routes, Markdown files, heading ids are
+  its own — and `pnpm website:build` fails on a broken one, anchors included
+  ([website](/.agents/context/website/overview.md#building)). Two
+  checkers for the same links would only disagree.
 
 Procedure: [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md).
 
