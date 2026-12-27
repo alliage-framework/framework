@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { Sandbox } from '@alliage/sandbox';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 
 import { execute, traces, withFile } from '../../helpers.js';
 
@@ -840,6 +840,100 @@ export default class NamedEventsListener extends AbstractEventsListener {
           expect(logged.exitCode).toBe(1);
         },
       );
+    });
+  });
+
+  describe('Compiled configuration', () => {
+    const CHANGED_APP = 'greeting: Changed\nport: 1\ndebug: true\ntags: []\nextra: {}\n';
+    // The build of an application whose only task compiles its configuration
+    const compile = (env?: Record<string, string>) =>
+      replaceFile(
+        'config/builder.yaml',
+        'tasks:\n  - name: config\n    description: Compile the configuration\n    params: {}\n',
+        async () => {
+          expect(await build(['--env=development'], env)).toEqual({ stdout: '', stderr: '', exitCode: 0 });
+        },
+      );
+
+    // The other tests run in production too, and must keep reading the YAML files
+    afterEach(() => {
+      ['dist', 'var'].forEach((directory) =>
+        fs.rmSync(`${sandbox.getPath()}/${directory}`, { recursive: true, force: true }),
+      );
+    });
+
+    it('should compile each configuration file to JavaScript, the placeholders to calls', async () => {
+      // What the environment holds during the build is not written in the files
+      await compile({ APP_GREETING: 'Built', APP_PORT: '1' });
+
+      expect(fs.readdirSync(`${sandbox.getPath()}/dist/config`).sort()).toEqual([
+        'app.mjs',
+        'builder.mjs',
+        'logger.mjs',
+        'parameters.mjs',
+        'services.mjs',
+      ]);
+      expect(readFile('dist/config/app.mjs')).toEqual(`// Compiled by @alliage/config-loader from the YAML file of the same name: build again instead of editing it
+export default (env) => ({
+  "greeting": env.string("APP_GREETING", "Hello"),
+  "port": env.number("APP_PORT", "8080"),
+  "debug": env.boolean("APP_DEBUG", "false"),
+  "tags": env.array("APP_TAGS", "a, b"),
+  "extra": env.json("APP_EXTRA", "{\\"level\\":1}"),
+});
+`);
+      // A file is compiled as it was loaded: with what a listener of POST_FILE_PARSE added
+      expect(readFile('dist/config/parameters.mjs')).toContain('"addedByAppModule": true');
+    });
+
+    it('should read the compiled files in production and the YAML files in development', async () => {
+      await compile();
+
+      await replaceFile('config/app.yaml', CHANGED_APP, async () => {
+        // Production does not see the change, but still reads the environment and applies the schema
+        expect((await inspect([], { APP_PORT: '9090', APP_TAGS: 'x' })).app).toEqual({
+          greeting: 'Hello',
+          port: 9090,
+          debug: false,
+          tags: ['x'],
+          extra: { level: 1 },
+          retries: 3,
+        });
+        expect((await inspect()).parameters).toEqual({
+          nested: { value: 42 },
+          list: ['one', 'two'],
+          addedByAppModule: true,
+        });
+        expect((await inspect(['--env=development'])).app.greeting).toEqual('Changed');
+
+        // A configuration without a compiled version is read from its YAML file
+        fs.rmSync(`${sandbox.getPath()}/dist/config/app.mjs`);
+        expect((await inspect()).app.greeting).toEqual('Changed');
+      });
+    });
+
+    it('should validate what a compiled file gives, and tell which file it is', async () => {
+      await compile();
+
+      const { stderr, exitCode } = await run(['inspect'], { APP_PORT: 'not-a-number' });
+
+      expect(stderr).toContain('ConfigurationSchemaValidationError');
+      expect(stderr).toContain('/dist/config/app.mjs');
+      expect(exitCode).toBe(1);
+    });
+
+    it('should compile to the directory a listener of PRE_LOAD sets, and read from it', async () => {
+      const env = { APP_COMPILED_CONFIG_PATH: 'var/config' };
+      await compile(env);
+
+      expect(exists('var/config/app.mjs')).toBe(true);
+      expect(exists('dist')).toBe(false);
+
+      await replaceFile('config/app.yaml', CHANGED_APP, async () => {
+        expect((await inspect([], env)).app.greeting).toEqual('Hello');
+        // Nothing is compiled where the loader looks by default
+        expect((await inspect()).app.greeting).toEqual('Changed');
+      });
     });
   });
 });

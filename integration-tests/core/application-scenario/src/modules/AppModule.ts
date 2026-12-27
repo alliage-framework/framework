@@ -1,3 +1,4 @@
+import path from 'path';
 import { z } from 'zod';
 import { allInstancesOf, defineService, parameter, ServiceContainer } from '@alliage/di';
 import {
@@ -88,8 +89,16 @@ export default class AppModule extends AbstractLifeCycleAwareModule {
       on(PostInitEvent, this.handlePostInit),
       on(PreRunEvent, this.handlePreRun),
       on(ConfigPostFileParseEvent, this.handlePostFileParse),
+      on(ConfigPreLoadEvent, this.handlePreLoad),
     ];
   }
+
+  // Where the configuration is compiled to by the build, and read from in production
+  handlePreLoad = (event: ConfigPreLoadEvent) => {
+    if (process.env.APP_COMPILED_CONFIG_PATH) {
+      event.setCompiledConfigPath(path.resolve(process.env.APP_COMPILED_CONFIG_PATH));
+    }
+  };
 
   handlePostInit = (event: PostInitEvent) => {
     trace(`${event.getType()} (context: ${event.getContext()})`);

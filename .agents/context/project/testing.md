@@ -85,7 +85,8 @@ applications:
   events come in for each script, environments, configuration (placeholders,
   schema defaults, every error), the five dependency kinds, branches, processes
   (arguments, exit codes, signals, a replaced process), build tasks and their
-  events, logging (levels, scopes, transports, branches, what is kept before
+  events, the configuration compiled by the build and read in production,
+  logging (levels, scopes, transports, branches, what is kept before
   the configuration). Its modules and listeners write `[trace] …` lines when
   `APP_TRACE` is set, which is how the tests assert on an order. Its logger is
   silent unless a test sets `LOG_LEVEL`: the other tests assert on the whole
