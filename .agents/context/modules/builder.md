@@ -1,6 +1,6 @@
 ---
 name: modules-builder
-description: 'What alliage-scripts build does: config/builder.yaml tasks, the task contract, the built-in shell task, parameter validation and the {ENV} placeholder.'
+description: 'What alliage-scripts build does: config/builder.yaml tasks, the task contract, the built-in shell and config tasks, parameter validation and the {ENV} placeholder.'
 ---
 
 # Builder
@@ -44,8 +44,20 @@ name is an `UnknownTaskError` listing the available ones. `BEFORE_ALL_TASKS`
 
 Tasks run sequentially and a failing one stops the build.
 
-Built-in: `shell` (`params.cmd`), which also emits `BEFORE_RUN`, `SUCCESS` and
-`ERROR` events (`ShellTaskBeforeRunEvent`, `ShellTaskSuccessEvent`, `ShellTaskErrorEvent`). Other modules contribute tasks by registering a service:
+Built-in:
+
+- `shell` (`params.cmd`), which also emits `BEFORE_RUN`, `SUCCESS` and
+  `ERROR` events (`ShellTaskBeforeRunEvent`, `ShellTaskSuccessEvent`, `ShellTaskErrorEvent`);
+- `config` (no parameter, `params: {}`), which writes the
+  [compiled version](/.agents/context/modules/configuration.md#the-compiled-version)
+  of the configuration files. It only calls `compile()` of the
+  `ConfigCompiler` service of `config-loader`: what is compiled, and where
+  to, is decided there, so that the build writes where the application reads
+  — a directory given to the task would be a second place to keep in step.
+  Nothing lists it by default: the default `config/builder.yaml` stays
+  `tasks: []`, and an application adds the task to get compiled files.
+
+Other modules contribute tasks by registering a service:
 `typescript` ([typescript](/.agents/context/modules/typescript.md)).
 
 ## Parameters

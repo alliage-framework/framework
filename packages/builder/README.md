@@ -240,6 +240,19 @@ tasks:
       cmd: swagger-codegen generate -i api/specs -l html2 -o api/doc
 ```
 
+#### ConfigTask
+
+The `config` task compiles the configuration files of the application to JavaScript files, which [@alliage/config-loader](../config-loader#compiling-the-configuration-for-production) reads instead of the YAML ones outside of the `development` environment, for a faster start:
+
+```yaml
+tasks:
+  - name: config
+    description: Compile the configuration
+    params: {}
+```
+
+It takes no parameter. The files are written to `./dist/config`, the directory the config loader reads them from; see [how to change it](../config-loader#changing-the-directory). The environment variables are not read by the build: the compiled files read them when the application starts.
+
 ## Events
 
 Each event has its own class, which is what you listen with, in the `getEventHandlers()` of a module or of an [events listener](../events-listener-loader):

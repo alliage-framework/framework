@@ -88,16 +88,54 @@ tasks:
       cmd: "cp -r assets dist/assets"
 ```
 
-Two tasks are available out of the box:
+Three tasks are available out of the box:
 
 | Task | Provided by | Does |
 |---|---|---|
 | `typescript` | `@alliage/typescript` | Compiles a TypeScript project |
 | `shell` | `@alliage/builder` | Runs a shell command |
+| `config` | `@alliage/builder` | Compiles the configuration files ([below](#compiling-the-configuration)) |
 
 Tasks run one after the other, and a task that fails stops the build.
 
 A task is, once again, a [service extending a base class](./services.md#all-the-services-of-this-kind), here `AbstractTask`. A module, or your own application, adds a build step by registering one; the builder finds it by its name.
+
+### Compiling the configuration
+
+Your code is not the only thing that can be prepared ahead. Reading YAML files is work done at every start: a parser to load, files to parse. The `config` task does it once, during the build, and writes each configuration file as a JavaScript file:
+
+```yaml title="config/builder.yaml"
+tasks:
+  - name: typescript
+    description: Compile TypeScript code
+    params:
+      projectPath: "./tsconfig.json"
+  - name: config
+    description: Compile the configuration
+    params: {}
+```
+
+```js title="dist/config/parameters.mjs"
+export default (env) => ({
+  "api": {
+    "url": env.string("API_URL"),
+    "timeout": env.number("API_TIMEOUT", "3000"),
+  },
+});
+```
+
+The same split as for your code then applies, with nothing to configure:
+
+- in **`development`**, the application reads `config/*.yaml`, the files you are editing;
+- in **any other environment**, it reads `dist/config/*.mjs` when the build wrote them, and the YAML files otherwise.
+
+Look at what the [placeholders](./configuration.md#values-that-depend-on-where-the-application-runs) became: calls that read the environment **when the application starts**. The build knows nothing of the machine the application will run on, and the configuration is validated at startup exactly as before.
+
+:::caution[Once built, the compiled files are the ones that count]
+Outside of `development`, a YAML file changed after the build has no effect until you build again, just like a TypeScript file.
+:::
+
+The task is optional, and the starter application does not list it: add it to `config/builder.yaml` when you want it. The details are in the [README of `@alliage/config-loader`](https://github.com/alliage-framework/framework/tree/beta/packages/config-loader#compiling-the-configuration-for-production).
 
 ## From your machine to production
 
@@ -122,6 +160,7 @@ What production needs is `dist/`, `config/`, `alliage-modules.json`, `package.js
 - It decides **which modules are loaded**; build tools exist only in `development` and need not be installed in production.
 - In development, **`--use-typescript --watch`** runs the sources; in production, the application runs the **`dist/`** produced by `alliage-scripts build`.
 - The build is a list of **tasks** in `config/builder.yaml`.
+- The **`config`** task compiles the configuration too: YAML files in development, `dist/config/` elsewhere, environment variables still read at startup.
 
 **Practise it:** [Production and customization](../tutorial-rest-api/production-and-customization.md) in the REST API tutorial.
 

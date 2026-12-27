@@ -2,6 +2,7 @@ import { AbstractLifeCycleAwareModule, BuildEvent, EventManager, on } from '@all
 
 import { defineService, instanceOf } from '@alliage/di';
 import { LoggerFactory } from '@alliage/logger';
+import { ConfigCompiler } from '@alliage/config-loader';
 
 import { config as moduleConfig } from './config.js';
 import { AbstractTask, validateParams, UnknownTaskError } from './tasks/index.js';
@@ -13,9 +14,14 @@ import {
   BuilderAfterTaskEvent,
 } from './event.js';
 import { TASK_NAME, ShellTask } from './tasks/shell-task/index.js';
+import { CONFIG_TASK_NAME, ConfigTask } from './tasks/config-task/index.js';
 
 export default class BuilderModule extends AbstractLifeCycleAwareModule {
-  provides = [moduleConfig, defineService(TASK_NAME, ShellTask, [instanceOf(EventManager)])];
+  provides = [
+    moduleConfig,
+    defineService(TASK_NAME, ShellTask, [instanceOf(EventManager)]),
+    defineService(CONFIG_TASK_NAME, ConfigTask, [instanceOf(ConfigCompiler)]),
+  ];
 
   getEventHandlers() {
     return [on(BuildEvent, this.handleBuild)];

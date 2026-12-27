@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { Arguments } from '@alliage/framework';
 import { ServiceContainer, instanceOf } from '@alliage/di';
 import { LoggerFactory } from '@alliage/logger';
+import { ConfigCompiler } from '@alliage/config-loader';
 import { BuildEvent, EventManager } from '@alliage/lifecycle';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
 import { CONFIG_NAME, config } from '../config';
 import { TASK_NAME, ShellTask } from '../tasks/shell-task';
+import { CONFIG_TASK_NAME, ConfigTask } from '../tasks/config-task';
 import { AbstractTask, TaskParamsValidationError, UnknownTaskError } from '../tasks';
 import {
   BuilderBeforeAllTasksEvent,
@@ -43,6 +45,12 @@ describe('builder', () => {
       it('should register the shell task', () => {
         expect(registerServiceSpy).toHaveBeenCalledWith(TASK_NAME, ShellTask, [
           instanceOf(EventManager),
+        ]);
+      });
+
+      it('should register the config task', () => {
+        expect(registerServiceSpy).toHaveBeenCalledWith(CONFIG_TASK_NAME, ConfigTask, [
+          instanceOf(ConfigCompiler),
         ]);
       });
     });
