@@ -31,6 +31,7 @@ const sidebars: SidebarsConfig = {
         'concepts/testing',
         'concepts/web',
         'concepts/guards-limits-and-caches',
+        'concepts/queues',
         'concepts/logging',
         'concepts/big-picture',
       ],

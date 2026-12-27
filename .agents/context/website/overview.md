@@ -46,7 +46,8 @@ single sidebar *is* that path, and the previous/next links follow it:
    modules, lifecycle, services, configuration, events, processes,
    environments and build, testing, web, guards limits and caches (the four
    modules acting on a request before its action, which no template
-   installs), logging, big picture (a trace of one command,
+   installs), queues (jobs, processors, the worker and the broker adapters),
+   logging, big picture (a trace of one command,
    a recap table, questions, the glossary).
 3. **Practice** — the two application tutorials, then the module tutorial.
 
