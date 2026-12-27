@@ -28,10 +28,21 @@ export default class CachedController extends AbstractController {
     response.setBody(request.getHeader('Accept-Language') === 'fr' ? 'Bonjour' : 'Hello');
   }
 
-  // Cached and guarded: what is cached must only go to who may have it
+  // One response per user: the credentials are part of what it depends on
+  @Get('/cached/profile')
+  @Guard(AuthenticatedGuard)
+  @CacheResponse({ vary: ['Authorization'] })
+  profile(request: AbstractRequest, response: AbstractResponse) {
+    response.setBody({
+      name: request.getExtraPayload<User>('user').name,
+      run: this.calls.add('profile'),
+    });
+  }
+
+  // Cached and guarded, the same for every user: it must only go to who may have it
   @Get('/cached/secret')
   @Guard(AuthenticatedGuard)
-  @CacheResponse()
+  @CacheResponse({ shared: true })
   secret(request: AbstractRequest, response: AbstractResponse) {
     this.calls.add('secret');
     response.setBody({ secret: 42, readBy: request.getExtraPayload<User>('user').name });

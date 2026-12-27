@@ -80,6 +80,7 @@ The first request runs the action and its response is cached; the following ones
 |---|---|
 | `ttl` | How long a response is kept, in milliseconds. The [`ttl` of the cache](../cache#configuration) without it. |
 | `vary` | The request headers the response depends on ([below](#responses-that-depend-on-a-header)). |
+| `shared` | `true` when the response is the same whoever asks: it is then cached for the requests that carry credentials too ([below](#requests-with-credentials)). |
 
 On a controller, `@CacheResponse` applies to all its actions; an action decorated with `@CacheResponse` uses its own options, and one decorated with `@SkipCacheResponse()` is left out.
 
@@ -94,9 +95,29 @@ With [@alliage/rest-api](../rest-api), decorate the action that implements a con
 
 ### What a response is cached under
 
-By default, the method and the URL **with its query string**: `/products?page=2` and `/products?page=3` are cached apart.
+By default, the method and the URL **with its query string**: `/products?page=2` and `/products?page=3` are cached apart. Nothing in the key says who sent the request: the requests of the same key get the same response.
 
-**Nothing in the key says who sent the request.** Every client that may reach the action gets the same cached response. That is what you want for a catalog, and a leak for `/me`: do not cache a response that depends on the user without saying so, with [`vary`](#responses-that-depend-on-a-header) or with [the `PRE_LOOKUP` event](#responsecacheprelookupevent).
+### Requests with credentials
+
+A request that carries an `Authorization` or a `Cookie` header comes from someone in particular, and its response may be for that person only. So, unless the action says otherwise, **such a request is left out of the cache**: it is not answered from it, and its response is not kept. The action runs, as if it was not decorated. `@CacheResponse()` on `/me` cannot hand the account of one user to the next.
+
+An action says otherwise in one of two ways:
+
+```ts
+// The same response whoever asks: cached once, for everyone who may reach the action
+@Get('/products')
+@CacheResponse({ shared: true })
+list(request: AbstractRequest, response: AbstractResponse) {}
+
+// One response for each: the credentials are part of what it depends on
+@Get('/me')
+@CacheResponse({ vary: ['Authorization'] })
+me(request: AbstractRequest, response: AbstractResponse) {}
+```
+
+- `shared: true` is what you want for a catalog that clients read while signed in. It is a statement about the response: with it, the first user's response is what the others get.
+- `vary` must list every credential header the request carries (`['Authorization', 'Cookie']` for both), or the request is still left out.
+- With `shared: true` and a key you complete yourself in [the `PRE_LOOKUP` event](#responsecacheprelookupevent), you decide what is shared with whom.
 
 Who *may* reach the action is not the cache's business, and is not weakened by it: the [guards](../guard) are asked before the cache is looked up, at each request.
 
@@ -148,7 +169,7 @@ The three have `getRequest()`, `getResponse()` and `getKey()`.
 - `getController(): AbstractController`, `getHandler(): RouteHandler` - The action the request is for
 - `setKey(key: string): this` - Changes what the response is looked up, and then cached, under
 
-To cache one response per user:
+To cache one response per user, for an action decorated with `@CacheResponse({ shared: true })` — the event is not emitted for a [request with credentials](#requests-with-credentials) otherwise:
 
 ```ts
 handlePreLookup = (event: ResponseCachePreLookupEvent) => {
@@ -185,5 +206,6 @@ Under the `response-cache` scope:
 |---|---|---|
 | `debug` | `Response cached` | `method`, `path` |
 | `debug` | `Response served from cache` | `method`, `path` |
+| `debug` | `Response not cached for a request with credentials` | `method`, `path` |
 
 The `path` is without its query string, and the key is never logged.

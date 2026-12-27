@@ -29,6 +29,10 @@ describe('response-cache', () => {
       @CacheResponse({ vary: ['Accept-Language', 'Authorization'] })
       greeting() {}
 
+      @Get('/catalog')
+      @CacheResponse({ shared: true })
+      catalog() {}
+
       @Post('/report')
       @CacheResponse()
       create() {}
@@ -54,11 +58,15 @@ describe('response-cache', () => {
       requestHeaders: Record<string, string> = {},
     ) {
       const payload: Record<string, unknown> = {};
+      // By lower-case name, as the request of an adapter finds them
+      const sent = Object.fromEntries(
+        Object.entries(requestHeaders).map(([name, value]) => [name.toLowerCase(), value]),
+      );
       const request = {
         getMethod: () => method,
         getOriginalUrl: () => url,
         getPath: () => url.split('?')[0],
-        getHeader: (name: string) => requestHeaders[name],
+        getHeader: (name: string) => sent[name.toLowerCase()],
         getExtraPayload: (name: string) => payload[name],
         setExtraPayload: (name: string, value: unknown) => {
           payload[name] = value;
@@ -337,6 +345,60 @@ describe('response-cache', () => {
         expect(await keyOf({ 'Accept-Language': 'fr', 'X-Other': '1' })).toEqual(french);
         // The values of the headers stay out of the keys
         expect(authenticated).not.toContain('secret');
+      });
+    });
+
+    describe('requests with credentials', () => {
+      it.each([
+        ['an Authorization header', { Authorization: 'Bearer token' }],
+        ['a Cookie header', { cookie: 'session=1' }],
+      ])('should neither look up nor cache the response to a request with %s', async (_, sent) => {
+        entries.set('response:GET /report', { status: 200, headers: {}, body: 'cached' });
+        const exchange = createExchange('GET', '/report', sent);
+        await preController(exchange, '/report');
+        exchange.response.body = 'for this user';
+        await postRequest(exchange);
+
+        expect(emitted()).toEqual([]);
+        expect(cache.get).not.toHaveBeenCalled();
+        expect(cache.set).not.toHaveBeenCalled();
+        expect(exchange.response.end).not.toHaveBeenCalled();
+        expect(log.debug).toHaveBeenCalledWith(
+          'Response not cached for a request with credentials',
+          { method: 'GET', path: '/report' },
+        );
+      });
+
+      it('should cache it when the action says that its response is the same for everyone', async () => {
+        const exchange = createExchange('GET', '/catalog', { Authorization: 'Bearer token' });
+        await preController(exchange, '/catalog');
+        exchange.response.body = 'catalog';
+        await postRequest(exchange);
+
+        // Under the same key as for a request without credentials
+        expect(cache.get).toHaveBeenCalledWith('response:GET /catalog');
+        expect(cache.set).toHaveBeenCalledWith(
+          'response:GET /catalog',
+          expect.any(Object),
+          expect.any(Object),
+        );
+      });
+
+      it('should cache it when the action lists the credentials among what its response depends on', async () => {
+        const exchange = createExchange('GET', '/greeting', { authorization: 'Bearer token' });
+        await preController(exchange, '/greeting');
+
+        expect(emitted()).toEqual(['PRE_LOOKUP']);
+      });
+
+      it('should not cache it when the action only lists some of the credentials', async () => {
+        const exchange = createExchange('GET', '/greeting', {
+          Authorization: 'Bearer token',
+          Cookie: 'session=1',
+        });
+        await preController(exchange, '/greeting');
+
+        expect(emitted()).toEqual([]);
       });
     });
 
