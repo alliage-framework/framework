@@ -182,4 +182,4 @@ And where the cache keeps its entries, or the throttler its counts, is a service
 
 **Go further:** the README of [`@alliage/guard`](https://github.com/alliage-framework/framework/tree/beta/packages/guard#readme), [`@alliage/throttler`](https://github.com/alliage-framework/framework/tree/beta/packages/throttler#readme), [`@alliage/cache`](https://github.com/alliage-framework/framework/tree/beta/packages/cache#readme) and [`@alliage/response-cache`](https://github.com/alliage-framework/framework/tree/beta/packages/response-cache#readme) lists everything each one offers.
 
-Next: knowing what the application is doing once it runs.
+Next: doing the work a request should not wait for.

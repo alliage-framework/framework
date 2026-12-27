@@ -1,5 +1,5 @@
 ---
-sidebar_position: 13
+sidebar_position: 14
 title: The big picture
 ---
 
@@ -59,6 +59,8 @@ The kernel was involved in steps 1 to 4 only, and all it did was load classes an
 | [Guard](./guards-limits-and-caches.md#guards) | Decides whether a request may reach an action | `src/guards/`, `@Guard` | `@alliage/guard` |
 | [Limit](./guards-limits-and-caches.md#limits) | How many requests a client may send | `config/throttler.yaml`, `@Throttle` | `@alliage/throttler` |
 | [Cache](./guards-limits-and-caches.md#caches) | Keeps what is slow to get, values or whole responses | `config/cache.yaml`, `@CacheResponse` | `@alliage/cache`, `@alliage/response-cache` |
+| [Queue, job](./queues.md) | Work sent to be done in the background | `config/queue.yaml`, `queue("name")` | `@alliage/queue` and an adapter |
+| [Job processor](./queues.md#processing-a-job) | Does the jobs of a queue | `src/processors/` | `@alliage/queue` |
 | [Logger](./logging.md) | Records what happens, under a scope | `config/logger.yaml` | `@alliage/logger` |
 
 ## Four sentences to keep
@@ -142,6 +144,10 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 **Guard** — A service extending `AbstractGuard`, which decides whether a request may reach the action it targets.
 
+**Job** — A name and JSON data sent to a queue, to be processed in the background by a worker.
+
+**Job processor** — A service extending `AbstractJobProcessor`, which does the jobs of a queue that carry one of its names.
+
 **Kernel** — The core of `@alliage/framework`. It loads the modules and sends them `init`, then `install`, `build` or `run`.
 
 **Lifecycle** — The sequence of events emitted for a command: the initialization events, then those of the script.
@@ -159,6 +165,8 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 **Parameter** — A value held by the service container. Each configuration file is one, named after the file.
 
 **Process** — A service extending `AbstractProcess`: an entry point run with `alliage-scripts run <name>`.
+
+**Queue** — Where jobs wait to be processed, declared in `config/queue.yaml` and kept by a broker through an adapter.
 
 **Sandbox** — A test helper that runs the real application in a temporary folder, as a separate process.
 
