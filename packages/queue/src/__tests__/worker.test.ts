@@ -4,8 +4,10 @@ import { EventManager } from '@alliage/lifecycle';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { Delivery, MemoryQueueAdapter } from '../adapter';
+import { JobSchema } from '../definition';
 import {
   DuplicateJobProcessorError,
+  InvalidJobDataError,
   MissingJobProcessorError,
   UnknownJobError,
   UnknownQueueError,
@@ -30,19 +32,26 @@ describe('queue/worker', () => {
     // What processing a job does, by job name
     let behaviours: Record<string, (job: Job) => unknown>;
 
-    const createProcessor = (label: string, queue: string, jobNames?: string[]) =>
-      new (class extends AbstractJobProcessor {
+    // A processor whose one method is given the jobs of these names, or the others without names
+    const createProcessor = (
+      label: string,
+      queue: string,
+      jobNames: (string | undefined)[] = [undefined],
+      schema?: JobSchema,
+    ) => {
+      const processor = new (class extends AbstractJobProcessor {
         static label = label;
-
-        getQueueName = () => queue;
-
-        getJobNames = () => jobNames;
 
         process = vi.fn(async (job: Job) => {
           calls.push(`${label}(${job.name}#${job.attempt})`);
           return behaviours[job.name]?.(job) ?? `${label} done`;
         });
       })();
+      jobNames.forEach((name) =>
+        processor.addHandler({ queue, name, schema, handle: processor.process }),
+      );
+      return processor;
+    };
 
     const queues = {
       emails: { concurrency: 2, retry: { attempts: 3, delay: 1000, multiplier: 2 } },
@@ -55,13 +64,13 @@ describe('queue/worker', () => {
     let eventManager: EventManager;
     let adapter: MemoryQueueAdapter;
     let manager: QueueManager;
-    let welcome: AbstractJobProcessor;
-    let otherEmails: AbstractJobProcessor;
-    let reports: AbstractJobProcessor;
+    let welcome: ReturnType<typeof createProcessor>;
+    let otherEmails: ReturnType<typeof createProcessor>;
+    let reports: ReturnType<typeof createProcessor>;
     // The events emitted, in order
     let events: any[];
 
-    const createWorker = (processors = [welcome, otherEmails, reports]) =>
+    const createWorker = (processors: AbstractJobProcessor[] = [welcome, otherEmails, reports]) =>
       new QueueWorker(manager, processors, eventManager, log as any, loggers as any);
     const send = (queue: string, name: string, data: unknown = null) =>
       manager.get(queue).send(name, data);
@@ -169,7 +178,7 @@ describe('queue/worker', () => {
           'both process the "reminder" jobs of the queue "emails"',
         );
         await expect(createWorker([otherEmails, alsoOthers]).start()).rejects.toThrow(
-          'both process every job of the queue "emails"',
+          'both process the jobs without a method of their own of the queue "emails"',
         );
         expect(consume).not.toHaveBeenCalled();
       });
@@ -245,6 +254,49 @@ describe('queue/worker', () => {
         expect(seen.sort()).toEqual(['first', 'second']);
         expect(state.get()).toBeUndefined();
         expect(loggers.bind.mock.calls).toEqual([[{ jobId: first }], [{ jobId: second }]]);
+      });
+    });
+
+    describe('a job whose data a schema describes', () => {
+      // Accepts { to: string }, and gives it back with the name in upper case
+      const schema: JobSchema = {
+        '~standard': {
+          version: 1,
+          vendor: 'test',
+          validate: (value) =>
+            typeof (value as { to?: unknown })?.to === 'string'
+              ? { value: { to: (value as { to: string }).to.toUpperCase() } }
+              : { issues: [{ message: 'Expected a string', path: ['to'] }] },
+        },
+      };
+
+      it('should be given to its method with what the schema makes of its data', async () => {
+        const typed = createProcessor('typed', 'emails', ['welcome'], schema);
+        await createWorker([typed]).start();
+        events = [];
+        await send('emails', 'welcome', { to: 'jane', extra: true });
+        await vi.runAllTimersAsync();
+
+        expect(typed.process).toHaveBeenCalledWith(expect.objectContaining({ data: { to: 'JANE' } }));
+        expect(emitted()).toEqual(['PRE_PROCESS', 'POST_PROCESS']);
+        expect(events[0].getJob().data).toEqual({ to: 'JANE' });
+      });
+
+      it('should be rejected at once, without being processed, when its data does not match', async () => {
+        const typed = createProcessor('typed', 'emails', ['welcome'], schema);
+        await createWorker([typed]).start();
+        events = [];
+        await send('emails', 'welcome', { to: 42 });
+        await vi.runAllTimersAsync();
+
+        expect(typed.process).not.toHaveBeenCalled();
+        expect(emitted()).toEqual(['FAILED']);
+        expect(events[0].getRetry()).toBe(false);
+        expect(events[0].getError()).toBeInstanceOf(InvalidJobDataError);
+        expect(events[0].getError().message).toEqual(
+          'Invalid data for the "welcome" job of the queue "emails": to: Expected a string',
+        );
+        expect(adapter.getRejectedJobs()).toHaveLength(1);
       });
     });
 

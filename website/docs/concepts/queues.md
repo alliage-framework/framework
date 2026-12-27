@@ -42,53 +42,68 @@ queues:
       multiplier: 2
 ```
 
-A [service](./services.md) asks for one as a dependency, and sends:
+A job is **declared once**: its queue, its name, and the shape of its data.
+
+```typescript title="src/jobs.ts"
+import { defineJob } from "@alliage/queue";
+import { z } from "zod";
+
+export const confirmation = defineJob({
+  queue: "emails",
+  name: "confirmation",
+  data: z.object({ orderId: z.string(), placedAt: z.coerce.date() }),
+});
+```
+
+A [service](./services.md) asks for the queue as a dependency, and sends:
 
 ```typescript title="src/services/order-service.ts"
 import { Queue, queue } from "@alliage/queue";
 import { Service } from "@alliage/service-loader";
 
+import { confirmation } from "../jobs.js";
+
 @Service("order_service", [queue("emails")])
 export default class OrderService {
-  constructor(private emails: Queue) {}
+  constructor(private emails: Queue<"emails">) {}
 
   async place(order: Order) {
     // ... the order is saved
-    await this.emails.send("confirmation", { orderId: order.id });
+    await this.emails.send(confirmation, { orderId: order.id, placedAt: new Date() });
   }
 }
 ```
 
-A job is a **name**, which says what kind of work it is, and **data**: anything JSON can hold. Send an id rather than the whole order: the worker reads what it needs when it gets to it.
+The compiler checks the data against the declaration, and the module validates it before it leaves. Send an id rather than the whole order: the worker reads what it needs when it gets to it.
 
 ## Processing a job
 
-On the other side, a **processor** is a service that extends `AbstractJobProcessor`:
+On the other side, a **processor** is a service that extends `AbstractJobProcessor`. `@Process` gives one of its methods the jobs of a declaration:
 
-```typescript title="src/processors/confirmation-processor.ts"
+```typescript title="src/processors/email-processor.ts"
 import { instanceOf } from "@alliage/di";
-import { AbstractJobProcessor, Job } from "@alliage/queue";
+import { AbstractJobProcessor, JobOf, Process } from "@alliage/queue";
 import { Service } from "@alliage/service-loader";
 
-@Service("confirmation_processor", [instanceOf(Mailer)])
-export default class ConfirmationProcessor extends AbstractJobProcessor<{ orderId: string }> {
+import { confirmation } from "../jobs.js";
+
+@Service("email_processor", [instanceOf(Mailer)])
+export default class EmailProcessor extends AbstractJobProcessor {
   constructor(private mailer: Mailer) {
     super();
   }
 
-  getQueueName() {
-    return "emails";
-  }
-
-  getJobNames = () => ["confirmation"];
-
-  async process(job: Job<{ orderId: string }>) {
-    await this.mailer.sendConfirmation(job.data.orderId);
+  @Process(confirmation)
+  async confirm(job: JobOf<typeof confirmation>) {
+    // job.data.placedAt is a Date again: the schema read what JSON made of it
+    await this.mailer.sendConfirmation(job.data.orderId, job.data.placedAt);
   }
 }
 ```
 
-No list of processors exists anywhere: the worker asks the container for [all the services extending `AbstractJobProcessor`](./services.md#all-the-services-of-this-kind) and gives each job to the one that names it. A new kind of job is a new class, not a new case in an existing one.
+The same declaration types both sides, as a [contract](./web.md#rest-apis-contracts) does for an endpoint: change the shape of the data, and what sends it and what processes it stop compiling together. And because a worker cannot trust what a broker holds, the data is validated again when the job is received; a job that does not match is set aside without being processed.
+
+No list of processors exists anywhere: the worker asks the container for [all the services extending `AbstractJobProcessor`](./services.md#all-the-services-of-this-kind) and gives each job to the method that was declared for it. A new kind of job is a new method, not a new case in an existing one.
 
 ## Running the worker
 
@@ -127,7 +142,7 @@ What makes that true is where the decisions are taken. Which processor gets a jo
 
 A queue that works with every broker only knows what every broker can do. Priorities, schedules, exchanges are not in it. Rather than hiding the broker, the module leaves three doors open:
 
-- **when sending**, options of the broker itself: `send("confirmation", data, { native: { priority: 1 } })`;
+- **when sending**, options of the broker itself: `send(confirmation, data, { native: { priority: 1 } })`;
 - **when processing**, the broker's own object: `job.native` is the job of BullMQ, or the message of RabbitMQ;
 - **anywhere else**, the adapter is a service: inject it, and ask it for the queue or the connection of the broker.
 
@@ -153,8 +168,8 @@ As everywhere in Alliage, the behaviour is changed with [events](./events.md#eve
 
 ## What to remember
 
-- A **job** is a name and JSON data, sent to a **queue** declared in `config/queue.yaml`.
-- A **processor** is a service extending `AbstractJobProcessor`, chosen by the name of the job.
+- A **job** is declared once with `defineJob`: a queue of `config/queue.yaml`, a name, and a schema of its data, which types and validates both sides.
+- A **processor** is a service extending `AbstractJobProcessor`; `@Process` gives one of its methods the jobs of a declaration.
 - The worker is the **`queue:work` process**; it finishes the jobs in progress before it stops.
 - A failed job is **retried**, then **rejected**; a job can run **more than once**.
 - The broker is an **adapter**; the behaviour is the queue module's, the same for all of them.

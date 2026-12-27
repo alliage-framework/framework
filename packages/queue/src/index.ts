@@ -55,6 +55,8 @@ export default class QueueModule extends AbstractLifeCycleAwareModule {
 
 export * from './adapter/index.js';
 export * from './config.js';
+export * from './decorations.js';
+export * from './definition.js';
 export * from './dependencies.js';
 export * from './errors.js';
 export * from './events.js';

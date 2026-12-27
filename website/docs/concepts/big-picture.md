@@ -60,7 +60,7 @@ The kernel was involved in steps 1 to 4 only, and all it did was load classes an
 | [Limit](./guards-limits-and-caches.md#limits) | How many requests a client may send | `config/throttler.yaml`, `@Throttle` | `@alliage/throttler` |
 | [Cache](./guards-limits-and-caches.md#caches) | Keeps what is slow to get, values or whole responses | `config/cache.yaml`, `@CacheResponse` | `@alliage/cache`, `@alliage/response-cache` |
 | [Queue, job](./queues.md) | Work sent to be done in the background | `config/queue.yaml`, `queue("name")` | `@alliage/queue` and an adapter |
-| [Job processor](./queues.md#processing-a-job) | Does the jobs of a queue | `src/processors/` | `@alliage/queue` |
+| [Job processor](./queues.md#processing-a-job) | Does the jobs of a queue | `src/processors/`, `@Process` | `@alliage/queue` |
 | [Logger](./logging.md) | Records what happens, under a scope | `config/logger.yaml` | `@alliage/logger` |
 
 ## Four sentences to keep
@@ -144,9 +144,9 @@ Yes. That module only uses public mechanisms: it listens to the writable `Adapte
 
 **Guard** — A service extending `AbstractGuard`, which decides whether a request may reach the action it targets.
 
-**Job** — A name and JSON data sent to a queue, to be processed in the background by a worker.
+**Job** — A name and JSON data sent to a queue, to be processed in the background by a worker. Declared once with `defineJob`, which types what sends it and what processes it.
 
-**Job processor** — A service extending `AbstractJobProcessor`, which does the jobs of a queue that carry one of its names.
+**Job processor** — A service extending `AbstractJobProcessor`, whose methods decorated with `@Process` each do the jobs of one kind.
 
 **Kernel** — The core of `@alliage/framework`. It loads the modules and sends them `init`, then `install`, `build` or `run`.
 

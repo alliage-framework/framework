@@ -86,7 +86,7 @@ url: "$(AMQP_URL?amqp://guest:guest@localhost:5672)"
 - **The queues are declared by the adapter**, the first time each one is used. One that already exists must have been declared the same way: RabbitMQ refuses a queue declared twice with different arguments. See [the `PRE_ASSERT` event](#going-native) to declare yours differently.
 - **Nothing empties `<queue>.failed`.** It is where you look at what went wrong, and from where you send a job again once the cause is fixed.
 - The queues of delayed jobs are deleted by the broker a minute after they were last used.
-- **Anything can publish a job**: a message with a JSON body sent to the queue is one, whatever published it. Its `type` chooses its processor; without one, it goes to the processor that names no job.
+- **Anything can publish a job**: a message with a JSON body sent to the queue is one, whatever published it. Its `type` chooses the method that processes it; without one, it goes to the method that names no job. Its data is validated like any other when its `type` is the name of a definition.
 
 ## Going native
 
@@ -98,7 +98,7 @@ Everything RabbitMQ offers stays within reach.
 import { RabbitMQSendOptions } from '@alliage/queue-rabbitmq';
 
 const native: RabbitMQSendOptions = { correlationId: order.id, headers: { tenant: 'acme' } };
-await this.emails.send('confirmation', { orderId: order.id }, { native });
+await this.emails.send(confirmation, { orderId: order.id }, { native });
 ```
 
 All the [publish options of amqplib](https://amqp-node.github.io/amqplib/channel_api.html#channel_publish) but those that say which job the message is (`messageId`, `type`, `contentType`) and `persistent`. They follow the message when it is retried.
@@ -106,11 +106,12 @@ All the [publish options of amqplib](https://amqp-node.github.io/amqplib/channel
 **The message of amqplib**, as the `native` of the job a processor receives:
 
 ```ts
-import { AbstractJobProcessor, Job } from '@alliage/queue';
+import { AbstractJobProcessor, JobOf, Process } from '@alliage/queue';
 import type { ConsumeMessage } from 'amqplib';
 
-export default class ConfirmationProcessor extends AbstractJobProcessor<Confirmation> {
-  async process(job: Job<Confirmation, ConsumeMessage>) {
+export default class EmailProcessor extends AbstractJobProcessor {
+  @Process(confirmation)
+  async confirm(job: JobOf<typeof confirmation, ConsumeMessage>) {
     const { correlationId, headers } = job.native.properties;
     // ...
   }

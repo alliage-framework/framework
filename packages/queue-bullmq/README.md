@@ -99,7 +99,7 @@ Everything BullMQ offers stays within reach.
 import { BullMQSendOptions } from '@alliage/queue-bullmq';
 
 const native: BullMQSendOptions = { priority: 1, jobId: `invoice-${invoice.id}` };
-await this.invoices.send('generate', { invoiceId: invoice.id }, { native });
+await this.invoices.send(generateInvoice, { invoiceId: invoice.id }, { native });
 ```
 
 All of them but `delay`, `attempts` and `backoff`, which are the queue module's.
@@ -107,11 +107,12 @@ All of them but `delay`, `attempts` and `backoff`, which are the queue module's.
 **The job of BullMQ**, as the `native` of the job a processor receives:
 
 ```ts
-import { AbstractJobProcessor, Job } from '@alliage/queue';
+import { AbstractJobProcessor, JobOf, Process } from '@alliage/queue';
 import type { Job as BullMQJob } from 'bullmq';
 
-export default class ReportProcessor extends AbstractJobProcessor<Report> {
-  async process(job: Job<Report, BullMQJob>) {
+export default class ReportProcessor extends AbstractJobProcessor {
+  @Process(monthlyReport)
+  async build(job: JobOf<typeof monthlyReport, BullMQJob>) {
     await job.native.updateProgress(10);
     await job.native.log('Reading the orders');
     // ...
@@ -132,7 +133,7 @@ export default class ReportScheduler {
 
   async schedule() {
     const queue = await this.bullmq.getQueue('reports');
-    // Every day at 6: a job scheduler of BullMQ. The processor of "daily" is an ordinary one
+    // Every day at 6: a job scheduler of BullMQ. The method that processes "daily" is an ordinary one
     await queue.upsertJobScheduler('daily-report', { pattern: '0 6 * * *' }, { name: 'daily' });
   }
 }

@@ -69,6 +69,8 @@ queues:
       const { stdout, exitCode } = await execute(sandbox, 'run', ['inline', '--env=development']);
 
       expect(stdout.trim().split('\n')).toEqual([
+        // Not sent: its data does not match the definition it was sent with
+        '[refused] Invalid data for the "welcome" job of the queue "emails": to: Invalid input: expected string, received number',
         // What JSON made of the date that was sent
         'newsletter {"sentAt":"1970-01-01T00:00:00.000Z"} #1',
         // Not retried: its processor said it could not be recovered
@@ -109,17 +111,22 @@ queues:
           adapter: 'memory',
         }),
       );
-      expect(ofJob('1')).toEqual([['info', 'Job completed', 1]]);
-      expect(ofJob('2')).toEqual([
+      // Sent by its name with data its definition refuses: rejected without being processed
+      expect(ofJob('1')).toEqual([['error', 'Job failed', 1]]);
+      expect(records.find((record) => record.jobId === '1').error.message).toEqual(
+        'Invalid data for the "welcome" job of the queue "emails": to: Invalid input: expected string, received number',
+      );
+      expect(ofJob('2')).toEqual([['info', 'Job completed', 1]]);
+      expect(ofJob('3')).toEqual([
         ['warn', 'Job failed, to be retried', 1],
         ['info', 'Job completed', 2],
       ]);
-      expect(ofJob('3')).toEqual([
+      expect(ofJob('4')).toEqual([
         ['warn', 'Job failed, to be retried', 1],
         ['warn', 'Job failed, to be retried', 2],
         ['error', 'Job failed', 3],
       ]);
-      expect(ofJob('4')).toEqual([['error', 'Job failed', 1]]);
+      expect(ofJob('5')).toEqual([['error', 'Job failed', 1]]);
     });
   });
 
@@ -133,10 +140,13 @@ queues:
         '[adapter] emails welcome delay=0',
         '[adapter] emails welcome delay=0',
         '[adapter] emails welcome delay=0',
+        '[adapter] emails welcome delay=0',
         '[adapter] emails newsletter delay=20',
       ]);
       // The jobs were processed, retried and rejected as with any adapter
-      expect(lines.filter((line) => !line.startsWith('[adapter]'))).toHaveLength(8);
+      expect(
+        lines.filter((line) => !line.startsWith('[adapter]') && !line.startsWith('[refused]')),
+      ).toHaveLength(8);
       expect(exitCode).toBe(0);
     });
   });

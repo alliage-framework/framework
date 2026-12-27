@@ -8,6 +8,6 @@ import { QueueManager } from './queue.js';
  *   @Service('order_service', [queue('emails')])
  *   class OrderService { constructor(private emails: Queue) {} }
  */
-export function queue(name: string) {
+export function queue<const Name extends string>(name: Name) {
   return derived(instanceOf(QueueManager), (manager) => manager.get(name));
 }

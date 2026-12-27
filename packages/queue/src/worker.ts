@@ -3,6 +3,7 @@ import { EventManager } from '@alliage/lifecycle';
 import { Logger, LoggerFactory } from '@alliage/logger';
 
 import { Delivery } from './adapter/index.js';
+import { validateJobData } from './definition.js';
 import {
   DuplicateJobProcessorError,
   MissingJobProcessorError,
@@ -17,12 +18,12 @@ import {
   QueueWorkerPreStartEvent,
 } from './events.js';
 import { Job } from './job.js';
-import { AbstractJobProcessor } from './processor.js';
+import { AbstractJobProcessor, JobHandler } from './processor.js';
 import { QueueManager } from './queue.js';
 
-// The processors of a queue: by the name of the jobs they take, and under `undefined` the one
-// that takes the others
-type Route = Map<string | undefined, AbstractJobProcessor>;
+// The methods a queue gives its jobs to: by the name of the jobs they take, and under
+// `undefined` the one that takes the others
+type Route = Map<string | undefined, JobHandler & { processor: AbstractJobProcessor }>;
 
 /**
  * Gives the jobs of the queues to their processors, and tells the adapter what became of
@@ -78,20 +79,19 @@ export class QueueWorker {
   private createRoutes() {
     const routes = new Map<string, Route>();
     this.processors.forEach((processor) => {
-      const queue = processor.getQueueName();
-      // Fails for a queue the configuration does not declare
-      this.manager.getQueueConfig(queue);
-      const route: Route = routes.get(queue) ?? new Map();
-      routes.set(queue, route);
-      (processor.getJobNames() ?? [undefined]).forEach((jobName) => {
-        const other = route.get(jobName);
+      processor.getHandlers().forEach((handler) => {
+        // Fails for a queue the configuration does not declare
+        this.manager.getQueueConfig(handler.queue);
+        const route: Route = routes.get(handler.queue) ?? new Map();
+        routes.set(handler.queue, route);
+        const other = route.get(handler.name);
         if (other) {
-          throw new DuplicateJobProcessorError(queue, jobName, [
-            other.constructor.name,
+          throw new DuplicateJobProcessorError(handler.queue, handler.name, [
+            other.processor.constructor.name,
             processor.constructor.name,
           ]);
         }
-        route.set(jobName, processor);
+        route.set(handler.name, { ...handler, processor });
       });
     });
     return routes;
@@ -102,7 +102,7 @@ export class QueueWorker {
    * with that is logged, for a broker that will deliver the job again
    */
   private async handle(queue: string, route: Route, delivery: Delivery) {
-    const job: Job = { ...delivery.job, queue, native: delivery.native };
+    let job: Job = { ...delivery.job, queue, native: delivery.native };
     const log = this.loggers.getLogger('queue.job');
     const fields = { jobId: job.id, queue, name: job.name, attempt: job.attempt };
     this.loggers.bind({ jobId: job.id });
@@ -110,12 +110,17 @@ export class QueueWorker {
 
     try {
       try {
-        const processor = route.get(job.name) ?? route.get(undefined);
-        if (!processor) {
+        const handler = route.get(job.name) ?? route.get(undefined);
+        if (!handler) {
           throw new UnknownJobError(queue, job.name);
         }
+        const { processor, schema } = handler;
+        if (schema) {
+          // What the schema makes of the data: a job that does not match is not processed
+          job = { ...job, data: await validateJobData({ queue, name: job.name, data: schema }, job.data) };
+        }
         await this.eventManager.emit(new QueueJobPreProcessEvent({ job, processor }));
-        const result = await processor.process(job);
+        const result = await handler.handle(job);
         await this.eventManager.emit(new QueueJobPostProcessEvent({ job, processor, result }));
       } catch (thrown) {
         const error = thrown instanceof Error ? thrown : new Error(String(thrown));
