@@ -144,8 +144,8 @@ the data of a job.
 
 - Unit: the worker against the memory adapter with fake timers.
 - `packages/queue/integration-tests`: installation, a process that sends and
-  works on jobs (routing, retries, rejection, logs), an undeclared queue, an
-  unknown adapter.
+  works on jobs (routing, retries, rejection, logs), an adapter that is a
+  service of the application, an undeclared queue, an unknown adapter.
 
 ## Related
 
