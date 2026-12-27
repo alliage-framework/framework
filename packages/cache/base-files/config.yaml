@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../node_modules/@alliage/cache/dist/schemas/cache.json
+store: memory
+memory:
+  maxEntries: 1000

@@ -49,6 +49,7 @@ The shape of a module package and the core modules: events, services, configurat
 
 | Doc | Summary |
 |---|---|
+| [modules/cache.md](/.agents/context/modules/cache.md) | The cache module: the Cache service and what it owns (default TTL, events, computations in progress), stores selected by name, the memory store and why it copies values, what undefined means, why nothing is logged about an entry. |
 | [modules/builder.md](/.agents/context/modules/builder.md) | What alliage-scripts build does: config/builder.yaml tasks, the task contract, the built-in shell task, parameter validation and the {ENV} placeholder. |
 | [modules/configuration.md](/.agents/context/modules/configuration.md) | How a module declares, validates and reads its YAML configuration; the JSON Schemas generated for editors; the load pipeline and its events; environment variable placeholders; parameters.yaml. |
 | [modules/dependency-injection.md](/.agents/context/modules/dependency-injection.md) | The ServiceContainer: registering services and parameters, the five dependency kinds, the check against constructors, service definitions and the generated registries that type names, lookup by class, lazy instantiation, freezing; branches, for the state that follows the execution. |

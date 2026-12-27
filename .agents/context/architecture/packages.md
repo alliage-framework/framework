@@ -20,6 +20,7 @@ packages/
   builder/                # `alliage-scripts build`: configured build tasks
   events-listener-loader/ # services extending AbstractEventsListener → listeners
   error-handler/          # prints uncaught errors
+  cache/                  # the Cache service over a store selected by name; no web dependency
   typescript/             # TypeScript build task, `--use-typescript`
   webserver/              # the HTTP server, the request pipeline and the `web` process; needs an adapter
   webserver-express/      # the Express adapter
@@ -38,7 +39,7 @@ scripts/                  # repository tooling (check-docs, test-dists)
 ```text
 framework ← di ← lifecycle ← config-loader, module-installer ← logger
                            ← service-loader, parameters-loader, builder, process-manager,
-                             events-listener-loader
+                             events-listener-loader, cache
                            ← webserver ← webserver-express, rest-api
 sandbox, webserver ← webserver-sandbox (test helpers, no module code; a devDependency of the adapters)
 ```
