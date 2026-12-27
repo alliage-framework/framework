@@ -20,6 +20,7 @@ my-app/
   src/                   # TypeScript sources: services, processes, controllers
   dist/                  # compiled output, what production runs
     config/              # the configuration compiled by the build, when it has the `config` task
+    alliage-services.mjs # the list of the services compiled by the build, when it has the `services` task
   package.json
   tsconfig.json
 ```
@@ -87,6 +88,11 @@ sets that variable to `src`) loads the sources through `tsx`
 The configuration follows the same split, without a variable: `config/*.yaml`
 in development, `dist/config/*.mjs` elsewhere when the build wrote them
 ([the compiled version](/.agents/context/modules/configuration.md#the-compiled-version)).
+
+Outside of development, the service loader reads the list of the files from
+`<basePath>/alliage-services.mjs` when the build wrote it, instead of
+searching the directory
+([the compiled list](/.agents/context/modules/service-loading.md#the-compiled-list)).
 
 ## The scripts of a generated application
 

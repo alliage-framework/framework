@@ -143,6 +143,63 @@ The `Service` decorator accepts:
 
 Once defined, your service will be automatically loaded and registered in the dependency injection container.
 
+### Compiling the List of Services for Production
+
+Finding the files that match `paths` has a cost when the application starts: the directory has to be searched. The module can **compile the list of these files to a JavaScript file** when the application is built, and reads it instead of searching outside of the `development` environment.
+
+| Environment | How the files are found |
+|---|---|
+| `development` | By searching `basePath`, always: files come and go while you work |
+| any other (`production`, `staging`…) | From `<basePath>/alliage-services.mjs` when it exists, by searching otherwise |
+
+An application that was never built therefore starts as it always did. Once it is built, **the compiled list is the one that counts**: outside of development, a file added since is not loaded until the next build.
+
+#### What the Compiled File Looks Like
+
+```js
+// dist/alliage-services.mjs
+import * as file0 from "./processes/main.js";
+import * as file1 from "./services/greeter.js";
+
+export default [
+  ["processes/main.js", file0],
+  ["services/greeter.js", file1],
+];
+```
+
+It imports every file matching `paths` and not `exclude`, as a search would, and sits in the directory it lists: move or copy that directory as a whole. Everything else is unchanged: the services are registered, the [events](#events) emitted and the [logs](#logs) written exactly as when the directory is searched.
+
+#### Compiling
+
+With [@alliage/builder](../builder), add its built-in `services` task to `config/builder.yaml`, **after** what writes the files:
+
+```yaml
+# config/builder.yaml
+tasks:
+  - name: typescript
+    description: Compile TypeScript code
+    params:
+      projectPath: './tsconfig.json'
+  - name: services
+    description: Compile the list of services
+    params:
+      basePath: dist
+```
+
+`basePath` is the directory the built application loads its services from: the value of `basePath` in `config/services.yaml` once in production, `dist` in an application created from a template. It has to be given: while a TypeScript application is built, its services are loaded from `src`.
+
+Without the builder, use the `service_compiler` service, a `ServiceCompiler`:
+
+```ts
+import { ServiceCompiler } from '@alliage/service-loader';
+
+// `compiler` is the service: instanceOf(ServiceCompiler) as a dependency,
+// or serviceContainer.getInstanceOf(ServiceCompiler)
+const file = await compiler.compile('dist'); // '/app/dist/alliage-services.mjs'
+```
+
+`compile()` uses the `paths` and `exclude` of the configuration, with what a listener of [ServiceLoaderBeforeAllEvent](#serviceloaderbeforeallevent) changed, and returns the path of the file it wrote. A directory where nothing matches is refused with a `ServiceCompilationError`, rather than compiled to an application without services.
+
 ## Logs
 
 Under the `service-loader` scope:

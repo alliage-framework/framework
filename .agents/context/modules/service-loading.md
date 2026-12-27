@@ -1,6 +1,6 @@
 ---
 name: modules-service-loading
-description: 'How an application''s classes become services: config/services.yaml globs, the @Service decorator, and events listeners loaded by events-listener-loader.'
+description: 'How an application''s classes become services: config/services.yaml globs, the @Service decorator, the compiled list of files read outside of development, and events listeners loaded by events-listener-loader.'
 ---
 
 # Service loading
@@ -50,6 +50,72 @@ Things that follow from "it imports every file":
 What a service *is* (a process, a controller, a build task) comes from the
 class it extends, found by
 [`allInstancesOf`](/.agents/context/modules/dependency-injection.md#how-it-behaves).
+
+## The compiled list
+
+Finding the files has a price at each start: `glob` to load (about 14 ms) and
+the directory to search. So the list can be **compiled to JavaScript by the
+build**, and is what is read outside of development — the counterpart of
+[the compiled configuration](/.agents/context/modules/configuration.md#the-compiled-version),
+with the same rules where they apply.
+
+```js
+// dist/alliage-services.mjs
+import * as file0 from "./processes/MainProcess.js";
+import * as file1 from "./services/Greeter.js";
+
+export default [
+  ["processes/MainProcess.js", file0],
+  ["services/Greeter.js", file1],
+];
+```
+
+- **`ServiceCompiler`** (`src/compiler.ts`), the `service_compiler` service.
+  The loader gives it the patterns it searched with (`paths` and `exclude`,
+  after `BEFORE_ALL`, so with what a listener changed), and
+  `compile(basePath)` writes the list of the files they match in a directory,
+  returning its path. The builder's
+  [`services` task](/.agents/context/modules/builder.md#tasks) calls it.
+- **The directory is an argument**, unlike for the configuration: the build
+  of a TypeScript application runs with `--use-typescript`, so the `basePath`
+  of its own process is `src`, while the list must be the one of `dist`, once
+  `tsc` wrote it. What was loaded by the build is not what production loads,
+  and nothing in the build process knows the other directory. Hence
+  `basePath: dist` in the parameters of the task, and **the task after the
+  one that compiles the sources**.
+- **The file sits in the directory it lists**, `<basePath>/alliage-services.mjs`,
+  which is where the loader looks: no second directory to configure and keep
+  in step, the imports are relative and survive a move of the directory, and
+  `src` never has one in a TypeScript application. The name is in one place,
+  `ServiceCompiler.getFilePath()`. The search ignores that file, in case a
+  pattern matches it.
+- **It imports the files statically** rather than listing paths for the
+  loader to import: what an application loads is then one module graph that
+  a bundler can follow. The loader takes, for each file, the module the list
+  imported.
+- **Every matched file is listed**, with or without a service: the compiler
+  imports nothing to find out (it would execute the application's files a
+  second time, next to the sources the build loaded), and a compiled
+  application imports exactly what a search would.
+- **Which one is used** is decided on `INIT`: the search in the `development`
+  environment; elsewhere the compiled list **when it exists**, the search
+  otherwise — an application that was not built still starts. The events
+  (`BEFORE_ALL`, `BEFORE_ONE`…), the logs and the registration are the same
+  either way; only the patterns a `BEFORE_ALL` listener sets have no effect
+  on a list already compiled.
+- **An empty list is refused** (`ServiceCompilationError`): a wrong directory,
+  or the task run before the sources are compiled, would otherwise give an
+  application that starts in production without any service.
+- **The compiled list wins over a file added since**: outside of development,
+  a new service needs a build.
+- `glob` is imported where the directory is searched, and so it is in the
+  `copyFiles` procedure of `module-installer`, for the reason
+  [`yaml` is](/.agents/context/modules/configuration.md#the-compiled-version).
+  Measured on an application of the core modules, a production start goes
+  from about 187 ms to 170 ms with the configuration compiled, and to 156 ms
+  with the services as well.
+- The templates of `dists/` do not list the `services` task either, until
+  they pin a version that has it.
 
 ## Events listeners
 

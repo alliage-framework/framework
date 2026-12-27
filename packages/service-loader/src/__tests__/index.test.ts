@@ -1,6 +1,8 @@
 import { glob } from 'glob';
+import os from 'os';
 import * as path from 'path';
-import { describe, it, expect, afterEach, vi, MockInstance } from 'vitest';
+import { promises as fs } from 'fs';
+import { describe, it, expect, beforeEach, afterEach, vi, MockInstance } from 'vitest';
 
 import { INITIALIZATION_CONTEXT, Arguments } from '@alliage/framework';
 
@@ -10,6 +12,7 @@ import { LoggerFactory } from '@alliage/logger';
 
 import ServiceLoaderModule from '..';
 import { config, CONFIG_NAME, Config } from '../config';
+import { ServiceCompiler } from '../compiler';
 import { Service } from '../decorators';
 import {
   ServiceLoaderBeforeAllEvent,
@@ -28,6 +31,15 @@ describe('service-loader', () => {
       it('should provide its configuration', () => {
         expect(module.provides).toContain(config);
       });
+
+      it('should provide the compiler of the list of services', () => {
+        expect(module.provides).toContainEqual({
+          kind: 'service',
+          name: 'service_compiler',
+          ctor: ServiceCompiler,
+          dependencies: [],
+        });
+      });
     });
 
     describe('#getEventHandlers', () => {
@@ -45,6 +57,7 @@ describe('service-loader', () => {
 
       serviceContainer.addService('event_manager', eventManager);
       serviceContainer.addService('logger_factory', loggers);
+      serviceContainer.registerService('service_compiler', ServiceCompiler);
       serviceContainer.setParameter(CONFIG_NAME, {
         basePath: 'src',
         paths: ['services/**'],
@@ -132,9 +145,14 @@ describe('service-loader', () => {
             cwd: path.resolve('src'),
             absolute: true,
             nodir: true,
-            ignore: ['overriden/**/__tests__/**'],
+            ignore: ['overriden/**/__tests__/**', 'alliage-services.mjs'],
           }
         );
+
+        // What was searched for is what a build would compile
+        const compiler = serviceContainer.getInstanceOf(ServiceCompiler);
+        expect(compiler.paths).toEqual(['overriden/services/**']);
+        expect(compiler.exclude).toEqual(['overriden/**/__tests__/**']);
 
         expect(beforeAllHandler).toHaveBeenCalledTimes(1);
         expect(beforeOneHandler).toHaveBeenCalledTimes(1);
@@ -250,7 +268,7 @@ describe('service-loader', () => {
             cwd: path.resolve('src'),
             absolute: true,
             nodir: true,
-            ignore: [],
+            ignore: ['alliage-services.mjs'],
           }
         );
 
@@ -259,6 +277,106 @@ describe('service-loader', () => {
         expect(afterOneHandler).toHaveBeenCalledTimes(1);
         expect(afterAllHandler).toHaveBeenCalledTimes(1);
       });
+
+      describe('with a compiled list of services', () => {
+        const SERVICE = (name: string) =>
+          `export default class { static ['@service-loader/decorators/SERVICE'] = { name: '${name}', dependencies: [] }; }\n`;
+        let basePath: string;
+
+        // Each load has its own container, as each is a process of its own
+        const init = async (env: string) => {
+          const container = new ServiceContainer();
+          container.addService('event_manager', eventManager);
+          container.addService('logger_factory', loggers);
+          container.registerService('service_compiler', ServiceCompiler);
+          container.setParameter(CONFIG_NAME, { basePath, paths: ['services/**'] });
+          await module.handleInit(
+            new InitEvent({
+              env,
+              context: INITIALIZATION_CONTEXT.RUN,
+              serviceContainer: container,
+              arguments: Arguments.create(),
+            }),
+          );
+          return container;
+        };
+
+        // What a build leaves: the services, and the file importing those it found
+        beforeEach(async () => {
+          basePath = await fs.mkdtemp(path.join(os.tmpdir(), 'alliage-service-loader-'));
+          await fs.mkdir(`${basePath}/services`);
+          await fs.writeFile(`${basePath}/services/alpha.mjs`, SERVICE('alpha'));
+          await fs.writeFile(`${basePath}/services/helpers.mjs`, 'export const helper = true;\n');
+          await fs.writeFile(
+            `${basePath}/alliage-services.mjs`,
+            [
+              'import * as file0 from "./services/alpha.mjs";',
+              'import * as file1 from "./services/helpers.mjs";',
+              'export default [["services/alpha.mjs", file0], ["services/helpers.mjs", file1]];',
+            ].join('\n'),
+          );
+        });
+
+        afterEach(async () => {
+          await fs.rm(basePath, { recursive: true });
+        });
+
+        it('should read the compiled list outside of the development environment', async () => {
+          const container = await init('production');
+
+          // Nothing is searched for: a file written since is not found
+          expect(globSpy).not.toHaveBeenCalled();
+          expect(container.getService<object>('alpha').constructor).toBe(
+            (await import(`${basePath}/services/alpha.mjs`)).default,
+          );
+
+          // The events and the logs are the ones of a search
+          expect(beforeAllHandler).toHaveBeenCalledTimes(1);
+          expect(beforeOneHandler).toHaveBeenCalledTimes(1);
+          expect(beforeOneHandler.mock.calls[0][0].getModulePath()).toEqual(
+            `${basePath}/services/alpha.mjs`,
+          );
+          expect(afterOneHandler).toHaveBeenCalledTimes(1);
+          expect(afterAllHandler).toHaveBeenCalledTimes(1);
+          expect(log.mock.calls).toEqual([
+            // A file that holds no service is told at once, a service once its listeners were called
+            [
+              'debug',
+              'service-loader',
+              'File without a service skipped',
+              undefined,
+              { file: `${basePath}/services/helpers.mjs` },
+            ],
+            [
+              'debug',
+              'service-loader',
+              'Service registered',
+              undefined,
+              { name: 'alpha', file: `${basePath}/services/alpha.mjs` },
+            ],
+            ['info', 'service-loader', 'Services loaded', undefined, { files: 2, services: 1 }],
+          ]);
+        });
+
+        it('should keep searching the directory in the development environment', async () => {
+          globSpy.mockResolvedValueOnce([]);
+
+          await init('development');
+
+          expect(globSpy).toHaveBeenCalledTimes(1);
+          expect(beforeOneHandler).not.toHaveBeenCalled();
+        });
+
+        it('should search the directory when nothing was compiled', async () => {
+          await fs.rm(`${basePath}/alliage-services.mjs`);
+          globSpy.mockResolvedValueOnce([`${basePath}/services/alpha.mjs`]);
+
+          const container = await init('production');
+
+          expect(globSpy).toHaveBeenCalledTimes(1);
+          expect(container.getService('alpha')).toBeDefined();
+        });
+      });
     });
   });
-}); 
+});
