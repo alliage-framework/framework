@@ -1,0 +1,16 @@
+{
+  "command": "tsx",
+  "copyFiles": ["<scenarioRoot>/src", "<scenarioRoot>/config", "<scenarioRoot>/package.json"],
+  "linkModules": {
+    "@alliage/cache": "<projectRoot>"
+  },
+  "alliageModules": [
+    "@alliage/module-installer",
+    "@alliage/lifecycle",
+    "@alliage/di",
+    "@alliage/config-loader",
+    "@alliage/logger",
+    "@alliage/service-loader",
+    "@alliage/process-manager"
+  ]
+}

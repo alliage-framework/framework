@@ -85,6 +85,14 @@
           "createRelease": "github"
         }
       },
+      "cache": {
+        "projects": ["@alliage/cache"],
+        "projectsRelationship": "fixed",
+        "releaseTagPattern": "cache@{version}",
+        "changelog": {
+          "createRelease": "github"
+        }
+      },
       "create-app-cli": {
         "projects": ["@alliage/create-app-cli"],
         "projectsRelationship": "fixed",

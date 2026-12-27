@@ -166,6 +166,40 @@ importers:
         specifier: workspace:^
         version: link:../module-installer
 
+  packages/cache:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@alliage/config-loader':
+        specifier: workspace:^
+        version: link:../config-loader
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../di
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../logger
+      '@alliage/module-installer':
+        specifier: workspace:^
+        version: link:../module-installer
+      '@alliage/process-manager':
+        specifier: workspace:^
+        version: link:../process-manager
+      '@alliage/sandbox':
+        specifier: workspace:^
+        version: link:../sandbox
+      '@alliage/service-loader':
+        specifier: workspace:^
+        version: link:../service-loader
+
   packages/config-loader:
     dependencies:
       yaml:

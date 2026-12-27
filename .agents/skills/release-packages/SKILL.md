@@ -21,7 +21,7 @@ explicitly delegated.
 ## Steps
 
 1. **Which groups?** `framework`, `core`, `web`, `rest-api`, `typescript`,
-   `sandbox`, `create-app-cli`. A group is released whole. Release a group
+   `sandbox`, `create-app-cli`, `cache`. A group is released whole. Release a group
    when one of its packages changed, **and** the groups whose packages need
    the change to work — a package's published range on another is
    `^<that package's current version>`, so releasing a dependent without its
@@ -30,7 +30,8 @@ explicitly delegated.
    - The branch is `beta` (pre-release) or `main` (stable), CI is green on its
      head.
    - Each selected group has its previous tag (`git tag --list '<group>@*'`),
-     otherwise the changelog step fails.
+     otherwise the changelog step fails — a group that was never released has
+     none ([release groups](/.agents/context/project/releasing.md#release-groups)).
    - `NPM_TOKEN` is configured.
 3. **Preview locally** (changes nothing):
 

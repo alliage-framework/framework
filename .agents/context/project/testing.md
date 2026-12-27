@@ -45,13 +45,14 @@ service container and event manager — no kernel is started.
 
 ## Integration tests
 
-Four suites, each a `test:integration` script run by Nx with `--parallel=1`:
+Five suites, each a `test:integration` script run by Nx with `--parallel=1`:
 
 | Suite | Covers |
 |---|---|
 | `integration-tests/core` | the framework and the eleven core modules, in two scenarios (below) |
 | `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the request events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start |
 | `packages/typescript/integration-tests` | the installation (the copied `tsconfig.json`, the build task and the base path merged into the configuration of the other modules), the TypeScript build task (and a build that does not compile) and `--use-typescript` with and without its options, and its exit code |
+| `packages/cache/integration-tests` | the installation and its default file, a process using the cache in memory, a store of the application selected by the configuration with the default TTL, an unknown store |
 | `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, the generated OpenAPI specification and its `enable` switch |
 
 The core suite has two scenarios, because they need two different
@@ -100,7 +101,7 @@ They drive a real application through
   `node_modules`, and pnpm only puts declared dependencies there.
 - They leave nothing behind when they pass; a crash can leave
   `.alliage-sandboxes/` directories (git-ignored) that are safe to delete.
-- `integration-tests/helpers.ts` is shared by the four suites: `execute()`
+- `integration-tests/helpers.ts` is shared by every suite: `execute()`
   runs a script to its end and returns `stdout`, `stderr` and the exit code,
   `withFile()` replaces a file of the sandbox for one test, `traces()` reads
   the trace lines. It imports `@alliage/sandbox` as a type only, because it

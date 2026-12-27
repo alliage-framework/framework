@@ -48,6 +48,7 @@ and to step-by-step procedures in `.agents/skills`.
 | `packages/{webserver,webserver-express,webserver-sandbox}` | Web modules | `web` |
 | `packages/rest-api` | `@alliage/rest-api` | `rest-api` |
 | `packages/typescript` | `@alliage/typescript` | `typescript` |
+| `packages/cache` | `@alliage/cache` | created in this repository |
 | `packages/sandbox` | `@alliage/sandbox` | `sandbox` |
 | `packages/create-app-cli` | `@alliage/create-app-cli` | `create-app-cli` |
 | `dists` | Application templates (`standard`, `web`, `rest`) fetched by `create-alliage-app`. They are not part of the workspace: they depend on the published packages | `dists` |
@@ -66,7 +67,7 @@ Packages are released by [release groups](nx.json), each with its own version an
 | `framework` | `@alliage/framework` | `framework@<version>` |
 | `core` | The eleven core modules, always on the same version | `core@<version>` |
 | `web` | `@alliage/webserver`, `-express` and `-sandbox`, always on the same version | `web@<version>` |
-| `rest-api`, `typescript`, `sandbox`, `create-app-cli` | The package of the same name | `<group>@<version>` |
+| `rest-api`, `typescript`, `sandbox`, `create-app-cli`, `cache` | The package of the same name | `<group>@<version>` |
 
 Releases are started by hand with the **Release** workflow, from `beta` (pre-releases, npm tag
 `beta`) or `main` (stable releases, npm tag `latest`). It runs the whole CI, then bumps the versions
