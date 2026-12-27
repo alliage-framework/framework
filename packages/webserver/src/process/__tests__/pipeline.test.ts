@@ -281,6 +281,26 @@ describe('webserver/process/pipeline', () => {
 
         expect(calls).toEqual(['PRE_REQUEST', 'guard', 'end', 'POST_REQUEST']);
       });
+
+      it('should skip the action and what follows once a listener of PRE_CONTROLLER answered', async () => {
+        eventManager.on(AdapterPreControllerEvent, (event) => {
+          event.getResponse().setStatus(403).end();
+        });
+        const { routes, controller } = createHandlers(middlewares());
+
+        await routes[0].handle(exchange.request, exchange.response);
+
+        expect(calls).toEqual([
+          'PRE_REQUEST',
+          'pre',
+          'pre-2',
+          'PRE_CONTROLLER',
+          'end',
+          'POST_REQUEST',
+        ]);
+        expect(controller.action).not.toHaveBeenCalled();
+        expect(exchange.response.getStatus()).toEqual(403);
+      });
     });
 
     describe('errors', () => {

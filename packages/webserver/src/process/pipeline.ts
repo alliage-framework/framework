@@ -87,7 +87,8 @@ function logRequest(
  *
  * PRE_REQUEST, the PRE_CONTROLLER middlewares, the action between PRE_CONTROLLER and
  * POST_CONTROLLER (NOT_FOUND when no route matched), the POST_CONTROLLER middlewares, then
- * the response is ended and POST_REQUEST emitted.
+ * the response is ended and POST_REQUEST emitted. Whoever finishes the response before the
+ * action answers the request: nothing is left but ending it.
  */
 export function createRequestHandlers({
   controllers,
@@ -183,6 +184,10 @@ export function createRequestHandlers({
               adapter,
             }),
           );
+          // A listener that finished the response answered the request: no action to call
+          if (response.isFinished()) {
+            return;
+          }
           const returnedValue = await handler.call(
             controller,
             ...preControllerEvent.getArguments(),
