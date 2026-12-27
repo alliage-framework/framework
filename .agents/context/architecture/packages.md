@@ -28,6 +28,7 @@ packages/
   rest-api/               # contracts: validation + OpenAPI for the actions implementing them
   guard/                  # guards: whether a request may reach the action it targets
   throttler/              # limits how many requests a client may send, by route
+  response-cache/         # answers GET requests with the response an action gave before
   sandbox/                # test helper: runs a real app in a temporary directory
   create-app-cli/         # `create-alliage-app`: scaffolds an app from dists/
 integration-tests/        # suites spanning several modules (private packages)
@@ -43,6 +44,7 @@ framework ← di ← lifecycle ← config-loader, module-installer ← logger
                            ← service-loader, parameters-loader, builder, process-manager,
                              events-listener-loader, cache
                            ← webserver ← webserver-express, rest-api, guard, throttler
+                  cache, webserver ← response-cache
 sandbox, webserver ← webserver-sandbox (test helpers, no module code; a devDependency of the adapters)
 ```
 

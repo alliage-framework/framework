@@ -73,6 +73,31 @@ describe('Request modules scenario', () => {
     );
   });
 
+  it('should install the @alliage/cache, @alliage/response-cache and @alliage/rest-api packages', async () => {
+    // The cache first: the response cache depends on it
+    for (const name of ['@alliage/cache', '@alliage/response-cache', '@alliage/rest-api']) {
+      expect((await execute(sandbox, 'install', [name, '--env=development'])).exitCode).toBe(0);
+    }
+
+    expect(
+      JSON.parse(fs.readFileSync(`${sandbox.getPath()}/alliage-modules.json`).toString()),
+    ).toEqual(
+      expect.objectContaining({
+        '@alliage/response-cache': expect.objectContaining({
+          module: '@alliage/response-cache',
+          deps: [
+            '@alliage/di',
+            '@alliage/lifecycle',
+            '@alliage/logger',
+            '@alliage/webserver',
+            '@alliage/cache',
+          ],
+          envs: [],
+        }),
+      }),
+    );
+  });
+
   it('should start the server with the modules it installed', async () => {
     try {
       await webserverSandbox.start();
@@ -203,6 +228,116 @@ describe('Request modules scenario', () => {
       expect(res.status).toEqual(404);
       expect(res.headers['ratelimit-limit']).toEqual('100');
       expect(res.headers['ratelimit-remaining']).toEqual('99');
+    });
+  });
+
+  describe('Response cache', () => {
+    it('should answer with the response an action gave before, without running it again', async () => {
+      const [first, second] = [
+        await request('GET', '/cached/report'),
+        await request('GET', '/cached/report'),
+      ];
+
+      expect(first.status).toEqual(200);
+      expect(first.data).toEqual({ run: 1, page: null });
+      expect(second.status).toEqual(200);
+      expect(second.data).toEqual(first.data);
+      expect(second.headers['content-type']).toEqual(first.headers['content-type']);
+      // A request answered from the cache is counted like the others
+      expect([first, second].map((res) => res.headers['ratelimit-remaining'])).toEqual([
+        '99',
+        '98',
+      ]);
+    });
+
+    it('should cache the requests of another query string apart', async () => {
+      const res = await request('GET', '/cached/report?page=2');
+
+      expect(res.data).toEqual({ run: 2, page: '2' });
+      expect((await request('GET', '/cached/report?page=2')).data).toEqual(res.data);
+    });
+
+    it('should cache apart the requests that differ by a header the response depends on', async () => {
+      const greet = (language: string) =>
+        request('GET', '/cached/greeting', { 'Accept-Language': language });
+
+      const french = await greet('fr');
+      expect(french.data).toEqual('Bonjour');
+      expect(french.headers.vary).toContain('Accept-Language');
+      expect((await greet('en')).data).toEqual('Hello');
+      expect((await greet('fr')).data).toEqual('Bonjour');
+      expect((await request('GET', '/calls')).data.greeting).toEqual(2);
+    });
+
+    it('should only give a cached response to who the guards let through', async () => {
+      const first = await request('GET', '/cached/secret', as('jane:member'));
+      expect(first.data).toEqual({ secret: 42, readBy: 'jane' });
+
+      // It is in the cache, and it is not for a request the guard refuses
+      const anonymous = await request('GET', '/cached/secret');
+      expect(anonymous.status).toEqual(401);
+      expect(anonymous.data).toEqual('Unauthorized');
+
+      // The same response for everyone the guard lets through: the key does not hold the user
+      expect((await request('GET', '/cached/secret', as('john:owner'))).data).toEqual(first.data);
+    });
+  });
+
+  describe('With a REST API', () => {
+    const validations = async () => (await request('GET', '/calls')).data.validation ?? 0;
+
+    it('should not validate a request a guard refuses', async () => {
+      // Refused and invalid: the refusal is the answer, and what is wrong with it is not told
+      const res = await request('GET', '/api/products/not-a-number');
+
+      expect(res.status).toEqual(401);
+      expect(await validations()).toEqual(0);
+    });
+
+    it('should validate the request the guards let through, and answer with what the action returns', async () => {
+      const invalid = await request('GET', '/api/products/not-a-number', as('jane:member'));
+      expect(invalid.status).toEqual(400);
+
+      const res = await request('GET', '/api/products/12', as('jane:member'));
+      expect(res.status).toEqual(200);
+      expect(res.data).toEqual({ id: 12, run: 1 });
+      expect(await validations()).toEqual(2);
+    });
+
+    it('should answer from the cache without validating the request nor running the action', async () => {
+      const res = await request('GET', '/api/products/12', as('jane:member'));
+
+      expect(res.status).toEqual(200);
+      expect(res.data).toEqual({ id: 12, run: 1 });
+      expect(res.headers['content-type']).toContain('application/json');
+      expect(await validations()).toEqual(2);
+    });
+
+    it('should have logged no error for the requests the modules answered by themselves', async () => {
+      // A second server, for its logs: the first one is silent
+      const logging = new WebserverSandbox(sandbox);
+      await logging.start({ commandOptions: { env: { LOG_LEVEL: 'debug' } } });
+      let stderr = '';
+      logging.getProcess().stderr!.on('data', (chunk) => {
+        stderr += chunk;
+      });
+      const client = logging.getClient();
+
+      await client.get('/api/products/not-a-number', { validateStatus: () => true });
+      await client.get('/api/products/7', { headers: as('jane:member') });
+      await client.get('/api/products/7', { headers: as('jane:member') });
+      await logging.stop();
+
+      const records = stderr
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      expect(records.filter((record) => record.level === 'error')).toEqual([]);
+      expect(
+        records
+          .filter((record) => ['guard', 'response-cache'].includes(record.scope))
+          .map((record) => record.message),
+      ).toEqual(['Request denied', 'Response cached', 'Response served from cache']);
     });
   });
 });

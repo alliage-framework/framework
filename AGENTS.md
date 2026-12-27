@@ -102,7 +102,7 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
   ([why](.agents/context/project/commands.md#the-stale-dist-trap)).
 - **Dependencies point down only:** `framework` ← `di` ← `lifecycle` ←
   `config-loader`, `module-installer` ← `logger` ← the other core modules ←
-  `webserver` ← `webserver-express` / `rest-api` / `guard` / `throttler`.
+  `webserver` ← `webserver-express` / `rest-api` / `guard` / `throttler` / `response-cache` (which also builds on `cache`).
 - **Alliage modules are `peerDependencies`**, mirrored in `devDependencies`,
   always as `workspace:^`. pnpm is strict: declare what you import.
 - **`alliageManifest.dependencies` is kept in sync by hand** with the peer

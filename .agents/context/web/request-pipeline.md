@@ -60,6 +60,7 @@ Built once per route at startup; the order *is* the behaviour:
 |---|---|---|
 | `300` | [`throttler`](/.agents/context/web/throttler.md) | counts the request against its limits, answers a `429` |
 | `200` | [`guard`](/.agents/context/web/guard.md) | asks the guards of the action, answers a refusal |
+| `100` | [`response-cache`](/.agents/context/web/response-cache.md) | answers with the cached response of the action, if any |
 | `0` | [`rest-api`](/.agents/context/web/rest-api.md) | validates the request, prepends the input to the arguments |
 
 These numbers are public API. What must see every request, refused ones
@@ -129,3 +130,4 @@ web process is given the logger factory, not only a logger, for that.
 - [web/rest-api.md](/.agents/context/web/rest-api.md)
 - [web/guard.md](/.agents/context/web/guard.md)
 - [web/throttler.md](/.agents/context/web/throttler.md)
+- [web/response-cache.md](/.agents/context/web/response-cache.md)

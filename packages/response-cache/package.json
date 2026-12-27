@@ -1,0 +1,59 @@
+{
+  "name": "@alliage/response-cache",
+  "version": "0.1.0-beta.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Response cache module for Alliage: answers the requests to an action with the response it gave before",
+  "files": [
+    "README.md",
+    "dist",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test:unit": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alliage-framework/framework.git",
+    "directory": "packages/response-cache"
+  },
+  "author": "bo.lebon@gmail.com",
+  "license": "GNU",
+  "bugs": {
+    "url": "https://github.com/alliage-framework/framework/issues"
+  },
+  "homepage": "https://github.com/alliage-framework/framework/tree/beta/packages/response-cache#readme",
+  "alliageManifest": {
+    "type": "module",
+    "dependencies": [
+      "@alliage/di",
+      "@alliage/lifecycle",
+      "@alliage/logger",
+      "@alliage/webserver",
+      "@alliage/cache"
+    ]
+  },
+  "peerDependencies": {
+    "@alliage/cache": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  },
+  "devDependencies": {
+    "@alliage/cache": "workspace:^",
+    "@alliage/di": "workspace:^",
+    "@alliage/framework": "workspace:^",
+    "@alliage/lifecycle": "workspace:^",
+    "@alliage/logger": "workspace:^",
+    "@alliage/webserver": "workspace:^"
+  }
+}

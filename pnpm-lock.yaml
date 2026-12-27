@@ -95,6 +95,9 @@ importers:
 
   integration-tests/web:
     devDependencies:
+      '@alliage/cache':
+        specifier: workspace:^
+        version: link:../../packages/cache
       '@alliage/config-loader':
         specifier: workspace:^
         version: link:../../packages/config-loader
@@ -122,6 +125,12 @@ importers:
       '@alliage/process-manager':
         specifier: workspace:^
         version: link:../../packages/process-manager
+      '@alliage/response-cache':
+        specifier: workspace:^
+        version: link:../../packages/response-cache
+      '@alliage/rest-api':
+        specifier: workspace:^
+        version: link:../../packages/rest-api
       '@alliage/sandbox':
         specifier: workspace:^
         version: link:../../packages/sandbox
@@ -146,6 +155,9 @@ importers:
       express:
         specifier: ^5.1.0
         version: 5.3.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/builder:
     dependencies:
@@ -432,6 +444,27 @@ importers:
       '@alliage/service-loader':
         specifier: workspace:^
         version: link:../service-loader
+
+  packages/response-cache:
+    devDependencies:
+      '@alliage/cache':
+        specifier: workspace:^
+        version: link:../cache
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../di
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../logger
+      '@alliage/webserver':
+        specifier: workspace:^
+        version: link:../webserver
 
   packages/rest-api:
     dependencies:
