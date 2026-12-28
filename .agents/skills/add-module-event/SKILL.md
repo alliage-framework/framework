@@ -60,9 +60,15 @@ Read first: [lifecycle and events](/.agents/context/modules/lifecycle-events.md)
    is what pins the public names), its fields and which are writable or
    frozen. The accessors themselves are tested once, in `packages/lifecycle`:
    only a method the class adds needs its own test.
-8. **README.** The package README lists its events with their getters and
+8. **End-to-end test.** The mocked event manager of the unit tests proves
+   nothing about a real one: in the scenario of the module's integration
+   suite, a listener traces the event — and changes what it carries when it
+   is writable — and a case asserts on the trace and on the effect
+   ([why](/.agents/context/project/testing.md#every-change-is-covered-end-to-end),
+   [how](/.agents/skills/add-integration-test/SKILL.md)).
+9. **README.** The package README lists its events with their getters and
    setters; add the new one.
-9. **Docs.** Update the leaf of the module if it lists its events or its
+10. **Docs.** Update the leaf of the module if it lists its events or its
    pipeline, then [sync-agent-docs](/.agents/skills/sync-agent-docs/SKILL.md).
 
 ## Check
@@ -70,6 +76,6 @@ Read first: [lifecycle and events](/.agents/context/modules/lifecycle-events.md)
 ```bash
 pnpm nx build @alliage/<module>
 pnpm --filter @alliage/<module> test:unit
-pnpm test:integration        # when the event changes an existing flow
+pnpm nx test:integration <suite>   # the suite whose listener traces the event; all of them when the event changes an existing flow
 pnpm lint && pnpm docs:check
 ```

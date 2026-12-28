@@ -81,6 +81,10 @@ updates are never "adjacent": they are part of the change
 - Non-trivial logic leaves one runnable check behind: a unit test next to the
   code, or a scenario in an integration suite when the behaviour only shows in
   a running application ([testing](/.agents/context/project/testing.md)).
+- **The check of a change of behaviour includes an end-to-end one**: an
+  integration scenario that fails without the change, added with it or
+  already there — and then named, not assumed
+  ([why](/.agents/context/project/testing.md#every-change-is-covered-end-to-end)).
 
 ## Saying less
 

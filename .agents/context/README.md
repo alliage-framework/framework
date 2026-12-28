@@ -22,7 +22,7 @@ How to run, test, release and document work here; the conventions; where the rep
 | [project/engineering-principles.md](/.agents/context/project/engineering-principles.md) | How to approach every change: the ponytail ladder (least code that works) and the Karpathy guidelines (think first, simplicity, surgical changes, verified goals), and how they combine with the conventions. |
 | [project/monorepo-origin.md](/.agents/context/project/monorepo-origin.md) | Where each directory came from, what was renamed on import, how the history and tags were carried over, and what still lives in the old repositories. |
 | [project/releasing.md](/.agents/context/project/releasing.md) | Release groups and their tags, the manual Release workflow, why bumps are explicit, how workspace ranges are published, and what never to do by hand. |
-| [project/testing.md](/.agents/context/project/testing.md) | The three test tiers (unit, integration, templates), what each needs built or on the PATH, and the traps of each. |
+| [project/testing.md](/.agents/context/project/testing.md) | The three test tiers (unit, integration, templates), the rule that every change is covered end to end, what each tier needs built or on the PATH, and the traps of each. |
 
 ## Architecture
 
