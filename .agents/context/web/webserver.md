@@ -163,9 +163,15 @@ a rate limit, a role) and reads it where a request is handled: the
 - `rest-api` keeps its own map for its actions (`implement`, `@Implement`):
   it holds exactly one contract per action and nothing at the class level,
   and predates this.
-- **These decorators need a method.** An action that is a property of its
-  controller — what `implement` of `rest-api` makes — cannot carry one: the
-  type of `decorate` refuses a field, and nothing was done to support it.
+- **An action is a method, or a property that holds a function** — what
+  `implement` of `rest-api` makes. The decorator is the same for both and
+  runs the same code: the initializer of a field decorator runs once the
+  property holds its value, in what `tsc` emits for ES2022 as under `tsx`
+  (checked by running both; the application of the web integration suite
+  runs under `tsx`), so `controller[context.name]` is the handler there too,
+  and several decorators keep the order they are written in. Only the type
+  of `decorate` had to accept a field; it takes one that holds a function,
+  so that the compiler refuses the decorator on any other property.
 
 ## Middleware order
 

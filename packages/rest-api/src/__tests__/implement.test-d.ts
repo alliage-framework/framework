@@ -1,4 +1,4 @@
-import { AbstractController } from "@alliage/webserver";
+import { AbstractController, defineRouteMetadata } from "@alliage/webserver";
 import { describe, it, expectTypeOf } from "vitest";
 import { z } from "zod";
 
@@ -119,6 +119,32 @@ describe("rest-api/typed actions", () => {
         withWrongInput = implement(this, deletePlanet, async (_input: { params: { id: string } }) => {
           // empty
         });
+      }
+
+      expectTypeOf(PlanetsController).toBeConstructibleWith();
+    });
+  });
+
+  describe("the decorators of a route", () => {
+    // What the guards, the throttler and the response cache are made of
+    const Role = defineRouteMetadata<string>().decorate;
+
+    it("should be accepted on both kinds of actions, and refused on what is not one", () => {
+      class PlanetsController extends AbstractController {
+        @Role("astronomer")
+        deletePlanet = implement(this, deletePlanet, async () => {
+          // empty
+        });
+
+        @Role("astronomer")
+        @Implement(deletePlanet)
+        async deletePlanetToo() {
+          // empty
+        }
+
+        // @ts-expect-error Not an action
+        @Role("astronomer")
+        planets = 8;
       }
 
       expectTypeOf(PlanetsController).toBeConstructibleWith();

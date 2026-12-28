@@ -66,11 +66,11 @@ runtime value, so there is nothing to generate, build or ship.
   whose input or returned value does not match the contract. It must **not
   return the method**: typed as the constraint, the returned function is
   rejected by `tsc` (TS1270) for every method that declares fewer parameters.
-- **The decorators of the other modules need a method**: route metadata
+- **The decorators of the other modules go on both**: route metadata
   (`@Guard`, `@Throttle`, `@CacheResponse`,
-  [webserver](/.agents/context/web/webserver.md)) is attached by a method
-  decorator, which a property cannot carry. An action with one of them is
-  written with `@Implement`; `integration-tests/web` has one.
+  [webserver](/.agents/context/web/webserver.md#route-metadata)) is attached
+  to a method or to a property that holds a function. `integration-tests/web`
+  has an action of `implement` with the three of them.
 - **The default `operationId` is the name of the action**: `handler.name`
   for a method, and for a function given to `implement`, which has no name,
   the property of the controller that holds it (`SchemaGenerator`).

@@ -121,6 +121,16 @@ async list(request: AbstractRequest, response: AbstractResponse) {
 
 The first `GET /products` runs the action. For the next minute, the others get its response and the action does not run.
 
+:::tip[With the actions of a REST API]
+These decorators go the same way above an action written with `implement` of `@alliage/rest-api`, which is a property of its controller rather than a method:
+
+```typescript
+@Guard(AuthenticatedGuard)
+@CacheResponse({ ttl: 60000 })
+list = implement(this, listProducts, async () => this.catalog.findAll());
+```
+:::
+
 :::info[Signed-in clients]
 A request that carries credentials (an `Authorization` or a `Cookie` header) is left out of the cache by default: its response may be for that user only, and must not become the answer to everyone else. An action whose response is the same whoever asks says so with `@CacheResponse({ shared: true })`, and one whose response depends on the user with `@CacheResponse({ vary: ["Authorization"] })`.
 :::

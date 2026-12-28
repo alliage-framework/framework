@@ -3,11 +3,19 @@ import { AbstractController, RouteHandler } from './abstract-controller.js';
 export interface RouteMetadata<T> {
   /**
    * Creates the decorator that attaches a value to an action, or to a controller for all of
-   * its actions
+   * its actions. An action is a method, or a property that holds a function: what
+   * `implement` of the REST API returns
    */
   decorate(
     value: T,
-  ): (target: unknown, context: ClassDecoratorContext | ClassMethodDecoratorContext) => void;
+  ): (
+    target: unknown,
+    context:
+      | ClassDecoratorContext
+      | ClassMethodDecoratorContext
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      | ClassFieldDecoratorContext<any, (...args: any[]) => unknown>,
+  ) => void;
 
   /**
    * The values of a route, from the least specific to the most: those of the controller,
@@ -29,7 +37,7 @@ export interface RouteMetadata<T> {
  */
 export function defineRouteMetadata<T>(): RouteMetadata<T> {
   const ofControllers = new WeakMap<object, T[]>();
-  // By instance: the initializer of a method decorator runs for each one
+  // By instance: the initializer of a method or of a field decorator runs for each one
   const ofActions = new WeakMap<object, Map<unknown, T[]>>();
 
   // Decorators are applied from the last one written to the first
@@ -49,7 +57,8 @@ export function defineRouteMetadata<T>(): RouteMetadata<T> {
           const actions = ofActions.get(controller) ?? new Map<unknown, T[]>();
           ofActions.set(controller, actions);
           // Read from the instance, as the route decorators do: another decorator may have
-          // replaced the method, and this is the handler the route is registered with
+          // replaced the method, and this is the handler the route is registered with. For a
+          // property, the initializer runs once it holds its function
           prepend(actions, controller[context.name], value);
         });
       }

@@ -318,6 +318,9 @@ describe('Request modules scenario', () => {
       const res = await request('GET', '/api/products/12', as('jane:member'));
       expect(res.status).toEqual(200);
       expect(res.data).toEqual({ id: 12, run: 1 });
+      // The limit of this action, not the one of the configuration: the action is a property
+      // of its controller, and the decorators of the three modules were all read on it
+      expect(res.headers['ratelimit-limit']).toEqual('50');
       expect(await validations()).toEqual(2);
     });
 

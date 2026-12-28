@@ -51,7 +51,7 @@ The module has no configuration file: where the responses are kept, and for how 
 
 ## Usage
 
-`@CacheResponse` caches the responses of an action:
+`@CacheResponse` caches the responses of an action, which is a method or a property holding an action of [@alliage/rest-api](../rest-api#2-implement-it-in-a-controller):
 
 ```ts
 import { instanceOf } from '@alliage/di';

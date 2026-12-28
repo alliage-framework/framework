@@ -228,6 +228,15 @@ handlePreController = (event: AdapterPreControllerEvent) => {
 
 Take the last value when an action must override its controller, or all of them when they add up. A route nothing decorated has an empty list.
 
+An action is a method, or a property that holds a function, as the actions of [@alliage/rest-api](../rest-api) are: the decorator goes above either. It is refused by TypeScript on a property that holds anything else.
+
+```typescript
+@Role('admin')
+deleteUser = implement(this, deleteUser, async ({ params }) => {
+  // ...
+});
+```
+
 ### Defining Middlewares
 
 Middlewares process requests before or after controllers. They must extend `AbstractMiddleware`.

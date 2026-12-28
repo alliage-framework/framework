@@ -94,7 +94,7 @@ Every value can come from an [environment variable](../config-loader): `limit: "
 
 ## Limits for an action
 
-`@Throttle` sets limits for an action, or for every action of a controller:
+`@Throttle` sets limits for an action — a method, or a property holding an action of [@alliage/rest-api](../rest-api#2-implement-it-in-a-controller) — or for every action of a controller:
 
 ```ts
 import { SkipThrottle, Throttle } from '@alliage/throttler';
