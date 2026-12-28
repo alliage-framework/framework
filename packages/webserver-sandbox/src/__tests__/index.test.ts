@@ -209,28 +209,41 @@ describe('webserver-sandbox', () => {
       });
     });
 
-    describe('#request', () => {
+    describe('#routes', () => {
       type Api = {
-        'PUT /api/users/:id/posts/:slug': {
+        updatePost: {
           params: { id: number; slug: string };
           query: { notify?: boolean; tags?: string[] };
           body: { title: string };
           response: { id: number };
         };
-        'GET /api/health': { response: { status: string } };
+        getHealth: { response: { status: string } };
         // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-        'DELETE /api/users': {};
+        deleteUsers: {};
+      };
+
+      // What a module exporting the routes of an application looks like: it may export more
+      const definitions = {
+        updatePost: { method: 'PUT', path: '/api/users/:id/posts/:slug', summary: 'Updates' },
+        getHealth: { method: 'GET', path: '/api/health' },
+        deleteUsers: { method: 'DELETE', path: '/api/users' },
+        somethingElse: undefined,
       };
 
       async function startTypedSandbox() {
         const port = await getPort();
-        const { promise, webserverSandbox } = startSandbox({ port }, 0);
-        await promise;
+        const process = Object.assign(new EventEmitter(), {
+          stdout: new EventEmitter(),
+          stderr: new EventEmitter(),
+        });
+        const webserverSandbox = new WebserverSandbox<Api>(
+          ({ run: () => ({ process }) } as unknown) as Sandbox,
+          definitions,
+        );
+        setTimeout(() => listen(port), 0);
+        await webserverSandbox.start({ port });
 
-        return {
-          webserverSandbox: webserverSandbox as WebserverSandbox<Api>,
-          server: nock(`http://localhost:${port}`),
-        };
+        return { webserverSandbox, server: nock(`http://localhost:${port}`) };
       }
 
       it('should send the parameters, the query string and the body to the route', async () => {
@@ -244,8 +257,7 @@ describe('webserver-sandbox', () => {
             return { id: 1 };
           });
 
-        const res = await webserverSandbox.request(
-          'PUT /api/users/:id/posts/:slug',
+        const res = await webserverSandbox.routes.updatePost(
           {
             params: { id: 42, slug: 'a/b' },
             query: { notify: true, tags: ['x', 'y'] },
@@ -266,55 +278,53 @@ describe('webserver-sandbox', () => {
         const { webserverSandbox, server } = await startTypedSandbox();
         server.get('/api/health').reply(200, { status: 'ok' });
 
-        const res = await webserverSandbox.request('GET /api/health');
+        const res = await webserverSandbox.routes.getHealth();
 
         server.done();
         expect(res.data).toEqual({ status: 'ok' });
         expectTypeOf(res.data).toEqualTypeOf<{ status: string }>();
       });
 
-      it('should accept any route when the sandbox is given none', async () => {
-        const { webserverSandbox, server } = await startTypedSandbox();
-        server.post('/anything/1', { some: 'body' }).reply(200, 'OK');
+      it('should have no route when the sandbox is given none', () => {
+        const { webserverSandbox } = createSandbox();
 
-        const res = await (webserverSandbox as WebserverSandbox).request('POST /anything/:id', {
-          params: { id: 1 },
-          body: { some: 'body' },
-        });
-
-        server.done();
-        expect(res.data).toEqual('OK');
-        expectTypeOf(res.data).toBeUnknown();
+        expect(webserverSandbox.routes).toEqual({});
+        // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+        expectTypeOf(webserverSandbox.routes).toEqualTypeOf<{}>();
       });
 
       it('should throw an error if the sandbox is not started yet', () => {
-        const { webserverSandbox } = createSandbox();
+        const webserverSandbox = WebserverSandbox.create<Api>({} as Sandbox, definitions);
 
-        expect(() => webserverSandbox.request('GET /')).toThrow('Server has not been started yet.');
+        expect(() => webserverSandbox.routes.getHealth()).toThrow(
+          'Server has not been started yet.',
+        );
       });
 
       // Never called: what the compiler must refuse (`tsc -p packages/webserver-sandbox`)
-      void ((webserverSandbox: WebserverSandbox<Api>) => [
+      void (({ routes }: WebserverSandbox<Api>, sandbox: Sandbox) => [
         // @ts-expect-error a route the application does not have
-        webserverSandbox.request('GET /api/unknown'),
+        routes.getUnknown(),
         // @ts-expect-error parameters and a body are required
-        webserverSandbox.request('PUT /api/users/:id/posts/:slug'),
-        webserverSandbox.request('PUT /api/users/:id/posts/:slug', {
+        routes.updatePost(),
+        routes.updatePost({
           // @ts-expect-error a parameter is missing
           params: { id: 42 },
           body: { title: 'Hello' },
         }),
-        webserverSandbox.request('PUT /api/users/:id/posts/:slug', {
+        routes.updatePost({
           params: { id: 42, slug: 'a' },
           // @ts-expect-error not the type of the body
           body: { title: 42 },
         }),
         // @ts-expect-error a part the route does not have
-        webserverSandbox.request('GET /api/health', { body: {} }),
+        routes.getHealth({ body: {} }),
         // Nothing is known of a response the route does not describe
-        webserverSandbox
-          .request('DELETE /api/users')
-          .then((res) => expectTypeOf(res.data).toBeUnknown()),
+        routes.deleteUsers().then((res) => expectTypeOf(res.data).toBeUnknown()),
+        // @ts-expect-error typed with routes, the sandbox needs to know where they are
+        new WebserverSandbox<Api>(sandbox),
+        // @ts-expect-error a route is missing
+        new WebserverSandbox<Api>(sandbox, { getHealth: definitions.getHealth }),
       ]);
     });
 

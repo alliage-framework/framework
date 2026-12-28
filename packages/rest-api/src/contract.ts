@@ -69,25 +69,24 @@ export type ActionOutput<C extends Contract> = C["response"] extends z.ZodType
   ? z.input<C["response"]>
   : unknown;
 
+type RouteOf<C extends Contract> = {
+  [K in "params" | "query" | "body" | "response" as C[K] extends z.ZodType
+    ? K
+    : never]: K extends "response"
+    ? z.output<Extract<C[K], z.ZodType>>
+    : z.input<Extract<C[K], z.ZodType>>;
+};
+
 /**
- * The routes of the contracts a module exports (`typeof contracts`, or
- * `typeof users & typeof items` for several files), by method and path: what a client
- * sends and what it receives. It is the type `WebserverSandbox` takes to check the requests
- * of a test: `new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox)`.
- *
- * A contract whose path is not known to the compiler, such as one made by `fromORPCContract`,
- * has no route.
+ * The routes of the contracts a module exports (`typeof contracts`), by the name they are
+ * exported under: what a client sends and what it receives. It is the type `WebserverSandbox`
+ * takes to give a test a method for each contract:
+ * `new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox, contracts)`.
  */
 export type RoutesOf<T> = {
-  [C in Extract<T[keyof T], Contract> as string extends C["path"]
-    ? never
-    : `${C["method"]} ${C["path"]}`]: {
-    [K in "params" | "query" | "body" | "response" as C[K] extends z.ZodType
-      ? K
-      : never]: K extends "response"
-      ? z.output<Extract<C[K], z.ZodType>>
-      : z.input<Extract<C[K], z.ZodType>>;
-  };
+  [N in keyof T as T[N] extends Contract ? N : never]: RouteOf<
+    Extract<T[N], Contract>
+  >;
 };
 
 export const DEFAULT_STATUS = 200;
@@ -95,9 +94,8 @@ export const DEFAULT_STATUS = 200;
 /**
  * Declares the contract of an action: its route, what it accepts and what it returns
  * @param contract
- * @returns The same contract, with its exact type: `const`, so that its method and its path
- * are known to the compiler (see `RoutesOf`)
+ * @returns The same contract, with its exact type
  */
-export function defineContract<const C extends Contract>(contract: C) {
+export function defineContract<C extends Contract>(contract: C) {
   return contract;
 }

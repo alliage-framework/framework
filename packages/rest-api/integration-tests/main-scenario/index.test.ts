@@ -8,21 +8,29 @@ import { ContractRouterClient } from "@orpc/contract";
 import { JsonifiedClient } from "@orpc/openapi-client";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 
-import type { RoutesOf } from "@alliage/rest-api";
+import { fromORPCContract, RoutesOf } from "@alliage/rest-api";
 
-import type * as hello from "./src/contracts/hello.js";
-import type * as items from "./src/contracts/items.js";
+import * as hello from "./src/contracts/hello.js";
+import * as items from "./src/contracts/items.js";
 import { renamePlanet } from "./src/contracts/planets.js";
+
+// The contracts the application implements, under the names of the methods of the sandbox
+const contracts = {
+  ...hello,
+  ...items,
+  renamePlanet: fromORPCContract(renamePlanet),
+};
 
 describe("Main scenario", () => {
   const sandbox = new Sandbox({
     scenarioPath: __dirname,
   });
 
-  // Typed by the contracts of the application: `request()` only accepts what they declare
-  const webserverSandbox = new WebserverSandbox<
-    RoutesOf<typeof hello & typeof items>
-  >(sandbox);
+  // Its `routes` have a method for each contract, which only accepts what the contract declares
+  const webserverSandbox = new WebserverSandbox<RoutesOf<typeof contracts>>(
+    sandbox,
+    contracts
+  );
 
   beforeAll(async () => {
     try {
@@ -94,7 +102,7 @@ describe("Main scenario", () => {
     });
 
     it("should say hello in french", async () => {
-      const res = await webserverSandbox.request("POST /api/hello/:name", {
+      const res = await webserverSandbox.routes.sayHello({
         params: { name: "Jean" },
         query: { language: "fr" },
         body: { age: 42 },
@@ -105,7 +113,7 @@ describe("Main scenario", () => {
     });
 
     it("should say hello in english", async () => {
-      const res = await webserverSandbox.request("POST /api/hello/:name", {
+      const res = await webserverSandbox.routes.sayHello({
         params: { name: "John" },
         query: { language: "en" },
         body: { age: 26 },
@@ -258,10 +266,10 @@ describe("Main scenario", () => {
     });
 
     it("should convert what comes from the URL and only return what the contract declares", async () => {
-      const first = await webserverSandbox.request("GET /api/items/:id", {
+      const first = await webserverSandbox.routes.getItem({
         params: { id: 1 },
       });
-      const uppercase = await webserverSandbox.request("GET /api/items/:id", {
+      const uppercase = await webserverSandbox.routes.getItem({
         params: { id: 1 },
         query: { uppercase: true },
       });
@@ -271,7 +279,7 @@ describe("Main scenario", () => {
     });
 
     it("should answer with the status code of the contract", async () => {
-      const res = await webserverSandbox.request("POST /api/items", {
+      const res = await webserverSandbox.routes.createItem({
         body: { name: "Second item" },
       });
 
@@ -280,8 +288,7 @@ describe("Main scenario", () => {
     });
 
     it("should answer with the HTTP error thrown by the action", async () => {
-      const res = await webserverSandbox.request(
-        "GET /api/items/:id",
+      const res = await webserverSandbox.routes.getItem(
         { params: { id: 2 } },
         { validateStatus: () => true }
       );
@@ -349,6 +356,15 @@ describe("Main scenario", () => {
             body: { name: "Earth" },
           })
         ).toEqual({ id: 3, name: "EARTH" });
+      });
+
+      it("should answer the sandbox, which has a method for the converted contract", async () => {
+        const res = await webserverSandbox.routes.renamePlanet({
+          params: { id: 3 },
+          body: { name: "Earth" },
+        });
+
+        expect(res.data).toEqual({ id: 3, name: "Earth" });
       });
 
       it("should give this client the HTTP error thrown by the action", async () => {

@@ -17,7 +17,7 @@ describe("contract", () => {
   });
 
   describe("RoutesOf", () => {
-    it("should give the routes of the contracts, by method and path", () => {
+    it("should give the routes of the contracts, by name", () => {
       const contracts = {
         updateUser: defineContract({
           method: "PUT",
@@ -29,22 +29,24 @@ describe("contract", () => {
           response: z.object({ id: z.number(), name: z.string().optional() }),
         }),
         ping: defineContract({ method: "GET", path: "/api/ping" }),
-        // The path of a contract that is not declared with `defineContract` is any string
-        unknown: { method: "GET", path: "/api/unknown" } as Contract,
+        // Nothing is known of what a contract without its exact type accepts
+        loose: { method: "GET", path: "/api/loose" } as Contract,
         notAContract: z.string(),
       };
 
       expectTypeOf<RoutesOf<typeof contracts>>().toEqualTypeOf<{
-        "PUT /api/users/:id": {
+        updateUser: {
           params: { id: number };
           query: { notify?: boolean };
           body: { name: string };
           response: { id: number; name?: string };
         };
         // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-        "GET /api/ping": {};
+        ping: {};
+        // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+        loose: {};
       }>();
-      expect(contracts.updateUser.path).toEqual("/api/users/:id");
+      expect(Object.keys(contracts)).toHaveLength(4);
     });
   });
 });

@@ -31,10 +31,7 @@ runtime value, so there is nothing to generate, build or ship.
 ## Contracts and actions
 
 - `src/contract.ts` — `defineContract` returns what it receives; it only
-  exists for type inference. Its type parameter is `const`, so that the
-  `method` and the `path` keep their literal types: without it the path is
-  `string`, and [`RoutesOf`](#typed-tests) has nothing to name a route with.
-  A `Contract` is a plain object: route (`method`,
+  exists for type inference. A `Contract` is a plain object: route (`method`,
   `path` in the webserver's syntax), Zod schemas (`params`, `query`, `body`,
   `response`), `status`, `errors` by status code, the OpenAPI operation fields,
   and the `validateInput` / `validateOutput` switches.
@@ -208,26 +205,34 @@ the events, the engine) knows where it came from.
 
 ## Typed tests
 
-`RoutesOf<T>` (`src/contract.ts`) is a type only: from the type of a module
-exporting contracts (`typeof contracts`, `typeof a & typeof b`), a record
-keyed by `METHOD path` of what a client sends (`z.input` of `params`, `query`,
-`body`) and receives (`z.output` of `response`). It is the shape
+`RoutesOf<T>` (`src/contract.ts`) is a type only: from the type of an object
+of contracts (`typeof contracts` for a module, or an object gathering
+several), a record keyed by **the name of each contract** of what a client
+sends (`z.input` of `params`, `query`, `body`) and receives (`z.output` of
+`response`). It is the shape
 [`WebserverSandbox<R>`](/.agents/context/sandbox/webserver-sandbox.md#typed-requests)
-takes to check `request()`.
+takes to type the methods of its `routes`; the contracts themselves, given as
+the second argument, are where it reads the method and the path.
+
+```ts
+new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox, contracts)
+  .routes.sayHello({ params: { name: 'Jean' }, body: { age: 42 } });
+```
 
 - **It does not import the sandbox's `Routes`**: the sandbox is a test helper,
   not a dependency of this module (a `devDependency` only). The two types
   agree structurally, and the integration scenario is where a disagreement
-  shows.
+  shows. The same goes for the value: a `Contract` has the `method` and the
+  `path` the sandbox asks for.
 - A part without a schema has no key, which is what makes the sandbox refuse
-  it in a call.
-- What is not a contract in `T` is skipped (a schema exported next to the
-  contracts), and so is a contract whose `path` is `string`: its key would be
-  a pattern matching every route. That is the case of the contracts of
-  `fromORPCContract` — oRPC's types do not carry the path — which are called
-  with an oRPC client instead, as the scenario does.
-- It only works with contracts **imported as types** in a test
-  (`import type * as contracts`): nothing has to be loaded.
+  it in a call. What is not a contract in `T` is skipped (a schema exported
+  next to the contracts).
+- Keyed by name, it needs nothing of the path at the type level: a contract of
+  `fromORPCContract`, whose path is a plain `string`, is typed like the
+  others. (Keyed by `METHOD path`, as a first version was, it was not, and
+  `defineContract` needed a `const` type parameter.)
+- The test imports the contracts **as values**, so it loads what they import
+  (`@alliage/rest-api`, `zod`): nothing an application's test cannot resolve.
 
 ## The schema of the base specs
 
@@ -255,8 +260,10 @@ never changed, so it is now plain source and the package builds offline.
   `tsc -p packages/rest-api/tsconfig.json`, after a build. That is also what
   checks `RoutesOf` (`contract.test.ts`) and the typed requests of the
   integration scenario. `tsconfig.json` maps `@alliage/rest-api` to `dist`
-  for that: the scenario imports the module by its name, which only its
-  sandbox links.
+  for that, and `integration-tests/vitest.config.ts` has the same alias for
+  the test itself, which imports the contracts of the scenario to give them
+  to the sandbox: they import the module by its name, which only the sandbox
+  links.
 - This package uses double quotes; match it
   ([formatting](/.agents/context/project/conventions.md#formatting)).
 

@@ -146,10 +146,10 @@ The requests are real HTTP requests to a real server.
 
 :::tip[Requests checked by the compiler]
 
-When the application declares its endpoints as [contracts](./web.md#rest-apis-contracts), the sandbox can be typed with them: `new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox)`. Its `request()` method then only accepts the routes the contracts declare, with the parameters, the query and the body they accept, and knows the type of the response:
+When the application declares its endpoints as [contracts](./web.md#rest-apis-contracts), give them to the sandbox: `new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox, contracts)`. Its `routes` then have a method for each contract, which only accepts the parameters, the query and the body the contract declares, and knows the type of the response:
 
 ```typescript
-const res = await webserverSandbox.request("GET /api/hello/:name", {
+const res = await webserverSandbox.routes.sayHello({
   params: { name: "Jean" },
   query: { lang: "fr" },
 });

@@ -70,38 +70,51 @@ Two details matter in assertions:
 
 ## Typed requests
 
-`request(route, input?, config?)` is the client with types. The class takes
-the routes of the application as a type parameter, `WebserverSandbox<R>`:
+`routes` holds a method for each route the sandbox was given, named after it.
+The class takes the routes twice: as a type parameter, `WebserverSandbox<R>`,
+and as a value, the second argument of the constructor.
 
 ```ts
 type Api = {
-  'PUT /api/users/:id': {
+  updateUser: {
     params: { id: number }; query: { notify?: boolean };
     body: { name: string }; response: { id: number };
   };
 };
-const res = await new WebserverSandbox<Api>(sandbox).request(
-  'PUT /api/users/:id', { params: { id: 42 }, body: { name: 'Jane' } });
+const webserver = new WebserverSandbox<Api>(sandbox, {
+  updateUser: { method: 'PUT', path: '/api/users/:id' },
+});
+const res = await webserver.routes.updateUser({ params: { id: 42 }, body: { name: 'Jane' } });
 ```
 
-- **The key is `METHOD path`** because the types are all the sandbox gets:
-  the string of the call is also what the request is made of at runtime
-  (split on the space, `:name` replaced by the encoded parameter, `query`
-  given to axios as `params`, `body` as `data`). Keys by contract name would
-  need the contracts as values.
+- **Why both.** The type is what the compiler checks a call against; the
+  value (`RouteDefinitions<R>`: a `method` and a `path` per name) is what the
+  request is made from — `:name` replaced by the encoded parameter, `query`
+  given to axios as `params`, `body` as `data`. A name says nothing of the
+  route at runtime, so a type alone cannot do. A first version was type-only,
+  with one `request('PUT /api/users/:id', …)` method keyed by method and path;
+  the maintainer preferred methods named after the routes, which is also what
+  made the contracts whose path the compiler does not know usable.
+- **The constructor requires the definitions as soon as `R` has a route**
+  (`RoutesArgument`), and `R` defaults to no route: forgetting them would
+  only show as `routes.x is not a function` when the test runs.
+- **The methods are built from the entries of the value**, not of the type,
+  and read the method and the path when called: the value may be a module
+  that exports other things than routes, which get a method nobody can call
+  from TypeScript.
 - **`Routes` is this package's own type** (a record of `Route`: `params`,
   `query`, `body`, `response`, all optional). The sandbox knows nothing of
   `rest-api`, which is above it; `rest-api` exports
   [`RoutesOf`](/.agents/context/web/rest-api.md#typed-tests), which produces a
-  type of that shape without importing it. Any other way to declare routes can
-  do the same.
+  type of that shape without importing it, and its contracts are definitions
+  as they are. Any other way to declare routes can do the same.
+- They live under `routes`, not on the sandbox itself: a route named `start`
+  or `stop` would replace a method of the class.
 - A part in which nothing is required is optional, and the input itself when
   no part is required. A route **without any part takes no input**: its input
   type would be `{}`, which accepts any object, so it is `undefined` instead.
-- The default of `R` is `Routes`: an untyped sandbox accepts any route, and
-  existing code is unaffected. `getClient()` stays the door for what the types
-  refuse on purpose (an invalid request under test) and for the paths
-  `request()` cannot build.
+- `getClient()` stays the door for what the types refuse on purpose (an
+  invalid request under test) and for the paths the methods cannot build.
 - `ponytail:` only `:name` is replaced in the path. Wildcards and optional
   groups would need `compile()` of path-to-regexp, a dependency for a case no
   test here has.

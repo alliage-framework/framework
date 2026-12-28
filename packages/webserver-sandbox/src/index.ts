@@ -25,10 +25,16 @@ export interface Route {
 }
 
 /**
- * The routes of an application, by method and path (`GET /api/users/:id`): what `request()` is
- * typed with
+ * The routes of an application by name: what the methods of `routes` are typed with
  */
 export type Routes = Record<string, Route>;
+
+/**
+ * Where the route of each name is: all the sandbox needs to send it a request
+ */
+export type RouteDefinitions<R extends Routes> = {
+  [K in keyof R]: { method: string; path: string };
+};
 
 type Nothing = Record<never, never>;
 
@@ -41,6 +47,11 @@ type RequestArguments<R, I = Input<R>> = Nothing extends I
   ? // An empty object type accepts anything: a route without any part takes no input
     [input?: keyof I extends never ? undefined : I, config?: AxiosRequestConfig]
   : [input: I, config?: AxiosRequestConfig];
+
+// The definitions cannot be forgotten once the sandbox is typed with routes
+type RoutesArgument<R extends Routes> = keyof R extends never
+  ? []
+  : [routes: RouteDefinitions<R>];
 
 export class TimeoutExceededError extends Error {
   constructor(public stdout: string, public stderr: string) {
@@ -71,7 +82,16 @@ function canConnect(port: number) {
   });
 }
 
-export class WebserverSandbox<R extends Routes = Routes> {
+export class WebserverSandbox<R extends Routes = Nothing> {
+  /**
+   * A method for each route the sandbox was given, named after it. It takes the parameters of
+   * the path, the query string and the body of the request, then what else axios accepts
+   * (`headers`, `validateStatus`...).
+   */
+  readonly routes: {
+    [K in keyof R]: (...args: RequestArguments<R[K]>) => Promise<AxiosResponse<R[K]['response']>>;
+  };
+
   private sandbox: Sandbox;
 
   private command: ReturnType<Sandbox['run']> | undefined;
@@ -80,8 +100,14 @@ export class WebserverSandbox<R extends Routes = Routes> {
 
   private client: AxiosInstance | undefined;
 
-  constructor(sandbox: Sandbox) {
+  constructor(sandbox: Sandbox, ...[routes]: RoutesArgument<R>) {
     this.sandbox = sandbox;
+    this.routes = Object.fromEntries<unknown>(
+      Object.entries(routes ?? {}).map(([name, route]) => [
+        name,
+        (input?: Route, config?: AxiosRequestConfig) => this.send(route, input, config),
+      ]),
+    ) as typeof this.routes;
   }
 
   async start({
@@ -148,28 +174,19 @@ export class WebserverSandbox<R extends Routes = Routes> {
     return this.client!;
   }
 
-  /**
-   * Sends a request to a route of the application, checked against the routes the sandbox is
-   * typed with
-   * @param route Method and path of the route: `GET /api/users/:id`
-   * @param input Parameters of the path, query string and body of the request
-   * @param config What else axios accepts: `headers`, `validateStatus`...
-   */
-  request<K extends keyof R & string>(
-    route: K,
-    ...[input, config]: RequestArguments<R[K]>
-  ): Promise<AxiosResponse<R[K]['response']>> {
-    const [method, path] = route.split(' ');
-    const { params = {}, query, body } = (input ?? {}) as Route & {
-      params?: Record<string, unknown>;
-    };
-
+  private send(
+    { method, path }: { method: string; path: string },
+    { params = {}, query, body }: Route = {},
+    config?: AxiosRequestConfig,
+  ) {
     return this.getClient().request({
       ...config,
       method,
       // ponytail: only the ":name" parameters. A wildcard or an optional group of the path
       // needs `compile()` of path-to-regexp; until then, such a route goes through getClient()
-      url: path.replace(/:(\w+)/g, (_, name) => encodeURIComponent(String(params[name]))),
+      url: path.replace(/:(\w+)/g, (_, name) =>
+        encodeURIComponent(String((params as Record<string, unknown>)[name])),
+      ),
       params: query,
       data: body,
     });
@@ -187,8 +204,8 @@ export class WebserverSandbox<R extends Routes = Routes> {
     return promise;
   }
 
-  static create<R extends Routes = Routes>(sandbox: Sandbox) {
-    return new WebserverSandbox<R>(sandbox);
+  static create<R extends Routes = Nothing>(sandbox: Sandbox, ...routes: RoutesArgument<R>) {
+    return new WebserverSandbox<R>(sandbox, ...routes);
   }
 }
 
