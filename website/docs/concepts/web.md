@@ -146,7 +146,7 @@ export const sayHello = defineContract({
 A controller action then **implements** the contract:
 
 ```typescript title="src/controllers/main.ts"
-import { ActionInput, Implement } from "@alliage/rest-api";
+import { implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -154,10 +154,9 @@ import { sayHello } from "../contracts/hello.js";
 
 @Service("main_controller")
 export default class MainController extends AbstractController {
-  @Implement(sayHello)
-  async main({ params, query }: ActionInput<typeof sayHello>) {
+  main = implement(this, sayHello, async ({ params, query }) => {
     return { message: `Hello, ${params.name}!` };
-  }
+  });
 }
 ```
 
@@ -165,7 +164,7 @@ From that single declaration you get:
 
 | | |
 |---|---|
-| **Typing** | `params` and `query` are typed from the schemas, and TypeScript rejects an action that does not return what the contract promises — without the action declaring a return type. |
+| **Typing** | `params` and `query` are typed from the schemas, and TypeScript rejects an action that does not return what the contract promises — without the action declaring any type. |
 | **Request validation** | An invalid request is answered with a `400` and the list of errors, before your action runs. |
 | **Response validation** | What your action returns is checked, and stripped of anything the contract does not declare. |
 | **Documentation** | An OpenAPI document and an interactive page, served at `/api/specs`. |
@@ -174,7 +173,7 @@ Notice the action: it takes its input as an argument and **returns** a value. It
 
 :::tip[Sharing contracts with a frontend]
 
-A contract made with `defineContract` lives in your application. When a frontend of the same repository should use it too, write it with [oRPC](https://orpc.dev) in a package both sides import — it then needs nothing of Alliage — and convert it with `fromORPCContract(contract)` before giving it to `@Implement`. The [README of the module](https://github.com/alliage-framework/framework/tree/beta/packages/rest-api#sharing-contracts-with-a-frontend-orpc-contracts) tells what such a contract must look like.
+A contract made with `defineContract` lives in your application. When a frontend of the same repository should use it too, write it with [oRPC](https://orpc.dev) in a package both sides import — it then needs nothing of Alliage — and convert it with `fromORPCContract(contract)` before giving it to `implement`. The [README of the module](https://github.com/alliage-framework/framework/tree/beta/packages/rest-api#sharing-contracts-with-a-frontend-orpc-contracts) tells what such a contract must look like.
 
 :::
 

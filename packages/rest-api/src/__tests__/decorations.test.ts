@@ -7,7 +7,7 @@ import {
 import { z } from "zod";
 
 import { ActionInput, defineContract } from "../contract.js";
-import { getContract, Implement } from "../decorations.js";
+import { getContract, Implement, implement } from "../decorations.js";
 
 describe("decorations", () => {
   const getUser = defineContract({
@@ -60,6 +60,29 @@ describe("decorations", () => {
         [HTTP_METHOD.GET, "/api/users/:id", controller.getUser],
         [HTTP_METHOD.DELETE, "/api/users/:id", controller.deleteUser],
       ]);
+    });
+  });
+
+  describe("#implement", () => {
+    class RoleController extends AbstractController {
+      getUser = implement(this, getUser, ({ params }) => ({ id: params.id }));
+
+      // @ts-expect-error The action does not return what the contract declares
+      invalidOutput = implement(this, getUser, () => ({ name: "John" }));
+    }
+
+    it("should register the route of the contract on the controller, with the action it returns", () => {
+      const controller = new RoleController();
+
+      expect(controller.getRoutes()).toEqual([
+        [HTTP_METHOD.GET, "/api/users/:id", controller.getUser],
+        [HTTP_METHOD.GET, "/api/users/:id", controller.invalidOutput],
+      ]);
+      expect(controller.getUser({ params: { id: "42" } } as never)).toEqual({ id: "42" });
+    });
+
+    it("should record the contract the action implements", () => {
+      expect(getContract(new RoleController().getUser as RouteHandler)).toBe(getUser);
     });
   });
 

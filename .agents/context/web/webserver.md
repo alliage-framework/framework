@@ -160,8 +160,12 @@ a rate limit, a role) and reads it where a request is handled: the
   in, though they are applied from the last to the first.
 - Decorator metadata (`Symbol.metadata`) was ruled out: Node.js does not
   define the symbol, so it would need a polyfill in every application.
-- `rest-api` keeps its own map for `@Implement`: it holds exactly one contract
-  per action and nothing at the class level, and predates this.
+- `rest-api` keeps its own map for its actions (`implement`, `@Implement`):
+  it holds exactly one contract per action and nothing at the class level,
+  and predates this.
+- **These decorators need a method.** An action that is a property of its
+  controller — what `implement` of `rest-api` makes — cannot carry one: the
+  type of `decorate` refuses a field, and nothing was done to support it.
 
 ## Middleware order
 

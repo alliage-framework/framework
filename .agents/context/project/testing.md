@@ -91,7 +91,8 @@ service container and event manager — no kernel is started.
   `packages/di` and `packages/service-loader` have some, for the dependency
   lists and the parameter types, `packages/lifecycle` for the events and
   their listeners, `packages/queue` for the jobs declared with
-  `defineJob`, and `packages/rest-api` for the actions of `@Implement`; a
+  `defineJob`, and `packages/rest-api` for the actions of `implement` and
+  `@Implement`; a
   package that needs them copies the two settings. **Their
   relative imports end in `.js`**, unlike those of the other test files: `tsc`
   resolves an import without its extension to `any`, the file then asserts

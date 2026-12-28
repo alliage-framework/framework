@@ -61,7 +61,7 @@ The controller reads the ingredient from the `params` of its input instead of th
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
-import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
+import { createHttpError, implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -74,8 +74,7 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  @Implement(getMealPairing)
-  async getMealPairing({ params }: ActionInput<typeof getMealPairing>) {
+  getMealPairing = implement(this, getMealPairing, async ({ params }) => {
     // Extract from URL parameters instead of query parameters
     const { ingredient } = params;
 
@@ -92,7 +91,7 @@ export default class MealPairingController extends AbstractController {
       meal: mealPairing.meal,
       cocktail: mealPairing.cocktail,
     };
-  }
+  });
 }
 ```
 
@@ -124,11 +123,11 @@ params: z.object({
 ### Parameter extraction
 ```typescript
 // Before: Query parameters
-async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+getMealPairing = implement(this, getMealPairing, async ({ query }) => {
   const { ingredient } = query;
 
 // After: URL parameters
-async getMealPairing({ params }: ActionInput<typeof getMealPairing>) {
+getMealPairing = implement(this, getMealPairing, async ({ params }) => {
   const { ingredient } = params;
 ```
 
@@ -270,11 +269,10 @@ export const getMealFromRestaurant = defineContract({
 ```
 
 ```typescript
-@Implement(getMealFromRestaurant)
-async getMealFromRestaurant({ params }: ActionInput<typeof getMealFromRestaurant>) {
+getMealFromRestaurant = implement(this, getMealFromRestaurant, async ({ params }) => {
   const { restaurantId, ingredient } = params;
   // ... implementation
-}
+});
 ```
 
 ## Combining URL parameters with query parameters
@@ -297,13 +295,12 @@ export const getMealPairing = defineContract({
 ```
 
 ```typescript
-@Implement(getMealPairing)
-async getMealPairing({ params, query }: ActionInput<typeof getMealPairing>) {
+getMealPairing = implement(this, getMealPairing, async ({ params, query }) => {
   const { ingredient } = params;     // From URL
   const { limit, format } = query;   // From query string
 
   // ... implementation
-}
+});
 ```
 
 Usage:

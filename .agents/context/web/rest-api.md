@@ -18,10 +18,9 @@ export const sayHello = defineContract({
   response: z.object({ message: z.string() }),
 });
 
-@Implement(sayHello)
-async sayHello({ params }: ActionInput<typeof sayHello>) {
-  return { message: `Hello ${params.name}` };
-}
+sayHello = implement(this, sayHello, async ({ params }) => ({
+  message: `Hello ${params.name}`,
+}));
 ```
 
 It used to infer all this from the controllers' TypeScript types (ts-morph, a
@@ -35,35 +34,48 @@ runtime value, so there is nothing to generate, build or ship.
   `path` in the webserver's syntax), Zod schemas (`params`, `query`, `body`,
   `response`), `status`, `errors` by status code, the OpenAPI operation fields,
   and the `validateInput` / `validateOutput` switches.
-- `src/decorations.ts` — `@Implement(contract)` is a standard method
-  decorator. When the controller is instantiated it calls `addRoute` with the
-  contract's method and path — so the **adapter still routes**, and a contract
-  action is an ordinary webserver route — and records which contract the
-  handler implements in a `WeakMap`, read back with `getContract(handler)`.
-- The decorator's parameter type is what makes TypeScript reject an action
+- `src/decorations.ts` — the two ways to make an action of a contract, which
+  do the same thing (`register`): `addRoute` on the controller with the
+  contract's method and path — so the **adapter still routes**, and a
+  contract action is an ordinary webserver route — and the contract of the
+  handler recorded in a `WeakMap`, read back with `getContract(handler)`.
+- **`implement(this, contract, action)` is the default**, in the templates,
+  the README and the tutorials: the action is an arrow function held by a
+  property of the controller, and **declares no type**. An argument of a call
+  is typed by the compiler from the parameter it is given to, so the input
+  and what is returned both come from the contract, literals included.
+  `NoInfer<Action<C>>` on that parameter is what makes it work: `C` is then
+  inferred from the contract alone, and the action checked against the
+  result. Without it the returned literals are widened while `C` is still
+  being inferred, and an enum of the response is refused.
+- **`@Implement(contract)` is the same for a method**, for those who prefer
+  methods. A decorator cannot type what it decorates: the compiler types a
+  class member before it looks at its decorators. Tried, and all refused
+  with an implicit `any` on the parameter: a method decorator, a field
+  decorator on an arrow function, a property and a method declared by a base
+  class. So a method declares its input (`ActionInput<typeof contract>`),
+  and its return type where the compiler would infer a wider one than the
+  contract's: `{ kind: "rocky" }` is `{ kind: string }` once returned, a
+  tuple an array, and a method that only throws returns `void`.
+- **The decorator refuses what does not fit exactly**, at the maintainer's
+  request. It accepted for a while the widened form of the response
+  (`Inferred<ActionOutput<C>>`), so that a method never declared its return
+  type; a wrong value of an enum then only failed at runtime, and
+  `implement` made the concession pointless.
+- The decorator's parameter type is what makes TypeScript reject a method
   whose input or returned value does not match the contract. It must **not
   return the method**: typed as the constraint, the returned function is
   rejected by `tsc` (TS1270) for every method that declares fewer parameters.
-- **An action declares no return type**, and that takes a concession. A
-  decorator cannot give the method it decorates a type to infer: the compiler
-  types the body alone, before it looks at the decorator, and widens the
-  literals of what is returned (`{ kind: "rocky" }` is `{ kind: string }`, a
-  tuple an array). Checked against `ActionOutput<C>`, every action whose
-  response has an enum, a literal or a tuple needed a return type or an
-  `as const`. The decorator therefore accepts `Inferred<ActionOutput<C>>`
-  (`src/decorations.ts`): the response with its literals as their primitives
-  and its tuples as arrays. Missing properties and wrong types are still
-  compile errors; **a wrong literal value is caught by response validation**,
-  at runtime, unless the action declares
-  `Promise<ActionOutput<typeof contract>>`, which the compiler then checks
-  exactly. Asked for by the maintainer, who wants the return type to come
-  from the contract.
-- What stays out of reach for the same reason: **the type of the input**
-  (`ActionInput<typeof contract>` on the first parameter — without it the
-  parameter is an implicit `any`), and an action that only throws, inferred
-  as returning `void`: it declares `Promise<never>`. Typing both from the
-  contract would take actions that are not decorated methods (a property
-  built by a function, whose argument is contextually typed).
+- **The decorators of the other modules need a method**: route metadata
+  (`@Guard`, `@Throttle`, `@CacheResponse`,
+  [webserver](/.agents/context/web/webserver.md)) is attached by a method
+  decorator, which a property cannot carry. An action with one of them is
+  written with `@Implement`; `integration-tests/web` has one.
+- **The default `operationId` is the name of the action**: `handler.name`
+  for a method, and for a function given to `implement`, which has no name,
+  the property of the controller that holds it (`SchemaGenerator`).
+- A property the response does not declare is not a compile error, with
+  either way: response validation is what removes it.
 - **Zod is a peer dependency** here (a plain dependency everywhere else): the
   application writes the schemas this module reads, so both must load the same
   copy.
@@ -282,8 +294,8 @@ never changed, so it is now plain source and the package builds offline.
 - **What the compiler accepts and refuses for an action is pinned by
   `src/__tests__/implement.test-d.ts`**, a
   [type-level test](/.agents/context/project/testing.md#unit-tests) that
-  `pnpm test:unit` compiles: the returns an action writes without a type, the
-  ones still refused, the exact check of a declared return type.
+  `pnpm test:unit` compiles, for both ways: what `implement` infers and
+  refuses, and what a method of `@Implement` must declare.
 - The other unit tests and the integration tests are **not type-checked**
   (Vitest and `tsx` only strip types). The typing of `@Implement` is also
   checked by `pnpm test:dists rest`, which compiles the template with `tsc`; the
@@ -300,7 +312,9 @@ never changed, so it is now plain source and the package builds offline.
   ([why not in the package](/.agents/context/project/testing.md#integration-tests)).
   Its scenario installs the module for real, then adds its CORS rules to the
   default file. A describe that needs another configuration writes it and
-  starts a server of its own; `RestApiEventsListener` traces the ten events
+  starts a server of its own. Its controllers use `implement`, but
+  `MainController`, which keeps the decorator so that both are run by a real
+  application; `RestApiEventsListener` traces the ten events
   and uses the writable ones on a route of its own (`/api/stock`, tagged
   `internal`: an error of the application answered with a `503`, and a
   contract left out of the documentation).

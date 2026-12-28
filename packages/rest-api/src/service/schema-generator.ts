@@ -37,12 +37,20 @@ export class SchemaGenerator {
         contracts: this.controllers.flatMap((controller) =>
           controller.getRoutes().flatMap(([, , handler]): Contract[] => {
             const contract = getContract(handler);
-            // An operation is identified by the name of its action by default
+            // An operation is identified by the name of its action by default: the one
+            // of the method, or of the property that holds a function given to `implement`
             return contract
               ? [
                   {
                     ...contract,
-                    operationId: contract.operationId ?? handler.name,
+                    operationId:
+                      contract.operationId ??
+                      (handler.name ||
+                        Object.keys(controller).find(
+                          (name) =>
+                            controller[name as keyof AbstractController] ===
+                            handler
+                        )),
                   },
                 ]
               : [];

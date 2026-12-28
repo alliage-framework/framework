@@ -90,11 +90,11 @@ The path uses the syntax of `@alliage/webserver`: dynamic segments are denoted w
 
 ### 2. Implement it in a controller
 
-A controller extends `AbstractController` from `@alliage/webserver` and is registered as a service, so that it can have dependencies. The `@Implement` decorator makes one of its methods the action of a contract: there is no `@Get()` or `@Post()` to add, the route comes from the contract.
+A controller extends `AbstractController` from `@alliage/webserver` and is registered as a service, so that it can have dependencies. An **action** is a property of the controller: a function given to `implement` with its contract. There is no `@Get()` or `@Post()` to add, the route comes from the contract.
 
 ```typescript
 // src/controllers/greet-controller.ts
-import { ActionInput, Implement } from "@alliage/rest-api";
+import { implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -102,24 +102,44 @@ import { greet } from "../contracts/greet.js";
 
 @Service("greet_controller")
 export default class GreetController extends AbstractController {
-  @Implement(greet)
-  async greet({ params, query, body }: ActionInput<typeof greet>) {
+  greet = implement(this, greet, async ({ params, query, body }) => {
     if (query.language === "fr") {
       return { message: `Bonjour ${params.name}, vous avez ${body.age} ans.` };
     }
+    return { message: `Hello ${params.name}, you are ${body.age} years old.` };
+  });
+}
+```
+
+`implement(this, contract, action)` takes the controller the action belongs to, the contract, and the action itself. **The action declares no type**: everything comes from the contract.
+
+- Its first argument is its **input**: the `params`, the `query` and the `body` of the request, validated and typed by the contract.
+- The request and the response of `@alliage/webserver` come next (`(input, request: AbstractRequest, response: AbstractResponse)`), for what a contract does not describe: headers, cookies…
+- The **returned value** becomes the body of the response. TypeScript refuses an action that does not return what its contract declares: a missing property, a wrong type, a value an enum does not have.
+- Write the action as an arrow function: `this` is then the controller, with its dependencies.
+
+#### With a decorator
+
+If you prefer your actions to be methods, the `@Implement` decorator does the same:
+
+```typescript
+import { ActionInput, Implement } from "@alliage/rest-api";
+
+@Service("greet_controller")
+export default class GreetController extends AbstractController {
+  @Implement(greet)
+  async greet({ params, query, body }: ActionInput<typeof greet>) {
     return { message: `Hello ${params.name}, you are ${body.age} years old.` };
   }
 }
 ```
 
-- The first argument of the action is its **input**: the `params`, the `query` and the `body` of the request, validated and typed by the contract. Annotate it with `ActionInput<typeof contract>`.
-- The request and the response of `@alliage/webserver` come next (`(input, request, response)`), for what a contract does not describe: headers, cookies…
-- The **returned value** becomes the body of the response. **An action declares no return type**: the contract is what its returned value is checked against. TypeScript refuses an action that forgets a property of the response, or gives one the wrong type.
+A method that does not fit its contract is refused the same way, but **TypeScript cannot type a method from its decorator**, so the method says more:
 
-Two things to know about that check:
+- its input is declared: `ActionInput<typeof contract>`;
+- its return type is declared too when the response has an enum, a literal or a tuple — `Promise<ActionOutput<typeof contract>>` — because TypeScript infers `{ kind: "rocky" }` as `{ kind: string }` and the decorator then refuses it; so is the one of a method that only throws, `Promise<never>`.
 
-- **The values of an enum or of a literal are checked when the response is validated, not by the compiler.** Once returned, `{ kind: "rocky" }` is a `string` to TypeScript, whatever the contract allows, and the decorator accepts it as such — otherwise every such action would need a return type or an `as const`. To have the compiler check them too, declare the return type: `Promise<ActionOutput<typeof contract>>`.
-- **An action that only throws declares `Promise<never>`**: TypeScript infers that it returns nothing, which is not the response of its contract.
+**Use it for an action that carries other decorators**: those of [@alliage/guard](../guard), [@alliage/throttler](../throttler) and [@alliage/response-cache](../response-cache) (`@Guard`, `@Throttle`, `@CacheResponse`…) are put on methods.
 
 That is all: the endpoint is routed, validated and documented.
 
@@ -138,7 +158,7 @@ That is all: the endpoint is routed, validated and documented.
 | `status` | Status code of the successful response. Default: `200`. |
 | `responseDescription` | Description of the successful response in the OpenAPI specification. |
 | `errors` | Errors the action can throw, by status code (see [Errors](#errors)). |
-| `summary`, `description`, `tags`, `operationId` | Fields of the OpenAPI operation. `operationId` defaults to the name of the action's method. |
+| `summary`, `description`, `tags`, `operationId` | Fields of the OpenAPI operation. `operationId` defaults to the name of the action: the property it is assigned to, or the method. |
 | `validateInput`, `validateOutput` | Set to `false` to skip the validation of the request or of the response for this action. |
 
 Only `method` and `path` are required.
@@ -200,13 +220,12 @@ export const login = defineContract({
 ```
 
 ```typescript
-@Implement(login)
-async login({ body }: ActionInput<typeof login>) {
+login = implement(this, login, async ({ body }) => {
   if (body.email !== "admin@acme.com" || body.password !== "qwerty") {
     throw createHttpError(401, { message: "Wrong credentials" });
   }
   return { token: "ACCESS_TOKEN" };
-}
+});
 ```
 
 Any other error is answered with a `500` status code and an `Internal error` message (with the details of the error in the `development` environment).
@@ -244,19 +263,16 @@ export const greet = oc
 
 ```typescript
 // src/controllers/greet-controller.ts: in the Alliage application
-import { ActionInput, fromORPCContract, Implement } from "@alliage/rest-api";
+import { fromORPCContract, implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 import { greet as greetContract } from "@acme/contracts";
 
-const greet = fromORPCContract(greetContract);
-
 @Service("greet_controller")
 export default class GreetController extends AbstractController {
-  @Implement(greet)
-  async greet({ params, query, body }: ActionInput<typeof greet>) {
+  greet = implement(this, fromORPCContract(greetContract), async ({ params, body }) => {
     return { message: `Hello ${params.name}, you are ${body.age} years old.` };
-  }
+  });
 }
 ```
 
@@ -623,7 +639,7 @@ Up to `1.0.0-beta.14`, the module read the TypeScript types and the JSDoc of the
 
 | Before | Now |
 | --- | --- |
-| `@Get("/path")`, `@Post("/path")`… on the action | `method` and `path` of the contract, and `@Implement(contract)` on the action |
+| `@Get("/path")`, `@Post("/path")`… on the action | `method` and `path` of the contract, and the action given to `implement` (or `@Implement(contract)` on a method) |
 | `AbstractRequest<Params, Query, Body>` types | `params`, `query` and `body` schemas of the contract |
 | `request.getParams()`, `getQuery()`, `getBody()` | the first argument of the action: `{ params, query, body }` |
 | Return type of the action | `response` schema of the contract |
