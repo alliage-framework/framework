@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto';
 import fs from 'fs';
 import { Sandbox } from '@alliage/sandbox';
+import { Queue } from 'bullmq';
 import { describe, beforeAll, afterAll, it, expect } from 'vitest';
 
-import { execute } from '../../../../integration-tests/helpers.js';
+import { execute, traces } from '../../../../integration-tests/helpers.js';
 import { REDIS_URL, assertRedisIsReachable } from '../redis.js';
 
 describe('Main scenario', () => {
@@ -11,12 +12,16 @@ describe('Main scenario', () => {
     scenarioPath: __dirname,
   });
   const env = { REDIS_URL };
+  // Keys of its own for this run: the Redis of the tests may be shared, and is not emptied
+  const prefix = `alliage-test-${randomUUID()}`;
 
   /**
    * Starts the worker and gives what it writes, and how to stop it as an orchestrator does
    */
-  function work() {
-    const { process: child } = sandbox.run(['queue:work', '--env=development'], { env });
+  function work(extraEnv: Record<string, string> = {}) {
+    const { process: child } = sandbox.run(['queue:work', '--env=development'], {
+      env: { ...env, ...extraEnv },
+    });
     let stdout = '';
     child.stdout!.on('data', (chunk) => {
       stdout += chunk;
@@ -85,10 +90,10 @@ describe('Main scenario', () => {
       }),
     );
 
-    // Keys of its own for this run: the Redis of the tests may be shared, and is not emptied
     fs.appendFileSync(
       `${sandbox.getPath()}/config/queue-bullmq.yaml`,
-      `prefix: alliage-test-${randomUUID()}\n`,
+      // An option of BullMQ for its workers, given to it as it is
+      `prefix: ${prefix}\nworkerOptions:\n  lockDuration: 45000\n`,
     );
   });
 
@@ -122,5 +127,65 @@ describe('Main scenario', () => {
 
     expect(await worker.stop()).toBe(0);
     expect(worker.lines().at(-1)).toEqual('[processed] welcome slow #1 priority=none');
+  });
+
+  it('should create the queue and the worker of BullMQ with the options of the configuration, as the listeners leave them', async () => {
+    const { stdout } = await execute(sandbox, 'run', ['send', 'broken', '--env=development'], {
+      ...env,
+      APP_TRACE: '1',
+    });
+    const worker = work({ APP_TRACE: '1' });
+    // The three attempts of the queue
+    await worker.waitFor('[started] nobody #3');
+    await worker.stop();
+
+    // What the default file of the module keeps of the jobs
+    expect(traces(stdout)).toEqual([
+      'QUEUE PRE_CREATE emails defaultJobOptions={"removeOnComplete":1000,"removeOnFail":5000}',
+    ]);
+    // The concurrency is the one of the queue, in "config/queue.yaml"
+    expect(traces(worker.lines().join('\n'))).toEqual([
+      'WORKER PRE_CREATE emails concurrency=2 lockDuration=45000',
+    ]);
+    // What the worker and the job of BullMQ say of themselves
+    expect(worker.lines()).toContain(
+      '[native] worker=alliage-emails concurrency=2 lockDuration=45000 removeOnComplete=1000 removeOnFail=50',
+    );
+  });
+
+  it('should keep a job that was rejected in the failed jobs of BullMQ, with the reason, whatever attempts BullMQ was given', async () => {
+    const queue = new Queue('emails', { connection: { url: REDIS_URL }, prefix });
+    try {
+      // Added with BullMQ itself, and with attempts of its own: the queue module still decides
+      await queue.add('welcome', { to: 'native', failures: 9 }, { attempts: 5 });
+      const worker = work();
+      await worker.waitFor('[started] native #3');
+      const failed = async () =>
+        (await queue.getFailed()).map(({ name, data, failedReason, attemptsStarted }) => ({
+          name,
+          data,
+          failedReason,
+          attemptsStarted,
+        }));
+      // The job of the previous test, and this one
+      while ((await failed()).length < 2) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        });
+      }
+      await worker.stop();
+
+      expect((await failed()).sort((a, b) => (a.data.to < b.data.to ? -1 : 1))).toEqual(
+        ['native', 'nobody'].map((to) => ({
+          name: 'welcome',
+          data: { to, failures: 9 },
+          failedReason: 'Mail server unreachable',
+          attemptsStarted: 3,
+        })),
+      );
+      expect(worker.lines().filter((line) => line.startsWith('[started] native'))).toHaveLength(3);
+    } finally {
+      await queue.close();
+    }
   });
 });

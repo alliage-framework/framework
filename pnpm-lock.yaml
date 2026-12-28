@@ -457,6 +457,9 @@ importers:
       '@alliage/di':
         specifier: workspace:^
         version: link:../di
+      '@alliage/events-listener-loader':
+        specifier: workspace:^
+        version: link:../events-listener-loader
       '@alliage/framework':
         specifier: workspace:^
         version: link:../framework
@@ -491,6 +494,9 @@ importers:
       '@alliage/di':
         specifier: workspace:^
         version: link:../di
+      '@alliage/events-listener-loader':
+        specifier: workspace:^
+        version: link:../events-listener-loader
       '@alliage/framework':
         specifier: workspace:^
         version: link:../framework
@@ -534,6 +540,9 @@ importers:
       '@alliage/di':
         specifier: workspace:^
         version: link:../di
+      '@alliage/events-listener-loader':
+        specifier: workspace:^
+        version: link:../events-listener-loader
       '@alliage/framework':
         specifier: workspace:^
         version: link:../framework
@@ -577,6 +586,9 @@ importers:
       '@alliage/di':
         specifier: workspace:^
         version: link:../di
+      '@alliage/events-listener-loader':
+        specifier: workspace:^
+        version: link:../events-listener-loader
       '@alliage/framework':
         specifier: workspace:^
         version: link:../framework

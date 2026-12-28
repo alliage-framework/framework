@@ -71,6 +71,7 @@
   "devDependencies": {
     "@alliage/config-loader": "workspace:^",
     "@alliage/di": "workspace:^",
+    "@alliage/events-listener-loader": "workspace:^",
     "@alliage/framework": "workspace:^",
     "@alliage/lifecycle": "workspace:^",
     "@alliage/logger": "workspace:^",

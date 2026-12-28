@@ -56,10 +56,10 @@ Nine suites, each a `test:integration` script run by Nx with `--parallel=1`:
 | `integration-tests/core` | the framework and the eleven core modules, in two scenarios (below) |
 | `integration-tests/web` | `webserver` + `webserver-express` over real HTTP: routes of every method, request and response, middlewares of both phases and error middlewares, the request events, the Express settings, port and host from the configuration, shutdown on a signal, HTTPS, and `WebserverSandbox` failing to start; in a second scenario, `request-modules-scenario`, what the modules acting on `PRE_CONTROLLER` do to a request, and in which order: the guards (`guard`), the limits (`throttler`), the cached responses (`response-cache`), and the three with the validation of `rest-api` |
 | `packages/typescript/integration-tests` | the installation (the copied `tsconfig.json`, the build task and the base path merged into the configuration of the other modules), the TypeScript build task (and a build that does not compile), a service of the application injected by its name (and under the wrong type), the configuration and the list of services compiled after it by the tasks of the builder and read by the built application, and `--use-typescript` with and without its options, and its exit code |
-| `packages/queue/integration-tests` | the installation, a process that sends jobs and works on them with the memory adapter (jobs of a definition and jobs nothing describes, data refused when sent and when received, routing by job name, retries, a job that cannot be recovered, rejection, the logs of each job), an adapter of the application selected by the configuration, an undeclared queue, an unknown adapter |
-| `packages/queue-bullmq/integration-tests` | **needs a Redis** (`REDIS_URL`): the adapter conformance cases against BullMQ, and a scenario with two processes — jobs that wait in Redis, processed by `queue:work`, a retry, an option and a job of BullMQ, a job in progress finished before the worker stops |
-| `packages/queue-rabbitmq/integration-tests` | **needs a RabbitMQ** (`AMQP_URL`): the same conformance cases and scenario against RabbitMQ, an option and a message of amqplib, and a rejected job kept in its `.failed` queue with the reason |
-| `packages/queue-nats/integration-tests` | **needs a NATS server with JetStream** (`NATS_URL`): the same conformance cases and scenario against JetStream, a stream created on first use, an option of JetStream that makes one job of two, and a rejected job kept on its `.failed` subject with the reason |
+| `packages/queue/integration-tests` | the installation, a process that sends jobs and works on them with the memory adapter (jobs of a definition and jobs nothing describes, data refused when sent and when received, routing by job name, retries, a job that cannot be recovered, rejection, the logs of each job), an adapter of the application selected by the configuration, an undeclared queue, an unknown adapter; with a second queue left to its defaults, the seven events and what a listener changes with the writable ones (the data, the delay and the native options of a job, the concurrency of a queue, whether and when a failed job is retried), a listener that throws around a job or after its failure, a job no method takes, the jobs the memory adapter keeps as rejected, the `jobId` on what the application logs meanwhile; the `queue:work` process alone (every queue, some of them, one nothing processes, its stop on a signal); two methods for the same jobs |
+| `packages/queue-bullmq/integration-tests` | **needs a Redis** (`REDIS_URL`): the adapter conformance cases against BullMQ, and a scenario with two processes — jobs that wait in Redis, processed by `queue:work`, a retry, an option and a job of BullMQ, a job in progress finished before the worker stops, the two `PRE_CREATE` events and the options of the configuration reaching the queue and the worker of BullMQ (`getWorker()`), and a rejected job kept in the failed jobs with the reason, one added with BullMQ itself and attempts of its own included |
+| `packages/queue-rabbitmq/integration-tests` | **needs a RabbitMQ** (`AMQP_URL`): the same conformance cases and scenario against RabbitMQ, an option and a message of amqplib (kept through a retry), a rejected job kept in its `.failed` queue with the reason, the `PRE_ASSERT` event and a queue declared with what its listener leaves, messages published with plain AMQP (the name of a definition, no name, invalid data, a body that is not JSON and its log), and a broker that cannot be reached |
+| `packages/queue-nats/integration-tests` | **needs a NATS server with JetStream** (`NATS_URL`): the same conformance cases and scenario against JetStream, a stream created on first use, an option of JetStream that makes one job of two, a rejected job kept on its `.failed` subject with the reason, the two `PRE_CREATE` events (the stream and the consumer created with what the listener leaves and `ackWait`, the stream only once), a header kept through a retry, messages published with plain NATS (by the application through `getConnection()` and `getSubject()`, the name of a definition, invalid data, a payload that is not JSON and its log), and a server that cannot be reached |
 | `packages/cache/integration-tests` | the installation and its default file, a process using the cache in memory, a store of the application selected by the configuration with the default TTL, an unknown store |
 | `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, a contract converted from an oRPC one and called by an oRPC client made from it, requests typed by the contracts (`routesOf`), the generated OpenAPI specification and its `enable` switch |
 
@@ -134,6 +134,14 @@ They drive a real application through
   depends on the platform.
 - A test that needs another configuration or a broken file rewrites it in the
   sandbox (`withFile()`), rather than adding a scenario.
+- **The events of a module are asserted through a listener of the scenario**
+  (`@alliage/events-listener-loader`, a `devDependency` of the suite) that
+  writes a `[trace] …` line for each when `APP_TRACE` is set — a `src/trace.ts`
+  of five lines in each scenario, since a scenario is copied alone — and uses
+  the writable ones on **jobs or routes of its own**: what the other tests
+  send must go through the listener unchanged, they assert on whole outputs.
+- A line that holds what changes from a run to another (a pid, an id of a
+  broker) is asserted without it, or with a pattern.
 
 ### What they deliberately do not assert
 
@@ -147,6 +155,14 @@ assertion.
 
 `--watch` is not covered: the module blocks in `spawnSync`, so a test has no
 clean way to stop the `tsx watch` it started.
+
+Not covered for the queues either, each for want of a way to make it happen
+from a test: a connection lost and opened again
+([RabbitMQ](/.agents/context/modules/queue-adapters.md#rabbitmq-packagesqueue-rabbitmq)),
+the `BullMQ worker error` and `NATS job request failed` records that come
+with one, a Redis that cannot be reached (BullMQ waits for it instead of
+failing), and `Job outcome not delivered`, which needs an adapter that fails
+to answer. The unit tests of the adapters and of the worker have them.
 
 Adding one: [add-integration-test](/.agents/skills/add-integration-test/SKILL.md).
 

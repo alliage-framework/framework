@@ -43,6 +43,20 @@ export default class SendProcess extends AbstractProcess {
       return true;
     }
 
+    if (args.get('kind') === 'retried') {
+      // The headers a job is sent with are still there at its second attempt
+      const native: NatsSendOptions = { headers: { Tenant: 'globex' } };
+      await this.emails.send(welcome, { to: 'ringo', failures: 1 }, { native });
+      return true;
+    }
+    if (args.get('kind') === 'plain') {
+      // Plain NATS, on the subject of the queue: a message that says nothing of the job it is
+      const connection = await this.adapter.getConnection();
+      connection.publish(this.adapter.getSubject('emails'), JSON.stringify({ event: 'signup' }));
+      await connection.flush();
+      return true;
+    }
+
     await this.emails.send(welcome, { to: 'jane' });
     await this.emails.send(welcome, { to: 'john', failures: 1 });
     // Options of JetStream, which the queue module knows nothing of

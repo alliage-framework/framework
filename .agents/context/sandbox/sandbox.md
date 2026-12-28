@@ -7,7 +7,7 @@ description: 'How @alliage/sandbox runs a real application for a test: the scena
 
 `packages/sandbox` — a published test helper (not a module): it assembles a
 throwaway application from a **scenario** and runs `alliage-scripts` in it as
-a child process. All four integration suites and the templates' own tests use
+a child process. Every integration suite and the templates' own tests use
 it. Public API: `packages/sandbox/README.md`.
 
 ```ts
