@@ -30,10 +30,20 @@ export interface Route {
 export type Routes = Record<string, Route>;
 
 /**
- * Where the route of each name is: all the sandbox needs to send it a request
+ * Where a route is: all the sandbox needs to send it a request
  */
+export interface RouteDefinition<R extends Route = Route> {
+  method: string;
+  path: string;
+  /**
+   * Never set: only there to carry what the route accepts and answers, so that the routes of
+   * the sandbox are typed by the definitions it is given
+   */
+  '~route'?: R;
+}
+
 export type RouteDefinitions<R extends Routes> = {
-  [K in keyof R]: { method: string; path: string };
+  [K in keyof R]: RouteDefinition<R[K]>;
 };
 
 type Nothing = Record<never, never>;
@@ -47,11 +57,6 @@ type RequestArguments<R, I = Input<R>> = Nothing extends I
   ? // An empty object type accepts anything: a route without any part takes no input
     [input?: keyof I extends never ? undefined : I, config?: AxiosRequestConfig]
   : [input: I, config?: AxiosRequestConfig];
-
-// The definitions cannot be forgotten once the sandbox is typed with routes
-type RoutesArgument<R extends Routes> = keyof R extends never
-  ? []
-  : [routes: RouteDefinitions<R>];
 
 export class TimeoutExceededError extends Error {
   constructor(public stdout: string, public stderr: string) {
@@ -100,7 +105,7 @@ export class WebserverSandbox<R extends Routes = Nothing> {
 
   private client: AxiosInstance | undefined;
 
-  constructor(sandbox: Sandbox, ...[routes]: RoutesArgument<R>) {
+  constructor(sandbox: Sandbox, routes?: RouteDefinitions<R>) {
     this.sandbox = sandbox;
     this.routes = Object.fromEntries<unknown>(
       Object.entries(routes ?? {}).map(([name, route]) => [
@@ -204,8 +209,8 @@ export class WebserverSandbox<R extends Routes = Nothing> {
     return promise;
   }
 
-  static create<R extends Routes = Nothing>(sandbox: Sandbox, ...routes: RoutesArgument<R>) {
-    return new WebserverSandbox<R>(sandbox, ...routes);
+  static create<R extends Routes = Nothing>(sandbox: Sandbox, routes?: RouteDefinitions<R>) {
+    return new WebserverSandbox(sandbox, routes);
   }
 }
 

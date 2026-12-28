@@ -105,16 +105,16 @@ describe('Webserver Integration Tests', () => {
 #### Constructor
 
 ```typescript
-new WebserverSandbox<Routes>(sandbox: Sandbox, routes?: RouteDefinitions<Routes>)
+new WebserverSandbox(sandbox: Sandbox, routes?: RouteDefinitions)
 ```
 
 | Parameter | Type    | Description                                    |
 |-----------|---------|------------------------------------------------|
 | sandbox   | Sandbox | The [Sandbox](../sandbox) instance to wrap. It must be initialized (`sandbox.init()`) before `start()` is called |
 
-`Routes` and `routes` are optional and go together: the type of the routes of the application, and where each of them is. They give the sandbox its [typed requests](#typed-requests).
+`routes` is optional: the routes of the application, which give the sandbox its [typed requests](#typed-requests).
 
-`WebserverSandbox.create<Routes>(sandbox, routes)` does the same.
+`WebserverSandbox.create(sandbox, routes)` does the same.
 
 #### Methods
 
@@ -200,7 +200,19 @@ const response = await webserverSandbox.routes.updateUser(
 );
 ```
 
-The sandbox needs two things for that: the **type** of the routes, which the compiler checks every call against, and their **definitions** — the method and the path of each — which is what a request is made from.
+The compiler checks every call: the route must exist, each part must have the type the route accepts, and `response.data` has the type the route answers.
+
+**With [@alliage/rest-api](../rest-api#testing-typed-requests-with-the-sandbox)**, the routes are the contracts of the application, and there is nothing to write:
+
+```typescript
+import { routesOf } from '@alliage/rest-api';
+
+import * as contracts from '../../src/contracts/users.js';
+
+const webserverSandbox = new WebserverSandbox(sandbox, routesOf(contracts));
+```
+
+**Without it**, a route is defined by its method and its path, and the type of the routes says what each accepts and answers:
 
 ```typescript
 import { WebserverSandbox } from '@alliage/webserver-sandbox';
@@ -229,8 +241,7 @@ await webserverSandbox.routes.updateUser({
 ```
 
 - A route declares the parts it has among `params`, `query`, `body` and `response` (the `Routes` type is a record of them). A part in which nothing is required can be left out of the call, and so can the whole input when no part is required.
-- **You do not have to write any of this by hand** when the application declares its endpoints with [@alliage/rest-api](../rest-api#testing-typed-requests-with-the-sandbox): its contracts are the definitions, and `RoutesOf<typeof contracts>` their type.
-- The definitions may hold more than the method and the path, and more than the routes of the type: a module exporting them can be given as it is.
+- The definitions may hold more than the method and the path, and more than the routes of the type.
 - Only the `:name` parameters of a path are replaced. For a path with a wildcard or an optional group, and for a request the types refuse on purpose — to test how the application answers an invalid one — use `getClient()`.
 - Like `getClient()`, a method rejects on a `4xx` or `5xx` response unless given `validateStatus`. The data of such a response is not what the type says: the type is the one of the successful response.
 
