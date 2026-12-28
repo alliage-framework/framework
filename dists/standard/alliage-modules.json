@@ -8,7 +8,7 @@
     "envs": [
       "development"
     ],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/lifecycle": {
     "module": "@alliage/lifecycle",
@@ -16,13 +16,13 @@
       "@alliage/di"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/di": {
     "module": "@alliage/di",
     "deps": [],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/config-loader": {
     "module": "@alliage/config-loader",
@@ -31,7 +31,7 @@
       "@alliage/lifecycle"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/logger": {
     "module": "@alliage/logger",
@@ -42,7 +42,7 @@
       "@alliage/module-installer"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/error-handler": {
     "module": "@alliage/error-handler",
@@ -51,7 +51,7 @@
       "@alliage/logger"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/service-loader": {
     "module": "@alliage/service-loader",
@@ -63,7 +63,7 @@
       "@alliage/logger"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/process-manager": {
     "module": "@alliage/process-manager",
@@ -75,7 +75,7 @@
       "@alliage/logger"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/builder": {
     "module": "@alliage/builder",
@@ -89,7 +89,7 @@
     "envs": [
       "development"
     ],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/parameters-loader": {
     "module": "@alliage/parameters-loader",
@@ -100,7 +100,7 @@
       "@alliage/module-installer"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/events-listener-loader": {
     "module": "@alliage/events-listener-loader",
@@ -111,7 +111,7 @@
       "@alliage/logger"
     ],
     "envs": [],
-    "hash": "8d3439bf3f757e19db89288afbcfdd07"
+    "hash": "078bba7220450c031f7bba24e47f0013"
   },
   "@alliage/typescript": {
     "module": "@alliage/typescript",
@@ -125,6 +125,6 @@
     "envs": [
       "development"
     ],
-    "hash": "f1ca410d6a904695fe523daec5a41614"
+    "hash": "cd9ac359f381367e3376be8e7f55b8d5"
   }
 }
