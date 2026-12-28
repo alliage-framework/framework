@@ -87,6 +87,15 @@ default). It runs the whole CI, then:
   (`pnpm nx release prerelease --preid=beta --skip-publish --dry-run`, then
   `pnpm nx release publish --tag=beta --dry-run`) after any change to it.
 
+**The two steps do not fail together.** The first pushes the commit and the
+tags, the second talks to npm: when npm refuses the token, the versions are
+on the branch, tagged, released on GitHub, and nowhere to be installed —
+which is what the first release of the monorepo did, for its 27 packages.
+Nothing is undone then, and nothing is bumped again: the workflow has a
+**publish only** input, which skips the first step, builds, and publishes
+the versions the branch holds. `nx release publish` skips a version npm
+already has, so it also finishes a publication that stopped halfway.
+
 From `beta` the versions get the `beta` pre-release id and the `beta` npm
 dist-tag; from `main`, `latest`. Any other branch is refused.
 
