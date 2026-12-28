@@ -47,7 +47,7 @@ repository is covered by its pushes; one from a fork is not.
 | Name | Used by | Missing means |
 |---|---|---|
 | `NPM_TOKEN` | Release | publishing fails |
-| `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_SECRET_KEY` | Release | the release job stops when it asks for its token, before versioning anything, dry run included |
+| `RELEASE_APP_CLIENT_ID` (a **variable**: a client id is public), `RELEASE_APP_SECRET_KEY` (a secret) | Release | the release job stops when it asks for its token, before versioning anything, dry run included |
 | `CODECOV_TOKEN` | CI | coverage is not uploaded; the job still passes |
 | `WEBSITE_DEPLOY_KEY` | Website | the site is built, the deployment is skipped with a warning |
 | `production` environment | Release | the job's environment protection rules, if any are configured |
@@ -61,8 +61,10 @@ failed`), which is how the first real run ended, after its dry run had
 passed — a dry run does not push.
 
 - The job asks for a token of the app (`actions/create-github-app-token`,
-  with the two secrets the release workflows of the former repositories
-  already used): made for the run, for this repository, with `contents:
+  with the client id of the app, read from `vars`, and its private key,
+  read from `secrets` — a value stored as one is empty when read as the
+  other, and the step then fails saying its input is not set): made for the
+  run, for this repository, with `contents:
   write` and nothing else. A dry run asks for it too, which is what tells
   that the secrets are there and that the app is installed here.
 - The checkout of the job keeps no credentials (`persist-credentials:
