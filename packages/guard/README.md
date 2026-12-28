@@ -75,7 +75,7 @@ It can be asynchronous, and has dependencies like any service: a guard that chec
 
 ### Requiring a guard
 
-`@Guard` requires guards for an action, or for every action of a controller:
+`@Guard` requires guards for an action — a method, or a property holding an action of [@alliage/rest-api](../rest-api#2-implement-it-in-a-controller) — or for every action of a controller:
 
 ```ts
 import { Guard } from '@alliage/guard';

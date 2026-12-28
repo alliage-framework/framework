@@ -1,7 +1,8 @@
 import { instanceOf } from '@alliage/di';
 import { Guard } from '@alliage/guard';
 import { CacheResponse } from '@alliage/response-cache';
-import { ActionInput, Implement, defineContract } from '@alliage/rest-api';
+import { defineContract, implement } from '@alliage/rest-api';
+import { Throttle } from '@alliage/throttler';
 import { AbstractController } from '@alliage/webserver';
 import { Service } from '@alliage/service-loader';
 import { z } from 'zod';
@@ -17,7 +18,8 @@ const showProduct = defineContract({
 });
 
 /**
- * An action of a REST API that every module has something to say about
+ * An action of a REST API that every module has something to say about. It is a property of
+ * its controller, not a method: the decorators of the three modules attach to it all the same
  */
 @Service('product-controller', [instanceOf(Calls)])
 export default class ProductController extends AbstractController {
@@ -25,10 +27,11 @@ export default class ProductController extends AbstractController {
     super();
   }
 
-  @Implement(showProduct)
   @Guard(AuthenticatedGuard)
+  @Throttle({ default: { limit: 50, ttl: 60000 } })
   @CacheResponse({ shared: true })
-  show({ params }: ActionInput<typeof showProduct>) {
-    return { id: params.id, run: this.calls.add('product') };
-  }
+  show = implement(this, showProduct, ({ params }) => ({
+    id: params.id,
+    run: this.calls.add('product'),
+  }));
 }

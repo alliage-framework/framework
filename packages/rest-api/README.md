@@ -117,6 +117,15 @@ export default class GreetController extends AbstractController {
 - The request and the response of `@alliage/webserver` come next (`(input, request: AbstractRequest, response: AbstractResponse)`), for what a contract does not describe: headers, cookies…
 - The **returned value** becomes the body of the response. TypeScript refuses an action that does not return what its contract declares: a missing property, a wrong type, a value an enum does not have.
 - Write the action as an arrow function: `this` is then the controller, with its dependencies.
+- The decorators of the other modules go above the property, as they go above a method: `@Guard` of [@alliage/guard](../guard), `@Throttle` of [@alliage/throttler](../throttler), `@CacheResponse` of [@alliage/response-cache](../response-cache), and those you make with [`defineRouteMetadata`](../webserver#route-metadata).
+
+  ```typescript
+  @Guard(AuthenticatedGuard)
+  @CacheResponse({ ttl: 60000 })
+  greet = implement(this, greet, async ({ params }) => {
+    // ...
+  });
+  ```
 
 #### With a decorator
 
@@ -138,8 +147,6 @@ A method that does not fit its contract is refused the same way, but **TypeScrip
 
 - its input is declared: `ActionInput<typeof contract>`;
 - its return type is declared too when the response has an enum, a literal or a tuple — `Promise<ActionOutput<typeof contract>>` — because TypeScript infers `{ kind: "rocky" }` as `{ kind: string }` and the decorator then refuses it; so is the one of a method that only throws, `Promise<never>`.
-
-**Use it for an action that carries other decorators**: those of [@alliage/guard](../guard), [@alliage/throttler](../throttler) and [@alliage/response-cache](../response-cache) (`@Guard`, `@Throttle`, `@CacheResponse`…) are put on methods.
 
 That is all: the endpoint is routed, validated and documented.
 

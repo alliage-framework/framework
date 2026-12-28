@@ -1,6 +1,7 @@
 /* eslint-disable max-classes-per-file */
 import { describe, it, expect } from 'vitest';
 
+import { HTTP_METHOD } from '../../network/index.js';
 import { AbstractController, RouteHandler } from '../abstract-controller.js';
 import { Get } from '../decorations.js';
 import { defineRouteMetadata } from '../metadata.js';
@@ -82,6 +83,34 @@ describe('webserver/controller/metadata', () => {
         'above-the-wrapper',
         'inherited-action',
       ]);
+    });
+
+    it('should give the values of an action that is a property of its controller, in the order they are written in', () => {
+      // What registers a function as a route and gives it back, as `implement` of the REST API
+      const route = (controller: AbstractController, path: string, handler: RouteHandler) => {
+        controller.addRoute(HTTP_METHOD.GET, path, handler);
+        return handler;
+      };
+
+      @Role('class')
+      class Controller extends AbstractController {
+        @Role('first')
+        @Role('second')
+        decorated = route(this, '/decorated', () => 'decorated');
+
+        bare = route(this, '/bare', () => 'bare');
+      }
+      const [controller, other] = [new Controller(), new Controller()];
+
+      expect(roles.get(controller, handlerOf(controller, '/decorated'))).toEqual([
+        'class',
+        'first',
+        'second',
+      ]);
+      expect(roles.get(controller, handlerOf(controller, '/bare'))).toEqual(['class']);
+      // The property still holds its function, and each instance its own values
+      expect(controller.decorated()).toEqual('decorated');
+      expect(roles.get(other, handlerOf(other, '/decorated'))).toEqual(['class', 'first', 'second']);
     });
 
     it('should find the values of a method another decorator replaced', () => {
