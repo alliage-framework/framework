@@ -83,7 +83,7 @@ One `eslint.config.js` at the root. Test files (`**/__tests__/**`,
 and `web` repositories never linted their tests. Not linted at all: `dists/`
 and `website/`. Unused variables are allowed
 when prefixed with `_`. In `packages/rest-api`, importing `@orpc/*` is an error
-outside `src/engine/orpc/`
+outside `src/engine/orpc/` and the integration scenario
 ([why](/.agents/context/web/rest-api.md#orpc-stays-behind-an-interface)).
 
 ## Tests sit next to the code

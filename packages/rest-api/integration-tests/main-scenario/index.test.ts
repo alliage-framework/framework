@@ -3,6 +3,12 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vites
 
 import { Sandbox } from "@alliage/sandbox";
 import { WebserverSandbox } from "@alliage/webserver-sandbox";
+import { createORPCClient } from "@orpc/client";
+import { ContractRouterClient } from "@orpc/contract";
+import { JsonifiedClient } from "@orpc/openapi-client";
+import { OpenAPILink } from "@orpc/openapi-client/fetch";
+
+import { renamePlanet } from "./src/contracts/planets.js";
 
 describe("Main scenario", () => {
   const sandbox = new Sandbox({
@@ -306,6 +312,63 @@ describe("Main scenario", () => {
           query: { unknown: "1" },
           body: { name: 42 },
         },
+      });
+    });
+
+    describe("with a contract written with oRPC", () => {
+      // What a frontend does with the contract the application implements
+      const getPlanetsClient = () => {
+        const contract = { renamePlanet };
+        const client: JsonifiedClient<ContractRouterClient<typeof contract>> =
+          createORPCClient(
+            new OpenAPILink(contract, {
+              url: webserverSandbox.getClient().defaults.baseURL!,
+            })
+          );
+        return client;
+      };
+
+      it("should answer the client made from the same contract", async () => {
+        expect(
+          await getPlanetsClient().renamePlanet({
+            params: { id: 3 },
+            query: { uppercase: true },
+            body: { name: "Earth" },
+          })
+        ).toEqual({ id: 3, name: "EARTH" });
+      });
+
+      it("should give this client the HTTP error thrown by the action", async () => {
+        await expect(
+          getPlanetsClient().renamePlanet({
+            params: { id: 4 },
+            query: {},
+            body: { name: "Mars" },
+          })
+        ).rejects.toMatchObject({
+          code: "NOT_FOUND",
+          status: 404,
+          // The body is the payload of the error, as for any contract
+          data: { body: { id: 4 } },
+        });
+      });
+
+      it("should validate the requests as for any contract", async () => {
+        const res = await webserverSandbox
+          .getClient()
+          .put("/api/planets/three", { name: "" }, { validateStatus: () => true });
+
+        expect(res.status).toEqual(400);
+        expect(res.data).toEqual([
+          {
+            source: "body",
+            errors: [expect.objectContaining({ path: ["name"] })],
+          },
+          {
+            source: "params",
+            errors: [expect.objectContaining({ path: ["id"] })],
+          },
+        ]);
       });
     });
 

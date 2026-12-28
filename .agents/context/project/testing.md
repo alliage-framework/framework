@@ -61,7 +61,7 @@ Nine suites, each a `test:integration` script run by Nx with `--parallel=1`:
 | `packages/queue-rabbitmq/integration-tests` | **needs a RabbitMQ** (`AMQP_URL`): the same conformance cases and scenario against RabbitMQ, an option and a message of amqplib, and a rejected job kept in its `.failed` queue with the reason |
 | `packages/queue-nats/integration-tests` | **needs a NATS server with JetStream** (`NATS_URL`): the same conformance cases and scenario against JetStream, a stream created on first use, an option of JetStream that makes one job of two, and a rejected job kept on its `.failed` subject with the reason |
 | `packages/cache/integration-tests` | the installation and its default file, a process using the cache in memory, a store of the application selected by the configuration with the default TTL, an unknown store |
-| `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, the generated OpenAPI specification and its `enable` switch |
+| `packages/rest-api/integration-tests` | request and response validation with both settings of `returnErrors`, conversion of what comes from the URL, `status`, `errors`, `validateInput` / `validateOutput`, HTTP and unknown errors in both environments, CORS, routes without a contract, a contract converted from an oRPC one and called by an oRPC client made from it, the generated OpenAPI specification and its `enable` switch |
 
 The core suite has two scenarios, because they need two different
 applications:

@@ -257,6 +257,7 @@ export { mainConfig, openapiSpecsConfig };
 export * from "./contract.js";
 export { Implement } from "./decorations.js";
 export * from "./engine/interface.js";
+export { fromORPCContract } from "./engine/orpc/from-contract.js";
 export * from "./events.js";
 export * from "./error.js";
 export * from "./middleware/index.js";

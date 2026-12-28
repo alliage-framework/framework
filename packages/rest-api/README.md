@@ -6,6 +6,7 @@ This module turns Alliage Webserver controllers into a REST API. Each endpoint i
 
 - Contract-first endpoints: one declaration, written with [Zod](https://zod.dev) schemas, drives the routing, the validation and the documentation.
 - Type-safe controllers: an action receives the validated input of its contract and must return what the contract declares.
+- Contracts shared with a frontend: a contract written with [oRPC](https://orpc.dev), in a package that knows nothing of Alliage, is implemented like any other.
 - Built-in validation for path parameters, query strings, request bodies and response bodies.
 - OpenAPI specification and Swagger UI generated from the contracts.
 - Customizable CORS policy.
@@ -203,6 +204,77 @@ async login({ body }: ActionInput<typeof login>) {
 ```
 
 Any other error is answered with a `500` status code and an `Internal error` message (with the details of the error in the `development` environment).
+
+## Sharing contracts with a frontend: oRPC contracts
+
+A contract made with `defineContract` lives in your Alliage application. In a monorepo where a frontend calls the API, you may prefer the contracts to live in a package of their own, which both sides import, and which must not depend on Alliage.
+
+Write them there as [oRPC](https://orpc.dev) contracts — the package only needs `@orpc/contract` and `zod` — and convert them with `fromORPCContract` in the application:
+
+```typescript
+// packages/contracts/src/greet.ts: shared with the frontend
+import { oc } from "@orpc/contract";
+import { z } from "zod";
+
+export const greet = oc
+  .route({
+    method: "POST",
+    path: "/api/greet/{name}",
+    inputStructure: "detailed",
+    summary: "Greets someone",
+  })
+  .errors({
+    FORBIDDEN: { message: "This person cannot be greeted." },
+  })
+  .input(
+    z.object({
+      params: z.object({ name: z.string() }),
+      query: z.object({ language: z.enum(["fr", "en"]).default("en") }),
+      body: z.object({ age: z.number().min(0) }),
+    })
+  )
+  .output(z.object({ message: z.string() }));
+```
+
+```typescript
+// src/controllers/greet-controller.ts: in the Alliage application
+import { ActionInput, fromORPCContract, Implement } from "@alliage/rest-api";
+import { Service } from "@alliage/service-loader";
+import { AbstractController } from "@alliage/webserver";
+import { greet as greetContract } from "@acme/contracts";
+
+const greet = fromORPCContract(greetContract);
+
+@Service("greet_controller")
+export default class GreetController extends AbstractController {
+  @Implement(greet)
+  async greet({ params, query, body }: ActionInput<typeof greet>) {
+    return { message: `Hello ${params.name}, you are ${body.age} years old.` };
+  }
+}
+```
+
+What `fromORPCContract` returns is a contract like the ones of `defineContract`: it is typed, validated and documented the same way, and the frontend can call it with an oRPC client made from the very same declaration.
+
+| oRPC | Contract |
+| --- | --- |
+| `method` of the route (`POST` when it has none) | `method` |
+| `path` of the route, required: `/api/users/{id}` | `path`: `/api/users/:id` |
+| `params`, `query` and `body` of the input | `params`, `query`, `body` |
+| output | `response` |
+| `successStatus`, `successDescription` | `status`, `responseDescription` |
+| `summary`, `description`, `tags`, `operationId` | the same |
+| each error | an entry of `errors` under its status — its own, or the one oRPC gives its code (`NOT_FOUND` is `404`) — with its `message` as `description` and its `data` as `schema` |
+
+A contract that cannot be converted faithfully is refused with an error naming it, when the file of the controller is loaded:
+
+- **The schemas must be Zod ones**, as for any contract of this module.
+- **A contract with an input needs `inputStructure: "detailed"`**, and its input must be a `z.object` of `params`, `query` and `body`: this is what an action receives. `oc.$route({ inputStructure: "detailed" })` gives a builder that sets it for every contract. A `headers` schema is not supported: read the headers from the request, the second argument of the action.
+- `outputStructure: "detailed"`, wildcard parameters (`{+path}`) and two errors of the same status are not supported.
+
+The `deprecated` and `spec` options of the route are ignored. As the result is a plain object, the options oRPC has no word for are added with a spread: `{ ...fromORPCContract(greetContract), validateOutput: false }`.
+
+**The body of an error is the payload given to `createHttpError`**, as for any contract, and not the envelope of oRPC (`{ defined, code, status, message, data }`). An oRPC client therefore gets an error with the right `status`, and the payload in `error.data.body`; give its link a `customErrorResponseBodyDecoder` to turn the payload into the typed errors of the contract.
 
 ## Understanding and customizing your OpenAPI schema
 
