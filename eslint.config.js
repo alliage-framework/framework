@@ -36,7 +36,11 @@ export default defineConfig([
   {
     // oRPC stays behind the RestEngine interface, so that it can be replaced without touching the rest
     files: ['packages/rest-api/**'],
-    ignores: ['packages/rest-api/src/engine/orpc/**'],
+    ignores: [
+      'packages/rest-api/src/engine/orpc/**',
+      // The scenario plays an application and its frontend, which share contracts written with oRPC
+      'packages/rest-api/integration-tests/**',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

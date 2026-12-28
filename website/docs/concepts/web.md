@@ -172,6 +172,12 @@ From that single declaration you get:
 
 Notice the action: it takes its input as an argument and **returns** a value. It no longer touches the request or the response, which makes it a plain function to unit test.
 
+:::tip[Sharing contracts with a frontend]
+
+A contract made with `defineContract` lives in your application. When a frontend of the same repository should use it too, write it with [oRPC](https://orpc.dev) in a package both sides import — it then needs nothing of Alliage — and convert it with `fromORPCContract(contract)` before giving it to `@Implement`. The [README of the module](https://github.com/alliage-framework/framework/tree/beta/packages/rest-api#sharing-contracts-with-a-frontend-orpc-contracts) tells what such a contract must look like.
+
+:::
+
 ### How it is built
 
 `@alliage/rest-api` is the best illustration of the philosophy in the whole framework, because it does all of this **without any special access** to the web server:

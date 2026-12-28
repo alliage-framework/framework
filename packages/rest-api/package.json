@@ -65,6 +65,7 @@
     "@alliage/webserver": "workspace:^",
     "@alliage/webserver-express": "workspace:^",
     "@alliage/webserver-sandbox": "workspace:^",
+    "@orpc/client": "1.17.4",
     "@types/js-yaml": "^4.0.9",
     "@types/swagger-ui-dist": "^3.30.5",
     "express": "^5.1.0",

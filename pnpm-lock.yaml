@@ -689,6 +689,9 @@ importers:
       '@alliage/webserver-sandbox':
         specifier: workspace:^
         version: link:../webserver-sandbox
+      '@orpc/client':
+        specifier: 1.17.4
+        version: 1.17.4
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9

@@ -1,6 +1,6 @@
 ---
 name: web-rest-api
-description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, the schema of the base specs.'
+description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, contracts converted from oRPC ones with fromORPCContract, the schema of the base specs.'
 ---
 
 # REST API
@@ -131,9 +131,15 @@ detail that must stay replaceable:
 - `src/engine/orpc/` — `ORPCEngine`, registered as the `rest-engine` service.
   It is the **only** place allowed to import `@orpc/*`; an ESLint
   `no-restricted-imports` rule fails anywhere else in the package.
-- **Nothing of oRPC is public**: no type of it in an exported signature (check
-  `dist/**/*.d.ts` after a change to the engine), no mention in the README,
-  the templates or the tutorials. Applications write Alliage contracts.
+- **No type of oRPC is public**: none in an exported signature (check
+  `dist/**/*.d.ts` after a change to the engine). This is not only about
+  replacing it: its declarations import `@opentelemetry/api`, which
+  applications do not have, so one oRPC type in ours breaks the build of
+  every application compiled without `skipLibCheck`, whatever it uses.
+- **Its name is public in one place**, `fromORPCContract`
+  ([below](#contracts-written-with-orpc)) and its section of the README. No
+  mention in the templates or the tutorials: applications write Alliage
+  contracts, or convert theirs to one.
 - The oRPC packages are pinned to one exact version, the same for all.
 - Its type declarations reference an optional peer dependency that is not
   installed, hence `skipLibCheck` in `tsconfig.build.json`.
@@ -147,6 +153,55 @@ in a generator error.
 
 A path with parameters needs a `params` schema declaring all of them as
 required, or the generation throws: OpenAPI has no optional path parameter.
+
+## Contracts written with oRPC
+
+`src/engine/orpc/from-contract.ts` — `fromORPCContract(procedure)`, exported
+by the package, turns an oRPC contract procedure into a `Contract`. It exists
+for monorepos: a `defineContract` contract can only live where Alliage is
+installed, while an oRPC one lives in a package the frontend imports too, and
+gives it a typed client. Naming oRPC in the public API is a deliberate
+exception, asked for by the maintainer: the function is the only door, and
+what it returns is an ordinary contract — nothing downstream (`@Implement`,
+the events, the engine) knows where it came from.
+
+- **It only reads the contract** (`procedure["~orpc"]`: route, schemas, error
+  map); the result goes through the same engine as any contract. Replacing
+  oRPC as the engine would leave this file as the only user of
+  `@orpc/contract`.
+- **Its parameter is a structural type declared in the file** (`ORPCContract`:
+  the few fields that are read), not oRPC's `AnyContractProcedure`, for the
+  reason above. It also accepts a contract built with another copy or version
+  of `@orpc/contract` — the shared package has its own. That a real `oc`
+  contract fits it, and that the schemas are inferred from it, is what the
+  `expectTypeOf` lines of the unit test check.
+- **An input needs `inputStructure: "detailed"`**, a `z.object` of `params`,
+  `query`, `body`. In oRPC's default `compact` structure, where a value goes
+  depends on the path and the method, which its types do not carry (`Route` is
+  not a type parameter of `ContractProcedure`): `ActionInput` could not be
+  typed. `detailed` is also exactly what an action receives.
+- **What cannot be converted faithfully throws**, when the controller's file
+  is loaded, with the contract's method and path: no path, a `{+wildcard}`
+  parameter, a compact or non-object input, an input key other than the three
+  parts (`headers`: dropping it would silently drop its validation), the
+  `detailed` output structure, a schema that is not a Zod one, two errors of
+  the same status (`errors` is keyed by status). `deprecated`, `spec` and
+  `meta` only decorate the document and are ignored.
+- **Errors**: the status and the default message of a code come from
+  `new ORPCError(code, item)`, which is how oRPC resolves them
+  (`NOT_FOUND` → `404`, `Not Found`); that avoids depending on `@orpc/client`
+  for its table. `data` becomes `schema`: the body of an error stays the
+  payload given to `createHttpError`, **not oRPC's error envelope**. An oRPC
+  client gets the status and the payload in `error.data.body`, and needs a
+  `customErrorResponseBodyDecoder` on its link for typed errors. Sending the
+  envelope instead would be a change of the error middleware, not of this
+  function.
+- `instanceof z.ZodType` holds across copies of Zod 4 (it checks traits, not
+  the prototype), so the shared package may have its own copy of Zod too.
+- The integration scenario imports `@orpc/*` — it plays the application and
+  its frontend, calling the action with a client made from the same contract
+  (`OpenAPILink`, hence the `@orpc/client` dev dependency) — so the lint rule
+  spares `integration-tests/` as well.
 
 ## The schema of the base specs
 
@@ -164,12 +219,15 @@ never changed, so it is now plain source and the package builds offline.
 - The module's unit tests (`src/__tests__/index.test.ts`) use a mock
   `RestEngine`; what oRPC really does is pinned by
   `src/engine/orpc/__tests__/` (coercion, error shapes, the generated
-  document). An oRPC upgrade shows up there.
+  document, and what `fromORPCContract` reads of a contract built with `oc`).
+  An oRPC upgrade shows up there.
 - Unit and integration tests are **not type-checked** (Vitest and `tsx` only
   strip types). The typing of `@Implement` is checked for real by
   `pnpm test:dists rest`, which compiles the template with `tsc`; the
-  `@ts-expect-error` lines of `decorations.test.ts` only speak when running
-  `tsc -p packages/rest-api/tsconfig.json`.
+  `@ts-expect-error` lines of `decorations.test.ts` and the `expectTypeOf`
+  ones of `from-contract.test.ts` only speak when running
+  `tsc -p packages/rest-api/tsconfig.json` (which also reports the scenario's
+  imports of `@alliage/rest-api` as unresolved: only the sandbox links it).
 - This package uses double quotes; match it
   ([formatting](/.agents/context/project/conventions.md#formatting)).
 
