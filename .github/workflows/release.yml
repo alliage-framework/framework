@@ -29,6 +29,12 @@ on:
         description: Only preview the release (nothing is committed, tagged or published)
         type: boolean
         default: true
+      publish_only:
+        description: >-
+          Only publish to npm the versions that are already committed and tagged, for a release
+          whose publication failed. Nothing is versioned, committed or tagged; the bump is ignored.
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -96,6 +102,7 @@ jobs:
       # dry run makes the token too: it tells that the client id and the private key are there
       # and that the app is installed on the repository, though it pushes nothing.
       - name: Get a token of the release app
+        if: ${{ !inputs.publish_only }}
         id: app-token
         uses: actions/create-github-app-token@v3.5.0
         with:
@@ -104,6 +111,7 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_SECRET_KEY }}
           permission-contents: write
       - name: Version, changelog, commit and tag
+        if: ${{ !inputs.publish_only }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -115,6 +123,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           pnpm nx release ${{ steps.options.outputs.version }} ${{ steps.options.outputs.common }} --skip-publish
+      # The step above builds the packages before it versions them: without it, they are built
+      # here. A version that is already on npm is skipped, so that a publication that stopped
+      # halfway can be finished.
+      - name: Build the packages to publish
+        if: ${{ inputs.publish_only }}
+        run: pnpm build
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

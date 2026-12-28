@@ -66,11 +66,17 @@ explicitly delegated.
    - Templates pin published versions: bump them when the release should
      reach new projects — [update-templates](/.agents/skills/update-templates/SKILL.md).
    - A release of `create-app-cli` is the only way its defaults reach users.
-8. **If it fails midway** (versions committed but not everything published):
-   do not rerun blindly — a second run bumps the versions again. Report which
-   packages are on npm at the new version and which are not, and let a
-   maintainer decide; publishing the missing ones is `nx release publish` for
-   the group at the already-committed version.
+8. **If it fails midway** (versions committed and tagged, but not everything
+   published): do not start a release again — a second run bumps the
+   versions again, on top of versions nobody can install. Report which
+   packages are on npm at the new version and which are not
+   (`npm view @alliage/<package>@<version> version`), have the cause fixed
+   (a 404 on the `PUT` of a publication is npm refusing the token:
+   `NPM_TOKEN` is expired, read-only, or does not cover the `@alliage`
+   scope), then run the workflow with **publish only** checked: it builds
+   and publishes the versions of the branch as they are, skips those npm
+   already has, and versions, commits and tags nothing. The same inputs
+   otherwise, a dry run first.
 
 ## Never
 
