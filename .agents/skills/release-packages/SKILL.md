@@ -47,7 +47,13 @@ explicitly delegated.
 
    ```bash
    pnpm nx release prerelease --preid beta --groups=<a>,<b> --skip-publish --dry-run
+   pnpm nx release publish --tag=beta --groups=<a>,<b> --dry-run
    ```
+
+   In the second, every package is published once and with the tag of the
+   branch: a `with tag "latest"` from `beta`, or more publications than
+   packages, means the groups were not given
+   ([why](/.agents/context/project/releasing.md#what-the-workflow-does)).
 
    Read the versions it would write and the changelog entries. "Version bump
    only … no code changes" for a package you expected to have changes means

@@ -87,6 +87,23 @@ default). It runs the whole CI, then:
   (`pnpm nx release prerelease --preid=beta --skip-publish --dry-run`, then
   `pnpm nx release publish --tag=beta --dry-run`) after any change to it.
 
+**The publication is always given its groups** (`--groups`, all twelve when
+the release is of everything; the workflow reads them in `nx.json`). Without
+one, `nx release publish` also publishes what the packages of each group
+depend on, as tasks of their own, and those tasks:
+
+- **do not get `--tag`**, so from `beta` they are published as `latest` —
+  which is how `@alliage/sandbox` 1.0.0-beta.5 became `latest`, and probably
+  how `@alliage/webserver` had no `beta` tag at all;
+- **are attempted once per group that needs them**: the second attempt of a
+  package published a moment before is refused (`409 … Cannot publish over
+  previously staged version`, the registry does not show the version yet, so
+  the check that skips a published version does not see it), and the group
+  stops there.
+
+A dry run shows it, for whoever reads the tags: `Would publish … with tag
+"latest"`, and 112 publications for 27 packages. Count both tags in it.
+
 **The two steps do not fail together.** The first pushes the commit and the
 tags, the second talks to npm: when npm refuses the token, the versions are
 on the branch, tagged, released on GitHub, and nowhere to be installed —
