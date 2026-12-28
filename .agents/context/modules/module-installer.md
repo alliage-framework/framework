@@ -103,8 +103,17 @@ It is what types names in an application
   is what verifies it.
 - It must be in the application's TypeScript project: the `tsconfig.json` of
   `@alliage/typescript` includes it by name.
-- Entries registered by a local path are left out: the path is relative to the
-  working directory and is not something TypeScript can import as written.
+- An entry registered by a local path is imported by **the file the path
+  leads to**, resolved the way the framework imports it (a file, the `main`
+  of a directory, an index), relative to the project and with the extension
+  of the JavaScript it compiles to (`./src/modules/AppModule.ts` →
+  `./src/modules/AppModule.js`), which is what TypeScript resolves. They used
+  to be left out, and what the modules of an application provide had no typed
+  name. A path that leads nowhere is written as it is: an import TypeScript
+  cannot resolve costs that module's names and nothing else. The price of
+  typing them: such a module must not name a service or a parameter inside
+  its own `provides`
+  ([why](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries)).
 - The registries are the union over all environments (`envs` is ignored).
 - The applications' `tsconfig.json` has `skipLibCheck`, so an import the file
   cannot resolve is not reported; `ServicesOf<any>` is empty so that it costs

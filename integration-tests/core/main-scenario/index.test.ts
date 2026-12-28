@@ -391,8 +391,10 @@ tasks:
         },
       },
     });
-    // A module registered by its path can't be imported by TypeScript as it is
-    expect(readFile('alliage-modules.d.ts')).not.toContain('local-module');
+    // A module registered by its path is imported by the file that path leads to
+    expect(readFile('alliage-modules.d.ts')).toMatch(
+      /^import type Module\d+ from '\.\/local-module\/index\.js';$/m,
+    );
     // Its package.json has no dependency at all
     expect(stderr).toEqual(
       'The manifest of "local-module" depends on @alliage/lifecycle, which its package.json does not list in "dependencies" or "peerDependencies".\n',
