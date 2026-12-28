@@ -1,6 +1,6 @@
 ---
 name: modules-service-loading
-description: 'How an application''s classes become services: config/services.yaml globs, the @Service decorator, the compiled list of files read outside of development, and events listeners loaded by events-listener-loader.'
+description: 'How an application''s classes become services: config/services.yaml globs, the @Service decorator, the generated types of the service names, the compiled list of files read outside of development, and events listeners loaded by events-listener-loader.'
 ---
 
 # Service loading
@@ -50,6 +50,55 @@ Things that follow from "it imports every file":
 What a service *is* (a process, a controller, a build task) comes from the
 class it extends, found by
 [`allInstancesOf`](/.agents/context/modules/dependency-injection.md#how-it-behaves).
+
+## The generated types
+
+`src/types.ts`. In the `development` environment, once the services are
+registered, the loader writes `<basePath>/alliage-services.d.ts`:
+
+```ts
+export {};
+
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    "greeter": InstanceType<typeof import("./services/Greeter.js").default>;
+  }
+}
+```
+
+It is what makes `service('greeter')` and `getService('greeter')` compile and
+carry their type for the services of the application, as
+`alliage-modules.d.ts` does for those of the modules
+([the registries](/.agents/context/modules/dependency-injection.md#definitions-and-the-registries)).
+
+- **Generated at run time, not derived by the compiler**: a decorator cannot
+  add a name to an interface, and which files hold a service is only known
+  once the patterns were searched and the files imported.
+- **Written when the application starts in development** — a run, a build, an
+  installation — so a new service is typed as soon as the application is
+  restarted, which `--watch` does by itself; `alliage:build` writes it before
+  the `typescript` task compiles. Never elsewhere: production must not write
+  in its sources.
+- **In the directory of the services** (`src` under `--use-typescript`), so
+  that the `include` of the application's `tsconfig.json` already covers it:
+  no setup, where a file at the root would have to be added to every existing
+  project. `tsc` does not copy it to `dist`. The search ignores
+  `alliage-services.*`, the compiled list included.
+- **A file that would not change is not written** (`tsx watch` and editors
+  see no change), and a directory without services gets none — a development
+  command run by Node.js looks in `dist`, which may not exist yet.
+- Each name gets `InstanceType<typeof import(file).default>`: the class the
+  file exports, with the extension of the JavaScript it compiles to
+  (`.ts` → `.js`), which is how TypeScript resolves a source file. A class
+  declaration's type does not depend on its decorator, so a service naming
+  another one, in both directions, is no cycle.
+- A constructor replaced by a `BEFORE_ONE` listener is still typed as the
+  class of the file.
+- It is derived data to **commit**, like `alliage-modules.d.ts`: a fresh
+  checkout type-checks before anything ran.
+
+The typescript integration suite compiles a service injected by name with
+`tsc`, and one injected under the wrong type, which must fail.
 
 ## The compiled list
 

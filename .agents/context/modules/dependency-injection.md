@@ -223,10 +223,21 @@ are the interfaces that map names to types. `service(name)` and
   `getService('event_manager')`: it uses the class, `instanceOf(EventManager)`
   / `getInstanceOf(EventManager)`. That is the price of names that follow the
   modules an application registers rather than the packages TypeScript sees.
+- **The services of an application (`@Service`) are added by a second
+  generated file**, `alliage-services.d.ts`, which the service loader writes
+  next to them from what it registered
+  ([how](/.agents/context/modules/service-loading.md#the-generated-types)):
+  a decorator cannot add to an interface, and the names only exist once the
+  files are loaded.
+- **The modules of an application, registered by a path, are in
+  `alliage-modules.d.ts` like the others**, so the rule of the packages holds
+  for them too: inside its own `provides`, a module gives its dependencies by
+  class or by definition, never by name. There the cycle is real — the
+  registry is made of that very `provides` — and TypeScript answers `TS7022`
+  on `provides`, then loses every name of the project.
 - **What goes through `registerServices()` or `addService()` has no typed
-  name**, and neither have the services of an application (`@Service`): they
-  are injected by class, or declared by the application itself with a
-  `declare module '@alliage/di'` block.
+  name**: it is injected by class, or declared by the application itself with
+  a `declare module '@alliage/di'` block.
 - `ServicesOf` ignores what cannot name a service: a module without
   `provides`, the untouched `provides` of the base class (its names are
   `string`) and `any` (an unresolved import in the generated file), which

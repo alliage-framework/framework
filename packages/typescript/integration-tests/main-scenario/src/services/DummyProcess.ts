@@ -1,15 +1,22 @@
 import { Arguments, CommandBuilder } from '@alliage/framework';
 import { AbstractProcess, SIGNAL, SignalPayload } from '@alliage/process-manager';
 import { Service } from '@alliage/service-loader';
-import { parameter } from '@alliage/di';
+import { parameter, service } from '@alliage/di';
 
-@Service('dummy_process', [parameter('parameters.welcomeMessage')])
+import Formatter from './Formatter.js';
+
+// "formatter" is a service of this application: its name is typed by the declaration file
+// the service loader writes
+@Service('dummy_process', [parameter('parameters.welcomeMessage'), service('formatter')])
 export default class DummyProcess extends AbstractProcess {
   private welcomeMessage: string;
 
-  constructor(welcomeMessage: string) {
+  private formatter: Formatter;
+
+  constructor(welcomeMessage: string, formatter: Formatter) {
     super();
     this.welcomeMessage = welcomeMessage;
+    this.formatter = formatter;
   }
 
   getName() {
@@ -26,7 +33,7 @@ export default class DummyProcess extends AbstractProcess {
   }
 
   execute(args: Arguments, env: string) {
-    process.stdout.write(`${this.welcomeMessage} - ${args.get('argument')} - ${env}\n`);
+    process.stdout.write(`${this.formatter.format([this.welcomeMessage, args.get('argument'), env])}\n`);
     setTimeout(() => {
       process.stdout.write('about to shut down...\n');
       this.shutdown(true);

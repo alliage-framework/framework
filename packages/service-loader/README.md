@@ -128,7 +128,7 @@ export default class MyService {
 }
 ```
 
-In TypeScript, the dependencies are checked against the constructor of the class: there must be one per parameter, in the same order, and of a type the parameter accepts. `instanceOf()` and `allInstancesOf()` know their type, and so does `service()` for the services of the installed modules ([typed names](../di#typed-names)); `parameter()` is accepted for any parameter, so only its position is checked. The services of your own application are injected by class, as above.
+In TypeScript, the dependencies are checked against the constructor of the class: there must be one per parameter, in the same order, and of a type the parameter accepts. `instanceOf()` and `allInstancesOf()` know their type, and so does `service()` for the services of the installed modules ([typed names](../di#typed-names)); `parameter()` is accepted for any parameter, so only its position is checked. The services of your own application can be injected by class, as above, or [by name](#typed-names-for-your-services).
 
 ```typescript
 // Compile error: the constructor expects two dependencies
@@ -143,6 +143,39 @@ The `Service` decorator accepts:
 - An array of dependencies (optional)
 
 Once defined, your service will be automatically loaded and registered in the dependency injection container.
+
+### Typed Names for Your Services
+
+In TypeScript, `service('name')` and `getService('name')` only accept the names of services that exist, and know their type. For the services of the installed modules this comes from `alliage-modules.d.ts`; for yours, this module writes a second declaration file, `alliage-services.d.ts`, next to them:
+
+```ts
+// src/alliage-services.d.ts (generated, commit it)
+export {};
+
+declare module '@alliage/di' {
+  interface ServiceRegistry {
+    "my_service": InstanceType<typeof import("./services/my-service.js").default>;
+    "other_service": InstanceType<typeof import("./services/other-service.js").default>;
+  }
+}
+```
+
+```ts
+@Service('my_service', [service('other_service')]) // checked against the constructor
+export default class MyService {
+  constructor(private otherService: OtherService) {}
+}
+
+@Service('wrong', [service('other_servcie')]) // compile error: no such service
+```
+
+There is nothing to set up:
+
+- The file is written each time the application starts in the `development` environment (`run`, `build` or `install`), from the services that were just loaded. After adding or renaming a service, restart the application — `--watch` does it for you — or build it.
+- It is written in `basePath`, with the services: in `src` when the application runs with `--use-typescript`, which your `tsconfig.json` already includes.
+- Commit it, so that a fresh checkout compiles before anything ran. It is only rewritten when its content changes.
+
+A service is typed as the class its file exports by default.
 
 ### Compiling the List of Services for Production
 

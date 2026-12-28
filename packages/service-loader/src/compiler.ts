@@ -21,8 +21,8 @@ export async function findServiceFiles(
         cwd: path.resolve(basePath),
         absolute: true,
         nodir: true,
-        // The compiled list sits in the directory it lists
-        ignore: [...exclude, COMPILED_FILE_NAME],
+        // The compiled list and the generated types sit in the directory they describe
+        ignore: [...exclude, 'alliage-services.*'],
       }),
     ),
   );
