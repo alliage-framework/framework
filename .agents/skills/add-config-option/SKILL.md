@@ -67,7 +67,10 @@ An option is public API: once published, applications have it in their
    when the key is absent. Schema: `src/__tests__/config.test.ts` (in
    `rest-api`, `src/config/__tests__/`) — the new key is accepted, a wrong
    type and a typo are rejected. The integration scenarios are what loads
-   real files through the schemas.
+   real files through the schemas: a case of the module's suite sets the
+   option in the file of its application (`withFile()`) and asserts on what
+   it changes
+   ([why](/.agents/context/project/testing.md#every-change-is-covered-end-to-end)).
 8. **User documentation.** The configuration section of the package README;
    the website concept pages and tutorials that show this file
    (`grep -rn "<name>.yaml" website/docs`).

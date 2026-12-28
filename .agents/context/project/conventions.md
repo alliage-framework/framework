@@ -93,6 +93,11 @@ tested through its event handlers with a mocked container; anything that only
 shows in a running application goes to an integration suite
 ([testing](/.agents/context/project/testing.md)).
 
+**Both, not one or the other**: every change of behaviour is also covered by
+a test that runs a real application, directly or through a scenario that
+already goes through it
+([why and how](/.agents/context/project/testing.md#every-change-is-covered-end-to-end)).
+
 ## Commits and branches
 
 Conventional Commits (`feat(webserver): …`, `fix: …`, `chore(release): …`) —

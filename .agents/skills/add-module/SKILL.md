@@ -61,9 +61,10 @@ events, services).
    ([release groups](/.agents/context/project/releasing.md#release-groups)).
    A package in no group is never published.
 8. **Tests.** Unit tests in `src/__tests__/`, calling the handlers with a
-   mocked container. If the module only makes sense inside a running
-   application, add a scenario —
-   [add-integration-test](/.agents/skills/add-integration-test/SKILL.md).
+   mocked container. And a scenario, always: a module ships once a real
+   application has installed it and used what it offers
+   ([why](/.agents/context/project/testing.md#every-change-is-covered-end-to-end),
+   [add-integration-test](/.agents/skills/add-integration-test/SKILL.md)).
 9. **User documentation.** `README.md` in the package (dependencies,
    installation with `alliage-scripts install`, configuration, events), and a
    `LICENSE`.

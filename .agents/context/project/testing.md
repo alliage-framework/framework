@@ -1,6 +1,6 @@
 ---
 name: project-testing
-description: 'The three test tiers (unit, integration, templates), what each needs built or on the PATH, and the traps of each.'
+description: 'The three test tiers (unit, integration, templates), the rule that every change is covered end to end, what each tier needs built or on the PATH, and the traps of each.'
 ---
 
 # Testing
@@ -10,6 +10,54 @@ description: 'The three test tiers (unit, integration, templates), what each nee
 | Unit | `pnpm test:unit` | sources of the package under test, **built `dist` of its dependencies** | dependencies built |
 | Integration | `pnpm test:integration` | built packages, inside a real application | builds by itself (Nx) |
 | Templates | `pnpm test:dists [name]` | packed tarballs of the built packages, installed with npm | `pnpm build` first, network |
+
+## Every change is covered end to end
+
+**A change is not done until a test that runs a real application would fail
+without it** — an integration scenario, or the templates' tests for what
+only they exercise. Directly or indirectly:
+
+- **Directly**: a case of the suite that owns the behaviour (the table
+  [below](#integration-tests)) exercises what changed — the new event through
+  a listener, the option in a configuration file, the process from the
+  command line, the error an application runs into.
+- **Indirectly**: a scenario already goes through the changed code and
+  asserts on what comes out of it. Check it rather than assume it: name the
+  test and its assertion, or undo the change and see it fail.
+
+Unit tests do not stand in for it, at any coverage: they call the handlers of
+a module with a mocked container and a mocked event manager, so they say
+nothing of what a real one does with them — whether the event can be
+listened to, whether the service is registered before the container
+freezes, whether the option survives the schema of its file and reaches the
+library it is for. That is how five suites came to run only the main path of
+their module while `pnpm test:unit` reported 100%: the events of `queue`
+and of its adapters, all but one of those of `rest-api`, `queue:work` alone
+and several options had no test an application-level mistake could have
+failed.
+
+So, for every change of behaviour:
+
+1. find the scenario that covers it
+   ([add-integration-test](/.agents/skills/add-integration-test/SKILL.md)
+   says which suite);
+2. if none does, add the case in the same change — to an existing scenario
+   first;
+3. say in the final summary which test covers the change, and whether
+   directly or indirectly.
+
+What it does not ask for:
+
+- **What a test cannot make happen** (a connection cut by the broker) is
+  listed [below](#what-they-deliberately-do-not-assert) with the reason, and
+  left to the unit tests. That list is the only place where "not covered" is
+  an answer.
+- **A change without behaviour** has another check: `pnpm docs:check` for
+  the docs, `pnpm website:build` for the website, `pnpm test:dists` for a
+  template (it is their end-to-end test), `tsc` and the type tests for a
+  type.
+- A refactoring is covered indirectly by definition — the scenarios that
+  passed before pass after — provided the code it touches has some.
 
 ## Unit tests
 
@@ -187,9 +235,11 @@ still work with unreleased packages
 ## What to run before handing work back
 
 `pnpm lint`, the unit tests of the packages you touched (after rebuilding what
-they depend on), `pnpm test:integration` when runtime behaviour across modules
-changed, `pnpm test:dists` when a template or anything a template uses changed,
-and `pnpm docs:check`. Report which ran and which could not.
+they depend on), the integration suites that
+[cover the change](#every-change-is-covered-end-to-end) — all of them,
+`pnpm test:integration`, when it crosses modules —, `pnpm test:dists` when a
+template or anything a template uses changed, and `pnpm docs:check`. Report
+which ran, which could not, and which test covers the change.
 
 ## Related
 

@@ -39,6 +39,10 @@ Full version, and how it combines with the conventions:
   Docs are always in scope.
 - **Goal-driven.** Turn the task into a check (a failing test, a build, an
   integration scenario), loop until it passes, and report what ran.
+- **Covered end to end.** Every change of behaviour is exercised by a test
+  that runs a real application — a case added with it, or a scenario that
+  already goes through it, which you name. Unit tests at 100% do not replace
+  it ([why and how](.agents/context/project/testing.md#every-change-is-covered-end-to-end)).
 
 ## Documentation is part of every change
 
@@ -124,6 +128,9 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
 - **`dists/` ships to users from `beta` as is**, outside the workspace, on
   published versions.
 - **Unit coverage stays at 100%**; `pnpm test:unit` fails below it.
+- **Every change is covered by an end-to-end test**, directly or indirectly:
+  no event, option, process or error ships with unit tests alone
+  ([testing](.agents/context/project/testing.md#every-change-is-covered-end-to-end)).
 - **Releases only through the Release workflow.** No manual `version`,
   `CHANGELOG.md`, tag or `npm publish`.
 
@@ -131,8 +138,9 @@ Full list with reasons: [project/conventions.md](.agents/context/project/convent
 
 - Commands: [project/commands.md](.agents/context/project/commands.md). Before
   handing work back: `pnpm lint`, the unit tests of what you touched (after
-  `pnpm build`), `pnpm test:integration` when runtime behaviour across modules
-  changed, `pnpm test:dists` when a template or what it uses changed.
+  `pnpm build`), the integration suites that cover the change (all of them,
+  `pnpm test:integration`, when it crosses modules), `pnpm test:dists` when a
+  template or what it uses changed. Say which test covers the change.
 - **Docs move with the code** — see [above](#documentation-is-part-of-every-change).
 - Integration tests run through pnpm or Nx, never a bare `vitest`
   ([testing](.agents/context/project/testing.md#integration-tests)).
