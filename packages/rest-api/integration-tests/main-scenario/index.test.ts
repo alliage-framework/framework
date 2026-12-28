@@ -8,7 +8,7 @@ import { ContractRouterClient } from "@orpc/contract";
 import { JsonifiedClient } from "@orpc/openapi-client";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 
-import { fromORPCContract, RoutesOf } from "@alliage/rest-api";
+import { fromORPCContract, routesOf } from "@alliage/rest-api";
 
 import * as hello from "./src/contracts/hello.js";
 import * as items from "./src/contracts/items.js";
@@ -27,10 +27,7 @@ describe("Main scenario", () => {
   });
 
   // Its `routes` have a method for each contract, which only accepts what the contract declares
-  const webserverSandbox = new WebserverSandbox<RoutesOf<typeof contracts>>(
-    sandbox,
-    contracts
-  );
+  const webserverSandbox = new WebserverSandbox(sandbox, routesOf(contracts));
 
   beforeAll(async () => {
     try {

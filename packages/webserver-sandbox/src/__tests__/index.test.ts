@@ -6,7 +6,12 @@ import { Sandbox } from '@alliage/sandbox';
 import getPort from 'get-port';
 import nock from 'nock';
 
-import { ServerExitedError, TimeoutExceededError, WebserverSandbox } from '../index.js';
+import {
+  RouteDefinitions,
+  ServerExitedError,
+  TimeoutExceededError,
+  WebserverSandbox,
+} from '../index.js';
 
 const servers: net.Server[] = [];
 
@@ -222,13 +227,14 @@ describe('webserver-sandbox', () => {
         deleteUsers: {};
       };
 
-      // What a module exporting the routes of an application looks like: it may export more
-      const definitions = {
+      // What the sandbox is given: where the routes are and, in their type, what they accept.
+      // It may hold more, as a module exporting the routes of an application does.
+      const definitions = ({
         updatePost: { method: 'PUT', path: '/api/users/:id/posts/:slug', summary: 'Updates' },
         getHealth: { method: 'GET', path: '/api/health' },
         deleteUsers: { method: 'DELETE', path: '/api/users' },
         somethingElse: undefined,
-      };
+      } as unknown) as RouteDefinitions<Api>;
 
       async function startTypedSandbox() {
         const port = await getPort();
@@ -236,7 +242,8 @@ describe('webserver-sandbox', () => {
           stdout: new EventEmitter(),
           stderr: new EventEmitter(),
         });
-        const webserverSandbox = new WebserverSandbox<Api>(
+        // Typed by the definitions alone
+        const webserverSandbox = new WebserverSandbox(
           ({ run: () => ({ process }) } as unknown) as Sandbox,
           definitions,
         );
@@ -294,7 +301,7 @@ describe('webserver-sandbox', () => {
       });
 
       it('should throw an error if the sandbox is not started yet', () => {
-        const webserverSandbox = WebserverSandbox.create<Api>({} as Sandbox, definitions);
+        const webserverSandbox = WebserverSandbox.create({} as Sandbox, definitions);
 
         expect(() => webserverSandbox.routes.getHealth()).toThrow(
           'Server has not been started yet.',
@@ -302,7 +309,7 @@ describe('webserver-sandbox', () => {
       });
 
       // Never called: what the compiler must refuse (`tsc -p packages/webserver-sandbox`)
-      void (({ routes }: WebserverSandbox<Api>, sandbox: Sandbox) => [
+      void ((sandbox: Sandbox, { routes } = new WebserverSandbox(sandbox, definitions)) => [
         // @ts-expect-error a route the application does not have
         routes.getUnknown(),
         // @ts-expect-error parameters and a body are required
@@ -321,8 +328,10 @@ describe('webserver-sandbox', () => {
         routes.getHealth({ body: {} }),
         // Nothing is known of a response the route does not describe
         routes.deleteUsers().then((res) => expectTypeOf(res.data).toBeUnknown()),
-        // @ts-expect-error typed with routes, the sandbox needs to know where they are
-        new WebserverSandbox<Api>(sandbox),
+        // The routes can also be typed by hand, with plain definitions
+        new WebserverSandbox<Pick<Api, 'getHealth'>>(sandbox, {
+          getHealth: { method: 'GET', path: '/api/health' },
+        }).routes.getHealth(),
         // @ts-expect-error a route is missing
         new WebserverSandbox<Api>(sandbox, { getHealth: definitions.getHealth }),
       ]);

@@ -71,33 +71,36 @@ Two details matter in assertions:
 ## Typed requests
 
 `routes` holds a method for each route the sandbox was given, named after it.
-The class takes the routes twice: as a type parameter, `WebserverSandbox<R>`,
-and as a value, the second argument of the constructor.
+The routes are the second argument of the constructor, and their type is
+where the type parameter of the class, `WebserverSandbox<R>`, is inferred
+from:
 
 ```ts
-type Api = {
-  updateUser: {
-    params: { id: number }; query: { notify?: boolean };
-    body: { name: string }; response: { id: number };
-  };
-};
-const webserver = new WebserverSandbox<Api>(sandbox, {
-  updateUser: { method: 'PUT', path: '/api/users/:id' },
-});
+// With rest-api: the contracts are the routes
+const webserver = new WebserverSandbox(sandbox, routesOf(contracts));
 const res = await webserver.routes.updateUser({ params: { id: 42 }, body: { name: 'Jane' } });
+
+// Without: the type by hand, and plain definitions
+new WebserverSandbox<{ getHealth: { response: { status: string } } }>(sandbox, {
+  getHealth: { method: 'GET', path: '/api/health' },
+});
 ```
 
-- **Why both.** The type is what the compiler checks a call against; the
-  value (`RouteDefinitions<R>`: a `method` and a `path` per name) is what the
-  request is made from — `:name` replaced by the encoded parameter, `query`
-  given to axios as `params`, `body` as `data`. A name says nothing of the
-  route at runtime, so a type alone cannot do. A first version was type-only,
-  with one `request('PUT /api/users/:id', …)` method keyed by method and path;
-  the maintainer preferred methods named after the routes, which is also what
-  made the contracts whose path the compiler does not know usable.
-- **The constructor requires the definitions as soon as `R` has a route**
-  (`RoutesArgument`), and `R` defaults to no route: forgetting them would
-  only show as `routes.x is not a function` when the test runs.
+- **A value is needed, not only a type.** A name says nothing of the route
+  at runtime: the request is made from the `method` and the `path` of its
+  definition — `:name` replaced by the encoded parameter, `query` given to
+  axios as `params`, `body` as `data`.
+- **The value carries the type**, so that the routes are given once. A
+  `RouteDefinition<R>` has an optional `'~route'?: R` property that is never
+  set: it only exists for the compiler to infer `R` of each route from the
+  definitions (`RouteDefinitions<R>` is a mapped type over them, which
+  TypeScript infers backwards). Plain `{ method, path }` objects fit it too,
+  with `R` given by hand.
+- How it got there, so that nobody goes back: first a type-only
+  `request('PUT /api/users/:id', …)` keyed by method and path, which the
+  maintainer replaced by methods named after the routes; then the type and
+  the value given separately (`WebserverSandbox<RoutesOf<typeof c>>(sandbox,
+  c)`), which said the same thing twice.
 - **The methods are built from the entries of the value**, not of the type,
   and read the method and the path when called: the value may be a module
   that exports other things than routes, which get a method nobody can call
@@ -105,9 +108,9 @@ const res = await webserver.routes.updateUser({ params: { id: 42 }, body: { name
 - **`Routes` is this package's own type** (a record of `Route`: `params`,
   `query`, `body`, `response`, all optional). The sandbox knows nothing of
   `rest-api`, which is above it; `rest-api` exports
-  [`RoutesOf`](/.agents/context/web/rest-api.md#typed-tests), which produces a
-  type of that shape without importing it, and its contracts are definitions
-  as they are. Any other way to declare routes can do the same.
+  [`routesOf`](/.agents/context/web/rest-api.md#typed-tests), which returns
+  its contracts under a type of that shape without importing it. Any other
+  way to declare routes can do the same.
 - They live under `routes`, not on the sandbox itself: a route named `start`
   or `stop` would replace a method of the class.
 - A part in which nothing is required is optional, and the input itself when

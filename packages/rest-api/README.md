@@ -279,20 +279,17 @@ The `deprecated` and `spec` options of the route are ignored. As the result is a
 
 ## Testing: typed requests with the sandbox
 
-[@alliage/webserver-sandbox](../webserver-sandbox#typed-requests) runs your application for a test and sends it real requests. Give it your contracts and it has a method for each of them, named after the contract and checked by the compiler; `RoutesOf` is the type that makes the link:
+[@alliage/webserver-sandbox](../webserver-sandbox#typed-requests) runs your application for a test and sends it real requests. Give it your contracts through `routesOf` and it has a method for each of them, named after the contract and checked by the compiler:
 
 ```typescript
-import { RoutesOf } from "@alliage/rest-api";
+import { routesOf } from "@alliage/rest-api";
 import { Sandbox } from "@alliage/sandbox";
 import { WebserverSandbox } from "@alliage/webserver-sandbox";
 
 import * as contracts from "../../src/contracts/greet.js";
 
 const sandbox = new Sandbox({ scenarioPath: __dirname });
-const webserverSandbox = new WebserverSandbox<RoutesOf<typeof contracts>>(
-  sandbox,
-  contracts
-);
+const webserverSandbox = new WebserverSandbox(sandbox, routesOf(contracts));
 
 it("should greet in french", async () => {
   const res = await webserverSandbox.routes.greet({
@@ -306,8 +303,8 @@ it("should greet in french", async () => {
 });
 ```
 
-- The contracts are given twice, on purpose: as a **type**, from which `RoutesOf` takes what each endpoint accepts and returns, and as a **value**, in which the sandbox reads the method and the path of each.
-- A method has the name its contract is exported under. `RoutesOf` takes the type of a module exporting contracts, or of any object of contracts — to gather several files, or to name a contract made with `fromORPCContract`: `const contracts = { ...users, ...items, greet: fromORPCContract(greetContract) }`. What is not a contract in it is ignored.
+- `routesOf` returns the contracts it receives: the sandbox reads the method and the path of each in them, and their type tells the compiler what each endpoint accepts and returns.
+- A method has the name its contract is exported under. `routesOf` takes a module exporting contracts, or any object of contracts — to gather several files, or to name a contract made with `fromORPCContract`: `routesOf({ ...users, ...items, greet: fromORPCContract(greetContract) })`. What is not a contract in it is ignored.
 - The compiler refuses a method no contract has, a missing or mistyped parameter, query or body, and knows the type of the response.
 - What a test sends is what the schemas **accept** (a property with a `.default()` is optional), and what it receives what the `response` schema returns.
 - To test how the application answers an **invalid** request, which the compiler refuses by design, use `getClient()` of the sandbox.

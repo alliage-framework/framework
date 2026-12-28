@@ -78,15 +78,15 @@ type RouteOf<C extends Contract> = {
 };
 
 /**
- * The routes of the contracts a module exports (`typeof contracts`), by the name they are
- * exported under: what a client sends and what it receives. It is the type `WebserverSandbox`
- * takes to give a test a method for each contract:
- * `new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox, contracts)`.
+ * The contracts as `WebserverSandbox` takes the routes of an application: where each is,
+ * and, as a type, what a client sends it and receives from it
  */
-export type RoutesOf<T> = {
-  [N in keyof T as T[N] extends Contract ? N : never]: RouteOf<
-    Extract<T[N], Contract>
-  >;
+type RoutesOf<T> = {
+  [N in keyof T as T[N] extends Contract ? N : never]: {
+    method: string;
+    path: string;
+    "~route"?: RouteOf<Extract<T[N], Contract>>;
+  };
 };
 
 export const DEFAULT_STATUS = 200;
@@ -98,4 +98,16 @@ export const DEFAULT_STATUS = 200;
  */
 export function defineContract<C extends Contract>(contract: C) {
   return contract;
+}
+
+/**
+ * Makes the routes of a `WebserverSandbox` out of contracts, so that a test has a method for
+ * each of them, named after it and typed by it:
+ * `new WebserverSandbox(sandbox, routesOf(contracts))`
+ * @param contracts A module exporting contracts, or any object of contracts; what is not a
+ * contract in it is ignored
+ * @returns The same contracts, typed as the sandbox reads them
+ */
+export function routesOf<T extends object>(contracts: T) {
+  return contracts as RoutesOf<T>;
 }

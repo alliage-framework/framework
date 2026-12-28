@@ -1,7 +1,7 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
 
-import { Contract, defineContract, RoutesOf } from "../contract.js";
+import { Contract, defineContract, routesOf } from "../contract.js";
 
 describe("contract", () => {
   describe("#defineContract", () => {
@@ -16,8 +16,8 @@ describe("contract", () => {
     });
   });
 
-  describe("RoutesOf", () => {
-    it("should give the routes of the contracts, by name", () => {
+  describe("#routesOf", () => {
+    it("should return the contracts it receives, typed as the routes of a sandbox", () => {
       const contracts = {
         updateUser: defineContract({
           method: "PUT",
@@ -34,19 +34,25 @@ describe("contract", () => {
         notAContract: z.string(),
       };
 
-      expectTypeOf<RoutesOf<typeof contracts>>().toEqualTypeOf<{
+      const routes = routesOf(contracts);
+
+      expect(routes).toBe(contracts);
+      expectTypeOf(routes).toEqualTypeOf<{
         updateUser: {
-          params: { id: number };
-          query: { notify?: boolean };
-          body: { name: string };
-          response: { id: number; name?: string };
+          method: string;
+          path: string;
+          "~route"?: {
+            params: { id: number };
+            query: { notify?: boolean };
+            body: { name: string };
+            response: { id: number; name?: string };
+          };
         };
         // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-        ping: {};
+        ping: { method: string; path: string; "~route"?: {} };
         // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-        loose: {};
+        loose: { method: string; path: string; "~route"?: {} };
       }>();
-      expect(Object.keys(contracts)).toHaveLength(4);
     });
   });
 });

@@ -1,6 +1,6 @@
 ---
 name: web-rest-api
-description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, contracts converted from oRPC ones with fromORPCContract, RoutesOf typing the requests of the webserver sandbox, the schema of the base specs.'
+description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, contracts converted from oRPC ones with fromORPCContract, routesOf giving the webserver sandbox a typed method for each contract, the schema of the base specs.'
 ---
 
 # REST API
@@ -205,28 +205,33 @@ the events, the engine) knows where it came from.
 
 ## Typed tests
 
-`RoutesOf<T>` (`src/contract.ts`) is a type only: from the type of an object
-of contracts (`typeof contracts` for a module, or an object gathering
-several), a record keyed by **the name of each contract** of what a client
-sends (`z.input` of `params`, `query`, `body`) and receives (`z.output` of
-`response`). It is the shape
-[`WebserverSandbox<R>`](/.agents/context/sandbox/webserver-sandbox.md#typed-requests)
-takes to type the methods of its `routes`; the contracts themselves, given as
-the second argument, are where it reads the method and the path.
+`routesOf(contracts)` (`src/contract.ts`) gives the contracts to a
+[`WebserverSandbox`](/.agents/context/sandbox/webserver-sandbox.md#typed-requests),
+whose `routes` then have a method per contract, named after it and typed by
+it:
 
 ```ts
-new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox, contracts)
+new WebserverSandbox(sandbox, routesOf(contracts))
   .routes.sayHello({ params: { name: 'Jean' }, body: { age: 42 } });
 ```
 
-- **It does not import the sandbox's `Routes`**: the sandbox is a test helper,
-  not a dependency of this module (a `devDependency` only). The two types
-  agree structurally, and the integration scenario is where a disagreement
-  shows. The same goes for the value: a `Contract` has the `method` and the
-  `path` the sandbox asks for.
+- **It returns what it receives**, like `defineContract`: the sandbox reads
+  the `method` and the `path` in the contracts themselves. All it adds is the
+  return type, `RoutesOf<T>`: for each contract of `T`, by its name, a
+  definition (`method`, `path`) whose `'~route'` property — optional, never
+  set — holds what a client sends (`z.input` of `params`, `query`, `body`)
+  and receives (`z.output` of `response`). The sandbox infers the types of
+  its methods from there.
+- It is a function, not only a type, because the sandbox needs the contracts
+  at runtime anyway: a type utility alone meant giving them twice
+  (`WebserverSandbox<RoutesOf<typeof c>>(sandbox, c)`).
+- **It does not import the sandbox's types**: the sandbox is a test helper,
+  not a dependency of this module (a `devDependency` only). The two shapes
+  agree structurally, `'~route'` included, and the integration scenario is
+  where a disagreement shows.
 - A part without a schema has no key, which is what makes the sandbox refuse
-  it in a call. What is not a contract in `T` is skipped (a schema exported
-  next to the contracts).
+  it in a call. What is not a contract in `T` is left out of the type (a
+  schema exported next to the contracts), not of the value.
 - Keyed by name, it needs nothing of the path at the type level: a contract of
   `fromORPCContract`, whose path is a plain `string`, is typed like the
   others. (Keyed by `METHOD path`, as a first version was, it was not, and
@@ -258,7 +263,7 @@ never changed, so it is now plain source and the package builds offline.
   `@ts-expect-error` lines of `decorations.test.ts` and the `expectTypeOf`
   ones of `from-contract.test.ts` only speak when running
   `tsc -p packages/rest-api/tsconfig.json`, after a build. That is also what
-  checks `RoutesOf` (`contract.test.ts`) and the typed requests of the
+  checks `routesOf` (`contract.test.ts`) and the typed requests of the
   integration scenario. `tsconfig.json` maps `@alliage/rest-api` to `dist`
   for that, and `integration-tests/vitest.config.ts` has the same alias for
   the test itself, which imports the contracts of the scenario to give them
