@@ -92,7 +92,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          pnpm nx release ${{ steps.options.outputs.version }} ${{ steps.options.outputs.common }} --skip-publish --yes
+          pnpm nx release ${{ steps.options.outputs.version }} ${{ steps.options.outputs.common }} --skip-publish
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
