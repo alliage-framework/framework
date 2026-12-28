@@ -129,6 +129,12 @@ new WebserverSandbox<{ getHealth: { response: { status: string } } }>(sandbox, {
   `tsc -p packages/webserver-sandbox/tsconfig.json` (Vitest strips types), and
   for real by the `rest-api` integration scenario under
   `tsc -p integration-tests/rest-api`.
+- In the unit test, the fake application starts listening **from the `run`
+  it is given**, never from a timer set before `start()`: `start()` first
+  checks that nothing listens on the port, and on a slow machine a timer
+  could fire before that check had finished, which then took the test's own
+  server for something already there (`Port … is already in use`). It failed
+  one CI run in about twenty that way.
 - In the unit test, `nock.cleanAll()` runs after each test: a scope declared
   with a regular expression for the host otherwise keeps taking the requests
   of the tests that follow.

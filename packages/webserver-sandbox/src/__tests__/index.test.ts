@@ -244,10 +244,17 @@ describe('webserver-sandbox', () => {
         });
         // Typed by the definitions alone
         const webserverSandbox = new WebserverSandbox(
-          ({ run: () => ({ process }) } as unknown) as Sandbox,
+          ({
+            // The application listens once it is run, as a real one does: listening on a
+            // timer started before `start()` could win against its check that the port is
+            // free, which then took the test's own server for something already there
+            run: () => {
+              setTimeout(() => listen(port), 0);
+              return { process };
+            },
+          } as unknown) as Sandbox,
           definitions,
         );
-        setTimeout(() => listen(port), 0);
         await webserverSandbox.start({ port });
 
         return { webserverSandbox, server: nock(`http://localhost:${port}`) };
