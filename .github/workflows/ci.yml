@@ -41,9 +41,9 @@ jobs:
       AMQP_URL: amqp://guest:guest@127.0.0.1:5672
       NATS_URL: nats://127.0.0.1:4222
     steps:
-      - uses: actions/checkout@v4.4.0
-      - uses: pnpm/action-setup@v4.3.0
-      - uses: actions/setup-node@v4.4.0
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -63,9 +63,12 @@ jobs:
       - name: Run unit tests
         run: pnpm test:unit
       - name: Upload coverage
-        uses: codecov/codecov-action@v5.5.5
+        uses: codecov/codecov-action@v7.2.0
         with:
           fail_ci_if_error: false
+          # Only the report of Vitest is uploaded: the plugins look for those of other tools
+          # (gcov, Xcode, coverage.py) and warn about each one they do not find
+          plugins: noop
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       - name: Run integration tests
@@ -77,9 +80,9 @@ jobs:
     name: Build the website
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
-      - uses: pnpm/action-setup@v4.3.0
-      - uses: actions/setup-node@v4.4.0
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: pnpm

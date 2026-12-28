@@ -6,3 +6,12 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - nx
+
+# Dependencies whose install scripts are not run, on purpose: none of them is needed (an
+# optional native build, a prebuilt binary check, a funding message and telemetry). Listing
+# them is what stops pnpm from warning about "ignored build scripts" at each install.
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - '@swc/core'
+  - core-js
+  - msgpackr-extract

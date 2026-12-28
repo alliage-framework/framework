@@ -56,12 +56,28 @@ own token; branch protection on `beta` must allow it.
 
 Two rules for these files:
 
-- **Actions are pinned to an exact version** (`uses: actions/checkout@v4.4.0`),
+- **Actions are pinned to an exact version** (`uses: actions/checkout@v7.0.1`),
   not to a major one (`@v4`), which moves with every release of the action:
   these jobs hold the npm token, a token that can push, and the website's
   deploy key, so what runs in them changes when this repository says so. A
   version tag is readable but can still be moved by the action's owner; a
   commit SHA is the stricter choice if that ever matters more.
+- **A run without warnings is the baseline**, so that a new one is seen.
+  What it took: actions whose runtime the runners still support (GitHub
+  annotates every job that uses one built for a retired Node.js — bump the
+  pin, after reading `runs.using` and the inputs of the new `action.yml`),
+  `plugins: noop` for Codecov, whose plugins look for the reports of tools
+  this repository does not have and warn for each, and the two settings of
+  the [workspace](/.agents/context/architecture/workspace.md#lockfile-and-build-scripts)
+  that keep `pnpm install` quiet, and a command of the framework that
+  exists before the build
+  ([scripts](/.agents/context/framework/scripts.md#alliage-scripts)). What
+  is left: the deprecation notices npm prints when `test:dists` installs the
+  templates — `lodash.get` (a dependency of `di`, whose parameter paths use
+  its syntax) and `glob` 11 (`module-installer`, `service-loader`) would
+  take a change of those packages, `glob` 7 and 10 and `inflight` come from
+  the test tools of the templates —, the notice of Vitest about type tests,
+  and what the service containers log.
 - **A secret is given to the step that needs it** (`env` of the step), never
   to the whole job: installing the dependencies runs code from outside the
   repository.

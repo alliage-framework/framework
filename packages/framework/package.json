@@ -10,6 +10,7 @@
   "files": [
     "README.md",
     "LICENSE",
+    "bin",
     "dist"
   ],
   "type": "module",
@@ -25,7 +26,7 @@
     "test:unit": "vitest run"
   },
   "bin": {
-    "alliage-scripts": "dist/scripts/index.js"
+    "alliage-scripts": "bin/alliage-scripts.js"
   },
   "author": "bo.lebon@gmail.com",
   "license": "ISC",

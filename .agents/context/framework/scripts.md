@@ -19,6 +19,19 @@ The file only runs `execute()` when it is the entry point
 (`import.meta.url` compared with the real path of `process.argv[1]`), so
 importing `@alliage/framework` never starts a script.
 
+**The command of the package is `bin/alliage-scripts.js`**, three lines that
+import the compiled script and call `execute()` — as `config-loader` has
+`bin/config-schemas.js`. A package manager links the commands of a package
+when it installs it: pointed at `dist/scripts/index.js`, which does not exist
+before the first build, the command made pnpm warn once for each of the
+thirty workspace packages that depend on the framework (`Failed to create
+bin … ENOENT`), at every fresh install and so in every CI run, and left
+them without the command until the next install. A file that is committed
+is always there. Whatever locates the command reads `bin` in the manifest
+(the [sandbox](/.agents/context/sandbox/sandbox.md)) or `process.argv[1]`
+(`--use-typescript`), so nothing else had to change; running
+`dist/scripts/index.js` directly still works.
+
 ## How modules are imported
 
 Only the entries of `alliage-modules.json` the
