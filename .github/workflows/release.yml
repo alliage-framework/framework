@@ -92,15 +92,15 @@ jobs:
       #
       # The branch is protected (pull requests only, signed commits): the commit and the tags of
       # a release are pushed as the release app of the organization, which the rules of the
-      # branch must let through, with a token made for this run and this repository only. Its
-      # credentials are the two secrets the release workflows of the former repositories used.
-      # A dry run makes the token too: it tells that the secrets are there and that the app is
-      # installed on the repository, though it pushes nothing.
+      # branch must let through, with a token made for this run and this repository only. A
+      # dry run makes the token too: it tells that the client id and the private key are there
+      # and that the app is installed on the repository, though it pushes nothing.
       - name: Get a token of the release app
         id: app-token
         uses: actions/create-github-app-token@v3.5.0
         with:
-          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          # Not a secret: the client id of an app is public
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_SECRET_KEY }}
           permission-contents: write
       - name: Version, changelog, commit and tag
