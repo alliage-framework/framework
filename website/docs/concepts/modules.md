@@ -169,6 +169,8 @@ A module does not have to be an npm package. Any class of your application can b
 }
 ```
 
+Run `alliage-scripts install` afterwards: it rewrites `alliage-modules.d.ts`, and the names of what your module provides are typed like those of any other.
+
 This is rarely needed: most of what an application wants to do is possible with services and event listeners, which are simpler. A module becomes the right tool when you need to act during the initialization itself, or when you want to share a feature between applications. The [module tutorial](../tutorial-module/overview.md) builds one from scratch.
 
 ## What to remember

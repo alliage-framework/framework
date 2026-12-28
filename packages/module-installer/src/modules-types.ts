@@ -1,9 +1,35 @@
+import path from 'path';
+import { createRequire } from 'module';
+
 import { ModulesDefinition } from '@alliage/framework';
 
 export const MODULES_TYPES_PATH = './alliage-modules.d.ts';
 
-// A module registered by its path is not a package TypeScript can import by that path
 const LOCAL_MODULE_PATTERN = /^\.{0,2}\//;
+// TypeScript imports a source file under the name of the JavaScript file it compiles to
+const SOURCE_EXTENSION_PATTERN = /\.([mc]?)tsx?$/;
+
+/**
+ * What the declaration file imports a registered module by: its name or, for a module
+ * registered by its path, the file the framework resolves that path to (a file, the `main` of a
+ * directory…), relative to the project like the declaration file itself
+ */
+function importSpecifier(module: string) {
+  if (!LOCAL_MODULE_PATTERN.test(module)) {
+    return module;
+  }
+  let file = path.resolve(module);
+  try {
+    file = createRequire(import.meta.url).resolve(file);
+  } catch {
+    // Left as it is written: TypeScript resolves it, or the module provides no name
+  }
+  const relative = path.relative(process.cwd(), file).split(path.sep).join('/');
+  return `${relative.startsWith('../') ? '' : './'}${relative}`.replace(
+    SOURCE_EXTENSION_PATTERN,
+    '.$1js',
+  );
+}
 
 /**
  * Content of the declaration file written next to `alliage-modules.json`: it
@@ -12,9 +38,7 @@ const LOCAL_MODULE_PATTERN = /^\.{0,2}\//;
  * `getService('name')` and the parameters in the application.
  */
 export function generateModulesTypes(modules: ModulesDefinition) {
-  const packages = Object.values(modules)
-    .map(({ module }) => module)
-    .filter((module) => !LOCAL_MODULE_PATTERN.test(module));
+  const packages = Object.values(modules).map(({ module }) => importSpecifier(module));
   const list = (type: string) => packages.map((_, index) => `${type}<Module${index}>`).join(', ');
 
   return [
