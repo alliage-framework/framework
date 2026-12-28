@@ -8,6 +8,10 @@ import { ContractRouterClient } from "@orpc/contract";
 import { JsonifiedClient } from "@orpc/openapi-client";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 
+import type { RoutesOf } from "@alliage/rest-api";
+
+import type * as hello from "./src/contracts/hello.js";
+import type * as items from "./src/contracts/items.js";
 import { renamePlanet } from "./src/contracts/planets.js";
 
 describe("Main scenario", () => {
@@ -15,7 +19,10 @@ describe("Main scenario", () => {
     scenarioPath: __dirname,
   });
 
-  const webserverSandbox = new WebserverSandbox(sandbox);
+  // Typed by the contracts of the application: `request()` only accepts what they declare
+  const webserverSandbox = new WebserverSandbox<
+    RoutesOf<typeof hello & typeof items>
+  >(sandbox);
 
   beforeAll(async () => {
     try {
@@ -87,18 +94,22 @@ describe("Main scenario", () => {
     });
 
     it("should say hello in french", async () => {
-      const res = await webserverSandbox
-        .getClient()
-        .post("/api/hello/Jean?language=fr", { age: 42 });
+      const res = await webserverSandbox.request("POST /api/hello/:name", {
+        params: { name: "Jean" },
+        query: { language: "fr" },
+        body: { age: 42 },
+      });
 
       expect(res.status).toEqual(200);
       expect(res.data).toEqual({ message: "Bonjour Jean, tu as 42 ans" });
     });
 
     it("should say hello in english", async () => {
-      const res = await webserverSandbox
-        .getClient()
-        .post("/api/hello/John?language=en", { age: 26 });
+      const res = await webserverSandbox.request("POST /api/hello/:name", {
+        params: { name: "John" },
+        query: { language: "en" },
+        body: { age: 26 },
+      });
 
       expect(res.status).toEqual(200);
       expect(res.data).toEqual({ message: "Hello John, you are 26" });
@@ -247,31 +258,33 @@ describe("Main scenario", () => {
     });
 
     it("should convert what comes from the URL and only return what the contract declares", async () => {
-      const client = webserverSandbox.getClient();
+      const first = await webserverSandbox.request("GET /api/items/:id", {
+        params: { id: 1 },
+      });
+      const uppercase = await webserverSandbox.request("GET /api/items/:id", {
+        params: { id: 1 },
+        query: { uppercase: true },
+      });
 
-      expect((await client.get("/api/items/1")).data).toEqual({
-        id: 1,
-        name: "First item",
-      });
-      expect((await client.get("/api/items/1?uppercase=true")).data).toEqual({
-        id: 1,
-        name: "FIRST ITEM",
-      });
+      expect(first.data).toEqual({ id: 1, name: "First item" });
+      expect(uppercase.data).toEqual({ id: 1, name: "FIRST ITEM" });
     });
 
     it("should answer with the status code of the contract", async () => {
-      const res = await webserverSandbox
-        .getClient()
-        .post("/api/items", { name: "Second item" });
+      const res = await webserverSandbox.request("POST /api/items", {
+        body: { name: "Second item" },
+      });
 
       expect(res.status).toEqual(201);
       expect(res.data).toEqual({ id: 2, name: "Second item" });
     });
 
     it("should answer with the HTTP error thrown by the action", async () => {
-      const res = await webserverSandbox
-        .getClient()
-        .get("/api/items/2", { validateStatus: () => true });
+      const res = await webserverSandbox.request(
+        "GET /api/items/:id",
+        { params: { id: 2 } },
+        { validateStatus: () => true }
+      );
 
       expect(res.status).toEqual(404);
       expect(res.data).toEqual({ message: "Item 2 not found" });

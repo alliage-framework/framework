@@ -7,7 +7,7 @@ Tool to perform integration tests on Alliage webserver applications.
 `@alliage/webserver-sandbox` extends the [`@alliage/sandbox`](../sandbox) package to provide specialized testing capabilities for Alliage webserver applications. It allows you to:
 
 - Start and stop webserver instances in isolated sandbox environments
-- Make HTTP requests to the server
+- Make HTTP requests to the server, checked by the compiler against the routes of the application when you give them ([typed requests](#typed-requests))
 - Perform end-to-end integration tests on web applications
 - Check that a webserver adapter does what the webserver module expects from it ([adapter conformance](#adapter-conformance))
 
@@ -105,14 +105,16 @@ describe('Webserver Integration Tests', () => {
 #### Constructor
 
 ```typescript
-new WebserverSandbox(sandbox: Sandbox)
+new WebserverSandbox<Routes>(sandbox: Sandbox)
 ```
 
 | Parameter | Type    | Description                                    |
 |-----------|---------|------------------------------------------------|
 | sandbox   | Sandbox | The [Sandbox](../sandbox) instance to wrap. It must be initialized (`sandbox.init()`) before `start()` is called |
 
-`WebserverSandbox.create(sandbox)` does the same.
+`Routes` is optional: it is the type of the routes of the application, which [`request()`](#typed-requests) is checked against.
+
+`WebserverSandbox.create<Routes>(sandbox)` does the same.
 
 #### Methods
 
@@ -173,11 +175,62 @@ const putResponse = await client.put('/api/users/1', {
 const deleteResponse = await client.delete('/api/users/1');
 ```
 
+##### `request(route, input?, config?): Promise<AxiosResponse>`
+
+Sends a request to a route of the application, named by its method and its path: see [typed requests](#typed-requests).
+
 ##### `getProcess(): ChildProcess`
 
 Returns the child process the webserver runs in, to read what it writes or to send it a signal.
 
-`stop()`, `getClient()` and `getProcess()` throw an error (`Server has not been started yet.`) until `start()` has resolved.
+`stop()`, `getClient()`, `request()` and `getProcess()` throw an error (`Server has not been started yet.`) until `start()` has resolved.
+
+### Typed requests
+
+`request()` names a route as the application declares it — its method and its path, parameters included — and takes the parts of the request apart:
+
+```typescript
+const response = await webserverSandbox.request(
+  'PUT /api/users/:id',
+  {
+    params: { id: 42 },           // replaces ":id" in the path, encoded
+    query: { notify: true },      // the query string; arrays are sent as "tags[]=a&tags[]=b"
+    body: { name: 'Jane Doe' },   // sent as JSON
+  },
+  { headers: { Authorization: 'Bearer token' } }, // optional: anything else Axios accepts
+);
+```
+
+Give the sandbox the type of the routes of the application and the compiler checks every call: the route must exist, each part must have the type the route accepts, and `response.data` has the type the route answers.
+
+```typescript
+import { WebserverSandbox } from '@alliage/webserver-sandbox';
+
+type Api = {
+  'PUT /api/users/:id': {
+    params: { id: number };
+    query: { notify?: boolean };
+    body: { name: string };
+    response: { id: number; name: string };
+  };
+  'GET /api/health': { response: { status: string } };
+};
+
+const webserverSandbox = new WebserverSandbox<Api>(sandbox);
+
+await webserverSandbox.request('GET /api/health');                  // no input needed
+await webserverSandbox.request('GET /api/unknown');                 // error: not a route
+await webserverSandbox.request('PUT /api/users/:id', {
+  params: { id: 42 },
+  body: { name: 42 },                                               // error: not a string
+});
+```
+
+- A route declares the parts it has among `params`, `query`, `body` and `response` (the `Routes` type is a record of them). A part in which nothing is required can be left out of the call, and so can the whole input when no part is required.
+- **You do not have to write this type by hand** when the application declares its endpoints with [@alliage/rest-api](../rest-api#testing-typed-requests-with-the-sandbox): `RoutesOf<typeof contracts>` makes it from the contracts.
+- Without a type, `request()` accepts any route and any input, and answers `unknown` data.
+- Only the `:name` parameters of a path are replaced. For a path with a wildcard or an optional group, and for a request the types refuse on purpose — to test how the application answers an invalid one — use `getClient()`.
+- Like `getClient()`, it rejects on a `4xx` or `5xx` response unless given `validateStatus`. The data of such a response is not what the type says: the type is the one of the successful response.
 
 ## Adapter conformance
 
