@@ -115,7 +115,16 @@ secret, and a publication from anywhere else is refused.
   which npm falls back to when the exchange gives nothing: a granular
   token, short-lived, read and write on the `@alliage` scope, stored for
   that release and removed afterwards. Then give the package its trusted
-  publisher.
+  publisher. **Such a token only publishes until npm ends direct publishing
+  with tokens that bypass two-factor authentication** — announced for
+  28 February 2027: from then on, the first publication of a new package is
+  a maintainer's, by hand with their second factor, or goes through npm's
+  staged publishing.
+- **The account that sets the trusted publishers needs two-factor
+  authentication**, with a security key or a passkey added on npmjs.com (npm
+  no longer takes new authenticator apps, and `npm profile enable-2fa`
+  fails), and an interactive `npm login`: the `npm trust` commands answer
+  `403` to an account without it, and to a token that bypasses it.
 - **Setting it**, with npm 11.15 or later, logged in (`npm login`, with
   two-factor authentication), for one package:
 
