@@ -44,6 +44,26 @@ runtime value, so there is nothing to generate, build or ship.
   whose input or returned value does not match the contract. It must **not
   return the method**: typed as the constraint, the returned function is
   rejected by `tsc` (TS1270) for every method that declares fewer parameters.
+- **An action declares no return type**, and that takes a concession. A
+  decorator cannot give the method it decorates a type to infer: the compiler
+  types the body alone, before it looks at the decorator, and widens the
+  literals of what is returned (`{ kind: "rocky" }` is `{ kind: string }`, a
+  tuple an array). Checked against `ActionOutput<C>`, every action whose
+  response has an enum, a literal or a tuple needed a return type or an
+  `as const`. The decorator therefore accepts `Inferred<ActionOutput<C>>`
+  (`src/decorations.ts`): the response with its literals as their primitives
+  and its tuples as arrays. Missing properties and wrong types are still
+  compile errors; **a wrong literal value is caught by response validation**,
+  at runtime, unless the action declares
+  `Promise<ActionOutput<typeof contract>>`, which the compiler then checks
+  exactly. Asked for by the maintainer, who wants the return type to come
+  from the contract.
+- What stays out of reach for the same reason: **the type of the input**
+  (`ActionInput<typeof contract>` on the first parameter — without it the
+  parameter is an implicit `any`), and an action that only throws, inferred
+  as returning `void`: it declares `Promise<never>`. Typing both from the
+  contract would take actions that are not decorated methods (a property
+  built by a function, whose argument is contextually typed).
 - **Zod is a peer dependency** here (a plain dependency everywhere else): the
   application writes the schemas this module reads, so both must load the same
   copy.
@@ -259,9 +279,14 @@ never changed, so it is now plain source and the package builds offline.
   `src/engine/orpc/__tests__/` (coercion, error shapes, the generated
   document, and what `fromORPCContract` reads of a contract built with `oc`).
   An oRPC upgrade shows up there.
-- Unit and integration tests are **not type-checked** (Vitest and `tsx` only
-  strip types). The typing of `@Implement` is checked for real by
-  `pnpm test:dists rest`, which compiles the template with `tsc`; the
+- **What the compiler accepts and refuses for an action is pinned by
+  `src/__tests__/implement.test-d.ts`**, a
+  [type-level test](/.agents/context/project/testing.md#unit-tests) that
+  `pnpm test:unit` compiles: the returns an action writes without a type, the
+  ones still refused, the exact check of a declared return type.
+- The other unit tests and the integration tests are **not type-checked**
+  (Vitest and `tsx` only strip types). The typing of `@Implement` is also
+  checked by `pnpm test:dists rest`, which compiles the template with `tsc`; the
   `@ts-expect-error` lines of `decorations.test.ts` and the `expectTypeOf`
   ones of `from-contract.test.ts` only speak when running
   `tsc -p packages/rest-api/tsconfig.json`, after a build. That is also what

@@ -165,7 +165,7 @@ From that single declaration you get:
 
 | | |
 |---|---|
-| **Typing** | `params` and `query` are typed from the schemas, and TypeScript rejects an action that does not return what the contract promises. |
+| **Typing** | `params` and `query` are typed from the schemas, and TypeScript rejects an action that does not return what the contract promises — without the action declaring a return type. |
 | **Request validation** | An invalid request is answered with a `400` and the list of errors, before your action runs. |
 | **Response validation** | What your action returns is checked, and stripped of anything the contract does not declare. |
 | **Documentation** | An OpenAPI document and an interactive page, served at `/api/specs`. |

@@ -86,7 +86,10 @@ export const updateItem = defineContract({
     name: z.string(),
     quantity: z.number().default(1),
   }),
+  // An enum and a tuple: the action returns them without declaring its return type
   response: z.object({
+    outcome: z.enum(["updated", "unchanged"]),
+    version: z.tuple([z.number(), z.string()]),
     received: z.unknown(),
   }),
 });

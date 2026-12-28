@@ -327,8 +327,30 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
               "application/json": {
                 "schema": {
                   "properties": {
+                    "outcome": {
+                      "enum": [
+                        "updated",
+                        "unchanged",
+                      ],
+                      "type": "string",
+                    },
                     "received": {},
+                    "version": {
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                        },
+                        {
+                          "type": "string",
+                        },
+                      ],
+                      "type": "array",
+                    },
                   },
+                  "required": [
+                    "outcome",
+                    "version",
+                  ],
                   "type": "object",
                 },
               },
@@ -858,8 +880,30 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
               "application/json": {
                 "schema": {
                   "properties": {
+                    "outcome": {
+                      "enum": [
+                        "updated",
+                        "unchanged",
+                      ],
+                      "type": "string",
+                    },
                     "received": {},
+                    "version": {
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                        },
+                        {
+                          "type": "string",
+                        },
+                      ],
+                      "type": "array",
+                    },
                   },
+                  "required": [
+                    "outcome",
+                    "version",
+                  ],
                   "type": "object",
                 },
               },

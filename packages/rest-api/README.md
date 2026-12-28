@@ -114,7 +114,12 @@ export default class GreetController extends AbstractController {
 
 - The first argument of the action is its **input**: the `params`, the `query` and the `body` of the request, validated and typed by the contract. Annotate it with `ActionInput<typeof contract>`.
 - The request and the response of `@alliage/webserver` come next (`(input, request, response)`), for what a contract does not describe: headers, cookies…
-- The **returned value** becomes the body of the response. TypeScript refuses an action that does not return what its contract declares.
+- The **returned value** becomes the body of the response. **An action declares no return type**: the contract is what its returned value is checked against. TypeScript refuses an action that forgets a property of the response, or gives one the wrong type.
+
+Two things to know about that check:
+
+- **The values of an enum or of a literal are checked when the response is validated, not by the compiler.** Once returned, `{ kind: "rocky" }` is a `string` to TypeScript, whatever the contract allows, and the decorator accepts it as such — otherwise every such action would need a return type or an `as const`. To have the compiler check them too, declare the return type: `Promise<ActionOutput<typeof contract>>`.
+- **An action that only throws declares `Promise<never>`**: TypeScript infers that it returns nothing, which is not the response of its contract.
 
 That is all: the endpoint is routed, validated and documented.
 

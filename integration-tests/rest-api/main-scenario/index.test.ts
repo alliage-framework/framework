@@ -464,6 +464,8 @@ describe("Main scenario", () => {
 
       // No "query" in the contract, no "color" in its body, and a default for "quantity"
       expect(res.data).toEqual({
+        outcome: "updated",
+        version: [2, "second"],
         received: {
           params: { id: 7 },
           body: { name: "Seventh item", quantity: 1 },
