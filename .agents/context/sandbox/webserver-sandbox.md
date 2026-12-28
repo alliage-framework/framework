@@ -1,6 +1,6 @@
 ---
 name: sandbox-webserver-sandbox
-description: 'WebserverSandbox: starts the web process of a sandboxed app on a free port, knows it is ready when the port accepts connections, exposes an HTTP client; the errors of a server that does not start. The adapter conformance cases: what they pin and how they are built.'
+description: 'WebserverSandbox: starts the web process of a sandboxed app on a free port, knows it is ready when the port accepts connections, exposes an HTTP client and requests typed by the routes of the application; the errors of a server that does not start. The adapter conformance cases: what they pin and how they are built.'
 ---
 
 # Webserver sandbox
@@ -67,6 +67,55 @@ Two details matter in assertions:
 - the server sees the client as a loopback address whose form (`::1`,
   `127.0.0.1`, `::ffff:127.0.0.1`) depends on how the machine resolves
   `localhost`. Do not assert on one of them.
+
+## Typed requests
+
+`request(route, input?, config?)` is the client with types. The class takes
+the routes of the application as a type parameter, `WebserverSandbox<R>`:
+
+```ts
+type Api = {
+  'PUT /api/users/:id': {
+    params: { id: number }; query: { notify?: boolean };
+    body: { name: string }; response: { id: number };
+  };
+};
+const res = await new WebserverSandbox<Api>(sandbox).request(
+  'PUT /api/users/:id', { params: { id: 42 }, body: { name: 'Jane' } });
+```
+
+- **The key is `METHOD path`** because the types are all the sandbox gets:
+  the string of the call is also what the request is made of at runtime
+  (split on the space, `:name` replaced by the encoded parameter, `query`
+  given to axios as `params`, `body` as `data`). Keys by contract name would
+  need the contracts as values.
+- **`Routes` is this package's own type** (a record of `Route`: `params`,
+  `query`, `body`, `response`, all optional). The sandbox knows nothing of
+  `rest-api`, which is above it; `rest-api` exports
+  [`RoutesOf`](/.agents/context/web/rest-api.md#typed-tests), which produces a
+  type of that shape without importing it. Any other way to declare routes can
+  do the same.
+- A part in which nothing is required is optional, and the input itself when
+  no part is required. A route **without any part takes no input**: its input
+  type would be `{}`, which accepts any object, so it is `undefined` instead.
+- The default of `R` is `Routes`: an untyped sandbox accepts any route, and
+  existing code is unaffected. `getClient()` stays the door for what the types
+  refuse on purpose (an invalid request under test) and for the paths
+  `request()` cannot build.
+- `ponytail:` only `:name` is replaced in the path. Wildcards and optional
+  groups would need `compile()` of path-to-regexp, a dependency for a case no
+  test here has.
+- The response type is the successful one, whatever the status: with
+  `validateStatus`, an error response has that type too. Typing responses by
+  status would need the routes to carry their errors.
+- The types are checked by the `@ts-expect-error` and `expectTypeOf` lines of
+  the unit test, which only speak under
+  `tsc -p packages/webserver-sandbox/tsconfig.json` (Vitest strips types), and
+  for real by the `rest-api` integration scenario under
+  `tsc -p packages/rest-api/tsconfig.json`.
+- In the unit test, `nock.cleanAll()` runs after each test: a scope declared
+  with a regular expression for the host otherwise keeps taking the requests
+  of the tests that follow.
 
 ## Adapter conformance cases
 

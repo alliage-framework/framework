@@ -6,6 +6,7 @@ This module turns Alliage Webserver controllers into a REST API. Each endpoint i
 
 - Contract-first endpoints: one declaration, written with [Zod](https://zod.dev) schemas, drives the routing, the validation and the documentation.
 - Type-safe controllers: an action receives the validated input of its contract and must return what the contract declares.
+- Typed integration tests: the contracts type the requests of [@alliage/webserver-sandbox](../webserver-sandbox), so that a test cannot send what an endpoint does not accept.
 - Contracts shared with a frontend: a contract written with [oRPC](https://orpc.dev), in a package that knows nothing of Alliage, is implemented like any other.
 - Built-in validation for path parameters, query strings, request bodies and response bodies.
 - OpenAPI specification and Swagger UI generated from the contracts.
@@ -275,6 +276,39 @@ A contract that cannot be converted faithfully is refused with an error naming i
 The `deprecated` and `spec` options of the route are ignored. As the result is a plain object, the options oRPC has no word for are added with a spread: `{ ...fromORPCContract(greetContract), validateOutput: false }`.
 
 **The body of an error is the payload given to `createHttpError`**, as for any contract, and not the envelope of oRPC (`{ defined, code, status, message, data }`). An oRPC client therefore gets an error with the right `status`, and the payload in `error.data.body`; give its link a `customErrorResponseBodyDecoder` to turn the payload into the typed errors of the contract.
+
+## Testing: typed requests with the sandbox
+
+[@alliage/webserver-sandbox](../webserver-sandbox#typed-requests) runs your application for a test and sends it real requests. Its `request()` method can be checked by the compiler against the routes of the application, and `RoutesOf` makes the type of those routes from your contracts:
+
+```typescript
+import type { RoutesOf } from "@alliage/rest-api";
+import { Sandbox } from "@alliage/sandbox";
+import { WebserverSandbox } from "@alliage/webserver-sandbox";
+
+import type * as contracts from "../../src/contracts/greet.js";
+
+const sandbox = new Sandbox({ scenarioPath: __dirname });
+const webserverSandbox = new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox);
+
+it("should greet in french", async () => {
+  const res = await webserverSandbox.request("POST /api/greet/:name", {
+    params: { name: "Jean" },
+    query: { language: "fr" },
+    body: { age: 42 },
+  });
+
+  // `res.data` is typed by the `response` schema of the contract
+  expect(res.data.message).toEqual("Bonjour Jean, vous avez 42 ans.");
+});
+```
+
+- `RoutesOf` takes the type of a module exporting contracts; what it exports besides contracts is ignored. For contracts spread over several files, combine them: `RoutesOf<typeof users & typeof items>`.
+- A route is named `METHOD path`, exactly as its contract declares them. The compiler refuses a route no contract declares, a missing or mistyped parameter, query or body, and knows the type of the response.
+- What a test sends is what the schemas **accept** (a property with a `.default()` is optional), and what it receives what the `response` schema returns.
+- `import type` matters: the contracts are only needed as types, and the test does not have to load them.
+- To test how the application answers an **invalid** request, which the compiler refuses by design, use `getClient()` of the sandbox.
+- A contract made with `fromORPCContract` has no route in this type: the types of oRPC do not carry its path. Call it with a client made from the oRPC contract instead, pointed at `webserverSandbox.getClient().defaults.baseURL`.
 
 ## Understanding and customizing your OpenAPI schema
 

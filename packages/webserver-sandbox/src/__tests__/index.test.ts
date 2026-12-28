@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, expectTypeOf, afterEach, vi } from 'vitest';
 import { EventEmitter, once } from 'events';
 import net, { AddressInfo } from 'net';
 
@@ -62,6 +62,8 @@ function startSandbox(options?: Parameters<WebserverSandbox['start']>[0], listen
 describe('webserver-sandbox', () => {
   afterEach(() => {
     servers.splice(0).forEach((server) => server.close());
+    // A scope matching any port would otherwise take the requests of the next tests
+    nock.cleanAll();
   });
 
   describe('WebserverSandbox', () => {
@@ -205,6 +207,115 @@ describe('webserver-sandbox', () => {
 
         expect(() => webserverSandbox.getClient()).toThrowError('Server has not been started yet.');
       });
+    });
+
+    describe('#request', () => {
+      type Api = {
+        'PUT /api/users/:id/posts/:slug': {
+          params: { id: number; slug: string };
+          query: { notify?: boolean; tags?: string[] };
+          body: { title: string };
+          response: { id: number };
+        };
+        'GET /api/health': { response: { status: string } };
+        // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+        'DELETE /api/users': {};
+      };
+
+      async function startTypedSandbox() {
+        const port = await getPort();
+        const { promise, webserverSandbox } = startSandbox({ port }, 0);
+        await promise;
+
+        return {
+          webserverSandbox: webserverSandbox as WebserverSandbox<Api>,
+          server: nock(`http://localhost:${port}`),
+        };
+      }
+
+      it('should send the parameters, the query string and the body to the route', async () => {
+        const { webserverSandbox, server } = await startTypedSandbox();
+        let path: string | undefined;
+        server
+          .put(/.*/, { title: 'Hello' })
+          .matchHeader('x-token', 'secret')
+          .reply(201, (uri) => {
+            path = uri;
+            return { id: 1 };
+          });
+
+        const res = await webserverSandbox.request(
+          'PUT /api/users/:id/posts/:slug',
+          {
+            params: { id: 42, slug: 'a/b' },
+            query: { notify: true, tags: ['x', 'y'] },
+            body: { title: 'Hello' },
+          },
+          { headers: { 'x-token': 'secret' } },
+        );
+
+        server.done();
+        // The parameters are encoded, the query string written as the REST API module reads it
+        expect(path).toEqual('/api/users/42/posts/a%2Fb?notify=true&tags%5B%5D=x&tags%5B%5D=y');
+        expect(res.status).toEqual(201);
+        expect(res.data).toEqual({ id: 1 });
+        expectTypeOf(res.data).toEqualTypeOf<{ id: number }>();
+      });
+
+      it('should not need an input for a route that requires none', async () => {
+        const { webserverSandbox, server } = await startTypedSandbox();
+        server.get('/api/health').reply(200, { status: 'ok' });
+
+        const res = await webserverSandbox.request('GET /api/health');
+
+        server.done();
+        expect(res.data).toEqual({ status: 'ok' });
+        expectTypeOf(res.data).toEqualTypeOf<{ status: string }>();
+      });
+
+      it('should accept any route when the sandbox is given none', async () => {
+        const { webserverSandbox, server } = await startTypedSandbox();
+        server.post('/anything/1', { some: 'body' }).reply(200, 'OK');
+
+        const res = await (webserverSandbox as WebserverSandbox).request('POST /anything/:id', {
+          params: { id: 1 },
+          body: { some: 'body' },
+        });
+
+        server.done();
+        expect(res.data).toEqual('OK');
+        expectTypeOf(res.data).toBeUnknown();
+      });
+
+      it('should throw an error if the sandbox is not started yet', () => {
+        const { webserverSandbox } = createSandbox();
+
+        expect(() => webserverSandbox.request('GET /')).toThrow('Server has not been started yet.');
+      });
+
+      // Never called: what the compiler must refuse (`tsc -p packages/webserver-sandbox`)
+      void ((webserverSandbox: WebserverSandbox<Api>) => [
+        // @ts-expect-error a route the application does not have
+        webserverSandbox.request('GET /api/unknown'),
+        // @ts-expect-error parameters and a body are required
+        webserverSandbox.request('PUT /api/users/:id/posts/:slug'),
+        webserverSandbox.request('PUT /api/users/:id/posts/:slug', {
+          // @ts-expect-error a parameter is missing
+          params: { id: 42 },
+          body: { title: 'Hello' },
+        }),
+        webserverSandbox.request('PUT /api/users/:id/posts/:slug', {
+          params: { id: 42, slug: 'a' },
+          // @ts-expect-error not the type of the body
+          body: { title: 42 },
+        }),
+        // @ts-expect-error a part the route does not have
+        webserverSandbox.request('GET /api/health', { body: {} }),
+        // Nothing is known of a response the route does not describe
+        webserverSandbox
+          .request('DELETE /api/users')
+          .then((res) => expectTypeOf(res.data).toBeUnknown()),
+      ]);
     });
 
     describe('#getProcess', () => {

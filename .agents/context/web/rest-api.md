@@ -1,6 +1,6 @@
 ---
 name: web-rest-api
-description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, contracts converted from oRPC ones with fromORPCContract, the schema of the base specs.'
+description: 'The rest-api module: contracts declared with Zod and implemented by controller actions, request/response validation around the adapter events, the OpenAPI schema and Swagger UI, oRPC kept behind the RestEngine interface, contracts converted from oRPC ones with fromORPCContract, RoutesOf typing the requests of the webserver sandbox, the schema of the base specs.'
 ---
 
 # REST API
@@ -31,7 +31,10 @@ runtime value, so there is nothing to generate, build or ship.
 ## Contracts and actions
 
 - `src/contract.ts` — `defineContract` returns what it receives; it only
-  exists for type inference. A `Contract` is a plain object: route (`method`,
+  exists for type inference. Its type parameter is `const`, so that the
+  `method` and the `path` keep their literal types: without it the path is
+  `string`, and [`RoutesOf`](#typed-tests) has nothing to name a route with.
+  A `Contract` is a plain object: route (`method`,
   `path` in the webserver's syntax), Zod schemas (`params`, `query`, `body`,
   `response`), `status`, `errors` by status code, the OpenAPI operation fields,
   and the `validateInput` / `validateOutput` switches.
@@ -203,6 +206,29 @@ the events, the engine) knows where it came from.
   (`OpenAPILink`, hence the `@orpc/client` dev dependency) — so the lint rule
   spares `integration-tests/` as well.
 
+## Typed tests
+
+`RoutesOf<T>` (`src/contract.ts`) is a type only: from the type of a module
+exporting contracts (`typeof contracts`, `typeof a & typeof b`), a record
+keyed by `METHOD path` of what a client sends (`z.input` of `params`, `query`,
+`body`) and receives (`z.output` of `response`). It is the shape
+[`WebserverSandbox<R>`](/.agents/context/sandbox/webserver-sandbox.md#typed-requests)
+takes to check `request()`.
+
+- **It does not import the sandbox's `Routes`**: the sandbox is a test helper,
+  not a dependency of this module (a `devDependency` only). The two types
+  agree structurally, and the integration scenario is where a disagreement
+  shows.
+- A part without a schema has no key, which is what makes the sandbox refuse
+  it in a call.
+- What is not a contract in `T` is skipped (a schema exported next to the
+  contracts), and so is a contract whose `path` is `string`: its key would be
+  a pattern matching every route. That is the case of the contracts of
+  `fromORPCContract` — oRPC's types do not carry the path — which are called
+  with an oRPC client instead, as the scenario does.
+- It only works with contracts **imported as types** in a test
+  (`import type * as contracts`): nothing has to be loaded.
+
 ## The schema of the base specs
 
 `src/config/openapi-specs.ts` validates `rest-api-openapi-specs.yaml` with a
@@ -226,8 +252,11 @@ never changed, so it is now plain source and the package builds offline.
   `pnpm test:dists rest`, which compiles the template with `tsc`; the
   `@ts-expect-error` lines of `decorations.test.ts` and the `expectTypeOf`
   ones of `from-contract.test.ts` only speak when running
-  `tsc -p packages/rest-api/tsconfig.json` (which also reports the scenario's
-  imports of `@alliage/rest-api` as unresolved: only the sandbox links it).
+  `tsc -p packages/rest-api/tsconfig.json`, after a build. That is also what
+  checks `RoutesOf` (`contract.test.ts`) and the typed requests of the
+  integration scenario. `tsconfig.json` maps `@alliage/rest-api` to `dist`
+  for that: the scenario imports the module by its name, which only its
+  sandbox links.
 - This package uses double quotes; match it
   ([formatting](/.agents/context/project/conventions.md#formatting)).
 

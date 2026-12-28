@@ -144,6 +144,21 @@ it("should answer", async () => {
 
 The requests are real HTTP requests to a real server.
 
+:::tip[Requests checked by the compiler]
+
+When the application declares its endpoints as [contracts](./web.md#rest-apis-contracts), the sandbox can be typed with them: `new WebserverSandbox<RoutesOf<typeof contracts>>(sandbox)`. Its `request()` method then only accepts the routes the contracts declare, with the parameters, the query and the body they accept, and knows the type of the response:
+
+```typescript
+const res = await webserverSandbox.request("GET /api/hello/:name", {
+  params: { name: "Jean" },
+  query: { lang: "fr" },
+});
+```
+
+The [README of `@alliage/rest-api`](https://github.com/alliage-framework/framework/tree/beta/packages/rest-api#testing-typed-requests-with-the-sandbox) shows the whole test.
+
+:::
+
 ## How much of each?
 
 A rule of thumb that fits the way Alliage applications are structured:

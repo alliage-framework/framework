@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'timers/promises';
 
 import { CommandOptions, Sandbox } from '@alliage/sandbox';
 import getPort from 'get-port';
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 
 interface WebserverOptions {
   isSecure?: boolean;
@@ -13,6 +13,34 @@ interface WebserverOptions {
   environment?: string;
   timeout?: number;
 }
+
+/**
+ * What a route accepts and what it answers
+ */
+export interface Route {
+  params?: unknown;
+  query?: unknown;
+  body?: unknown;
+  response?: unknown;
+}
+
+/**
+ * The routes of an application, by method and path (`GET /api/users/:id`): what `request()` is
+ * typed with
+ */
+export type Routes = Record<string, Route>;
+
+type Nothing = Record<never, never>;
+
+// The parts of the request of a route; one that requires nothing can be left out
+type Input<R, P = Omit<R, 'response'>> = {
+  [K in keyof P as Nothing extends P[K] ? never : K]: P[K];
+} & { [K in keyof P as Nothing extends P[K] ? K : never]?: P[K] };
+
+type RequestArguments<R, I = Input<R>> = Nothing extends I
+  ? // An empty object type accepts anything: a route without any part takes no input
+    [input?: keyof I extends never ? undefined : I, config?: AxiosRequestConfig]
+  : [input: I, config?: AxiosRequestConfig];
 
 export class TimeoutExceededError extends Error {
   constructor(public stdout: string, public stderr: string) {
@@ -43,7 +71,7 @@ function canConnect(port: number) {
   });
 }
 
-export class WebserverSandbox {
+export class WebserverSandbox<R extends Routes = Routes> {
   private sandbox: Sandbox;
 
   private command: ReturnType<Sandbox['run']> | undefined;
@@ -120,6 +148,33 @@ export class WebserverSandbox {
     return this.client!;
   }
 
+  /**
+   * Sends a request to a route of the application, checked against the routes the sandbox is
+   * typed with
+   * @param route Method and path of the route: `GET /api/users/:id`
+   * @param input Parameters of the path, query string and body of the request
+   * @param config What else axios accepts: `headers`, `validateStatus`...
+   */
+  request<K extends keyof R & string>(
+    route: K,
+    ...[input, config]: RequestArguments<R[K]>
+  ): Promise<AxiosResponse<R[K]['response']>> {
+    const [method, path] = route.split(' ');
+    const { params = {}, query, body } = (input ?? {}) as Route & {
+      params?: Record<string, unknown>;
+    };
+
+    return this.getClient().request({
+      ...config,
+      method,
+      // ponytail: only the ":name" parameters. A wildcard or an optional group of the path
+      // needs `compile()` of path-to-regexp; until then, such a route goes through getClient()
+      url: path.replace(/:(\w+)/g, (_, name) => encodeURIComponent(String(params[name]))),
+      params: query,
+      data: body,
+    });
+  }
+
   getProcess() {
     this.throwIfNotStarted();
     return this.command!.process;
@@ -132,8 +187,8 @@ export class WebserverSandbox {
     return promise;
   }
 
-  static create(sandbox: Sandbox) {
-    return new WebserverSandbox(sandbox);
+  static create<R extends Routes = Routes>(sandbox: Sandbox) {
+    return new WebserverSandbox<R>(sandbox);
   }
 }
 
