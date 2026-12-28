@@ -20,6 +20,11 @@ What every adapter has in common:
 - **Its tests need the broker.** Unit tests mock the client and only check
   what the adapter asks of it; the conformance cases and a two-process
   scenario run against a real one, reached through an environment variable.
+  The scenario is where what is the adapter's own is asserted: its events (a
+  listener changes what the queue, the worker, the stream or the consumer is
+  created with, and the test asks the broker), its configuration, its native
+  doors, where a rejected job is kept, and — for the brokers anything can
+  publish to — messages the application did not send.
   The suite fails at once, saying what to start, when nothing answers: a
   suite that skipped would be green without having tested anything.
 

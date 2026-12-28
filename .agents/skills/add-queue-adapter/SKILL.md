@@ -63,7 +63,11 @@ package needs. Copy from `packages/queue-bullmq`.
 7. **A scenario** with two processes — one sends, `queue:work` processes —
    copied from `packages/queue-bullmq/integration-tests/main-scenario`: the
    installation, jobs waiting in the broker, retries, a native option, a
-   graceful stop. Give each run keys of its own (a prefix): the broker of the
+   graceful stop, where a rejected job is kept and with what, and each event
+   of the adapter through a listener that changes what it carries — asserted
+   by asking the broker, from the test. When anything can publish to the
+   broker, also a message the application did not send, and one that cannot
+   be a job. Give each run keys of its own (a prefix): the broker of the
    tests is shared and is not emptied.
 8. **CI.** Add the broker as a service of the `test` job in
    `.github/workflows/ci.yml`, with its environment variable

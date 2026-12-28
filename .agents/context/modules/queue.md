@@ -194,7 +194,18 @@ the data of a job.
 - `packages/queue/integration-tests`: installation, a process that sends and
   works on jobs of a definition and jobs nothing describes (routing, data
   refused when sent and when received, retries, rejection, logs), an adapter that is a
-  service of the application, an undeclared queue, an unknown adapter.
+  service of the application, an undeclared queue, an unknown adapter. Its
+  scenario has two queues on purpose: `emails`, whose jobs no listener
+  touches, and `reports`, left to the defaults of the configuration, on
+  which `QueueEventsListener` uses every writable event (the `reports`
+  process). That is where the seven events, a listener that throws, a job no
+  method takes and the rejected jobs of the memory adapter are asserted;
+  `queue:work` is run alone for its arguments and its stop.
+- **A service with a `queue(name)` dependency on an undeclared queue is not
+  a failed process**: the error is thrown while the services are built,
+  before the process manager runs anything, and reaches the terminal as an
+  uncaught one. A `@Process` of an undeclared queue fails later, when the
+  worker starts, and stops the process (`Process stopping`).
 
 ## Related
 

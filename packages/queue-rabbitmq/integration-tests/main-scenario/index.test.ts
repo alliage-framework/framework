@@ -3,7 +3,7 @@ import { Sandbox } from '@alliage/sandbox';
 import { connect } from 'amqplib';
 import { describe, beforeAll, afterAll, it, expect } from 'vitest';
 
-import { execute } from '../../../../integration-tests/helpers.js';
+import { execute, traces } from '../../../../integration-tests/helpers.js';
 import { AMQP_URL, assertRabbitMQIsReachable } from '../rabbitmq.js';
 
 describe('Main scenario', () => {
@@ -25,17 +25,29 @@ describe('Main scenario', () => {
   /**
    * Starts the worker and gives what it writes, and how to stop it as an orchestrator does
    */
-  function work() {
-    const { process: child } = sandbox.run(['queue:work', '--env=development'], { env });
+  function work(extraEnv: Record<string, string> = {}) {
+    const { process: child } = sandbox.run(['queue:work', '--env=development'], {
+      env: { ...env, ...extraEnv },
+    });
     let stdout = '';
+    let stderr = '';
     child.stdout!.on('data', (chunk) => {
       stdout += chunk;
+    });
+    child.stderr!.on('data', (chunk) => {
+      stderr += chunk;
     });
     const closed = new Promise<number | null>((resolve) => {
       child.on('close', () => resolve(child.exitCode));
     });
     return {
       lines: () => stdout.trim().split('\n'),
+      // What the worker logged, when it was started with a level
+      records: () =>
+        stderr
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line)),
       waitFor: async (text: string) => {
         while (!stdout.includes(text)) {
           await new Promise((resolve) => {
@@ -155,5 +167,104 @@ describe('Main scenario', () => {
     expect(message.properties.headers).toEqual(
       expect.objectContaining({ 'x-attempt': 3, 'x-error': 'Mail server unreachable' }),
     );
+  });
+
+  it('should declare its queue with the options the listeners leave', async () => {
+    const { stdout } = await execute(sandbox, 'run', ['send', 'retried', '--env=development'], {
+      ...env,
+      APP_TRACE: '1',
+    });
+
+    // What the adapter declares a queue with, once for the connection
+    expect(traces(stdout)).toEqual(['PRE_ASSERT emails {"durable":true}']);
+    // RabbitMQ only accepts a queue declared again the way it was declared first
+    await withChannel((channel) =>
+      channel.assertQueue('emails', { durable: true, arguments: { 'x-max-priority': 5 } }),
+    );
+  });
+
+  it('should keep the options of amqplib of a job through its retry', async () => {
+    const worker = work();
+    await worker.waitFor('[processed] welcome ringo #2');
+    await worker.stop();
+
+    expect(worker.lines()).toContain('[processed] welcome ringo #2 correlation=order-7');
+  });
+
+  it('should process the messages something else published, and set aside those that cannot be jobs', async () => {
+    const connection = await connect(AMQP_URL);
+    try {
+      const channel = await connection.createConfirmChannel();
+      await channel.purgeQueue('emails.failed');
+      const publish = (body: string, options: Parameters<typeof channel.sendToQueue>[2] = {}) =>
+        channel.sendToQueue('emails', Buffer.from(body), options);
+      // Plain AMQP: no id, no attempt. The name of a definition, so validated like its jobs
+      publish(JSON.stringify({ to: 'partner' }), { type: 'welcome' });
+      publish(JSON.stringify({ to: 42 }), { type: 'welcome' });
+      // Without a name: for the method that names no job
+      publish(JSON.stringify({ event: 'signup' }));
+      publish('<welcome to="nobody"/>', { type: 'welcome', messageId: 'not-json' });
+      await channel.waitForConfirms();
+    } finally {
+      await connection.close();
+    }
+
+    const worker = work({ LOG_LEVEL: 'error' });
+    await worker.waitFor('[processed] welcome partner #1');
+    await worker.waitFor('[other] "" {"event":"signup"} #1');
+    const failed = await withChannel(async (channel) => {
+      const messages: Array<{ body: string; error: unknown }> = [];
+      while (messages.length < 2) {
+        const message = await channel.get('emails.failed', { noAck: true });
+        if (message) {
+          messages.push({
+            body: message.content.toString(),
+            error: message.properties.headers?.['x-error'],
+          });
+        } else {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 50);
+          });
+        }
+      }
+      return messages;
+    });
+    await worker.stop();
+
+    expect(failed.sort((a, b) => (a.body < b.body ? -1 : 1))).toEqual([
+      // Never given to a processor: there is nothing to give
+      { body: '<welcome to="nobody"/>', error: 'The body of the message is not JSON' },
+      {
+        body: '{"to":42}',
+        error:
+          'Invalid data for the "welcome" job of the queue "emails": to: Invalid input: expected string, received number',
+      },
+    ]);
+    expect(worker.records().filter(({ scope }) => scope === 'queue-rabbitmq')).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        message: 'RabbitMQ message rejected: its body is not JSON',
+        queue: 'emails',
+        jobId: 'not-json',
+      }),
+    ]);
+  });
+
+  it('should fail the first job at once when the broker cannot be reached', async () => {
+    const { stdout, stderr, exitCode } = await execute(sandbox, 'run', ['send', '--env=development'], {
+      // Nothing listens there
+      AMQP_URL: 'amqp://guest:guest@127.0.0.1:1',
+      LOG_LEVEL: 'error',
+    });
+    const [stopping] = stderr
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter(({ message }) => message === 'Process stopping');
+
+    // It did not wait for a broker to appear
+    expect(stopping.error.message).toContain('ECONNREFUSED');
+    expect(stdout).toEqual('');
+    expect(exitCode).toBe(1);
   });
 });

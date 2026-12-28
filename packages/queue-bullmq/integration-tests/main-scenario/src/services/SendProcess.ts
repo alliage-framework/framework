@@ -32,6 +32,10 @@ export default class SendProcess extends AbstractProcess {
       await this.emails.send(welcome, { to: 'slow', duration: 800 });
       return true;
     }
+    if (args.get('kind') === 'broken') {
+      await this.emails.send(welcome, { to: 'nobody', failures: 9 });
+      return true;
+    }
 
     await this.emails.send(welcome, { to: 'jane' });
     await this.emails.send(welcome, { to: 'john', failures: 1 });

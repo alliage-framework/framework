@@ -77,8 +77,11 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
      it runs; then wait for its `close` event, and send signals to the pid
      the application writes
      ([traps](/.agents/context/project/testing.md#integration-tests)).
-   - To assert on an order, make the scenario write it: the `trace()` helper
-     of `integration-tests/core/application-scenario` and `traces()`.
+   - To assert on an order or on events, make the scenario write it: a
+     `trace()` helper (`src/trace.ts`, as in
+     `integration-tests/core/application-scenario`) called by a listener, and
+     `traces()` to read the lines
+     ([how](/.agents/context/project/testing.md#integration-tests)).
    - A defect the scenario runs into is fixed or listed, never pinned by an
      assertion
      ([why](/.agents/context/project/testing.md#what-they-deliberately-do-not-assert)).

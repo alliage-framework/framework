@@ -12,7 +12,9 @@ export default class RecordingAdapter extends MemoryQueueAdapter {
   }
 
   send(queue: string, job: JobPayload, options: AdapterSendOptions) {
-    process.stdout.write(`[adapter] ${queue} ${job.name} delay=${options.delay}\n`);
+    // The options of the broker, when the job has some
+    const native = options.native === undefined ? '' : ` native=${JSON.stringify(options.native)}`;
+    process.stdout.write(`[adapter] ${queue} ${job.name} delay=${options.delay}${native}\n`);
     return super.send(queue, job, options);
   }
 }

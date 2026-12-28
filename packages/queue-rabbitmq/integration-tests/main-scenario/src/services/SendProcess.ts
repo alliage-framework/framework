@@ -37,6 +37,13 @@ export default class SendProcess extends AbstractProcess {
       return true;
     }
 
+    if (args.get('kind') === 'retried') {
+      // The options of amqplib a job is sent with are still there at its second attempt
+      const native: RabbitMQSendOptions = { correlationId: 'order-7' };
+      await this.emails.send(welcome, { to: 'ringo', failures: 1 }, { native });
+      return true;
+    }
+
     await this.emails.send(welcome, { to: 'jane' });
     await this.emails.send(welcome, { to: 'john', failures: 1 });
     // An option of amqplib, which the queue module knows nothing of

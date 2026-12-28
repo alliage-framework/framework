@@ -11,6 +11,7 @@
     "@alliage/config-loader",
     "@alliage/logger",
     "@alliage/service-loader",
+    "@alliage/events-listener-loader",
     "@alliage/process-manager"
   ]
 }

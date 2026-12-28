@@ -1,11 +1,11 @@
 import { randomUUID } from 'crypto';
 import fs from 'fs';
 import { Sandbox } from '@alliage/sandbox';
-import { jetstreamManager } from '@nats-io/jetstream';
-import { connect } from '@nats-io/transport-node';
+import { jetstream, jetstreamManager } from '@nats-io/jetstream';
+import { connect, headers } from '@nats-io/transport-node';
 import { describe, beforeAll, afterAll, it, expect } from 'vitest';
 
-import { execute } from '../../../../integration-tests/helpers.js';
+import { execute, traces } from '../../../../integration-tests/helpers.js';
 import { NATS_URL, assertNatsIsReachable } from '../nats.js';
 
 describe('Main scenario', () => {
@@ -31,17 +31,29 @@ describe('Main scenario', () => {
   /**
    * Starts the worker and gives what it writes, and how to stop it as an orchestrator does
    */
-  function work() {
-    const { process: child } = sandbox.run(['queue:work', '--env=development'], { env });
+  function work(extraEnv: Record<string, string> = {}) {
+    const { process: child } = sandbox.run(['queue:work', '--env=development'], {
+      env: { ...env, ...extraEnv },
+    });
     let stdout = '';
+    let stderr = '';
     child.stdout!.on('data', (chunk) => {
       stdout += chunk;
+    });
+    child.stderr!.on('data', (chunk) => {
+      stderr += chunk;
     });
     const closed = new Promise<number | null>((resolve) => {
       child.on('close', () => resolve(child.exitCode));
     });
     return {
       lines: () => stdout.trim().split('\n'),
+      // What the worker logged, when it was started with a level
+      records: () =>
+        stderr
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line)),
       waitFor: async (text: string) => {
         while (!stdout.includes(text)) {
           await new Promise((resolve) => {
@@ -104,7 +116,7 @@ describe('Main scenario', () => {
 
     fs.writeFileSync(
       `${sandbox.getPath()}/config/queue-nats.yaml`,
-      `servers: "$(NATS_URL)"\nstream: ${stream}\nsubjectPrefix: ${subjectPrefix}\n`,
+      `servers: "$(NATS_URL)"\nstream: ${stream}\nsubjectPrefix: ${subjectPrefix}\nackWait: 5000\n`,
     );
   });
 
@@ -164,5 +176,124 @@ describe('Main scenario', () => {
     expect(message.header.get('Job-Name')).toEqual('welcome');
     expect(message.header.get('Job-Attempt')).toEqual('3');
     expect(message.header.get('Job-Error')).toEqual('Mail server unreachable');
+  });
+
+  it('should create its stream and its consumers with what the listeners leave, and the stream only once', async () => {
+    const { stdout } = await execute(sandbox, 'run', ['send', 'retried', '--env=development'], {
+      ...env,
+      APP_TRACE: '1',
+    });
+    const worker = work({ APP_TRACE: '1' });
+    await worker.waitFor('[processed] welcome ringo #2');
+    await worker.stop();
+    const { streamConfig, consumerConfig } = await withManager(async (manager) => ({
+      streamConfig: (await manager.streams.info(stream)).config,
+      consumerConfig: (await manager.consumers.info(stream, 'emails')).config,
+    }));
+
+    // The stream exists since the first job was sent: it is used as it is
+    expect(traces(stdout)).toEqual([]);
+    expect(traces(worker.lines().join('\n'))).toEqual(['CONSUMER PRE_CREATE emails durable=emails']);
+    expect(streamConfig).toEqual(
+      expect.objectContaining({
+        description: 'The jobs of the scenario',
+        retention: 'workqueue',
+        subjects: [`${subjectPrefix}.>`],
+      }),
+    );
+    expect(consumerConfig).toEqual(
+      expect.objectContaining({
+        description: 'The workers of emails',
+        filter_subject: `${subjectPrefix}.emails`,
+        // The "ackWait" of the configuration, in nanoseconds
+        ack_wait: 5000 * 1e6,
+      }),
+    );
+    // The header the job was sent with followed it to its second attempt
+    expect(worker.lines()).toContain('[processed] welcome ringo #2 tenant=globex');
+  });
+
+  it('should process the messages something else published, and set aside those that cannot be jobs', async () => {
+    // What failed before this test stays on its subject: only what comes after is looked at
+    const { last_seq: before } = await withManager(
+      async (manager) => (await manager.streams.info(stream)).state,
+    );
+    // The application itself, with the connection and the subject the adapter gives
+    await execute(sandbox, 'run', ['send', 'plain', '--env=development'], env);
+    const connection = await connect({ servers: NATS_URL });
+    try {
+      const client = jetstream(connection);
+      const publish = (payload: string, jobHeaders: Record<string, string>) => {
+        const messageHeaders = headers();
+        Object.entries(jobHeaders).forEach(([name, value]) => messageHeaders.set(name, value));
+        return client.publish(`${subjectPrefix}.emails`, payload, { headers: messageHeaders });
+      };
+      // No id, no attempt. The name of a definition, so validated like its jobs
+      await publish(JSON.stringify({ to: 'partner' }), { 'Job-Name': 'welcome' });
+      await publish(JSON.stringify({ to: 42 }), { 'Job-Name': 'welcome' });
+      await publish('<welcome to="nobody"/>', { 'Job-Name': 'welcome', 'Job-Id': 'not-json' });
+    } finally {
+      await connection.close();
+    }
+
+    const worker = work({ LOG_LEVEL: 'error' });
+    await worker.waitFor('[processed] welcome partner #1');
+    // Without a name: for the method that names no job
+    await worker.waitFor('[other] "" {"event":"signup"} #1');
+    const failed = await withManager(async (manager) => {
+      const messages: Array<{ payload: string; error: string }> = [];
+      let seq = before + 1;
+      while (messages.length < 2) {
+        const message = await manager.streams
+          .getMessage(stream, { seq, next_by_subj: `${subjectPrefix}.emails.failed` })
+          .catch(() => null);
+        if (message) {
+          messages.push({ payload: message.string(), error: message.header.get('Job-Error') });
+          seq = message.seq + 1;
+        } else {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 50);
+          });
+        }
+      }
+      return messages;
+    });
+    await worker.stop();
+
+    expect(failed.sort((a, b) => (a.payload < b.payload ? -1 : 1))).toEqual([
+      // Never given to a processor: there is nothing to give
+      { payload: '<welcome to="nobody"/>', error: 'The payload of the message is not JSON' },
+      {
+        payload: '{"to":42}',
+        error:
+          'Invalid data for the "welcome" job of the queue "emails": to: Invalid input: expected string, received number',
+      },
+    ]);
+    expect(worker.records().filter(({ scope }) => scope === 'queue-nats')).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        message: 'NATS message rejected: its payload is not JSON',
+        queue: 'emails',
+        jobId: 'not-json',
+      }),
+    ]);
+  });
+
+  it('should fail the first job at once when no server can be reached', async () => {
+    const { stdout, stderr, exitCode } = await execute(sandbox, 'run', ['send', '--env=development'], {
+      // Nothing listens there
+      NATS_URL: 'nats://127.0.0.1:1',
+      LOG_LEVEL: 'error',
+    });
+    const [stopping] = stderr
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter(({ message }) => message === 'Process stopping');
+
+    // It did not wait for a server to appear
+    expect(stopping.error.message).toEqual('connection refused');
+    expect(stdout).toEqual('');
+    expect(exitCode).toBe(1);
   });
 });
