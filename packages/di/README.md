@@ -591,7 +591,10 @@ Things to know:
 
 - **The file must be part of your TypeScript project.** The `tsconfig.json` copied by `@alliage/typescript` includes it; in an older project add `"alliage-modules.d.ts"` to `include`. Without it, no service name compiles.
 - **Inside a module the registry is empty** (it only holds `service_container`): a module does not know which other modules an application registers. Refer to a service by its class there: `instanceOf(EventManager)`, `getInstanceOf(EventManager)`.
-- **The services of your application are not in the registry.** Inject them by class (`instanceOf(MessageFactory)`). To use one by name anyway, declare it yourself in any source file:
+- **The services of your application are in the registry too**, through a second generated file. In the development environment, `@alliage/service-loader` writes `alliage-services.d.ts` next to your services (in `src`), with the name and the class of each `@Service`: `service('message_factory')` and `getService('message_factory')` are checked and typed like the names of the modules. Restart the application (which `--watch` does by itself) or build it after adding a service, and commit the file ([details](../service-loader#typed-names-for-your-services)).
+- **Parameter names follow the same rules.** The configuration of every installed module is in the `ParameterRegistry` (`parameter('webserver.port')`), and a name that is not is a compile error. The content of `config/parameters.yaml` is free-form, so every `parameters.…` path compiles; [describe it](../parameters-loader#typing-your-parameters) to get its types. A parameter you set yourself with `setParameter()` is declared like a service, in `interface ParameterRegistry`.
+- **A module of your application, registered by a path, is in `alliage-modules.d.ts` like the others** once `alliage-scripts install` has rewritten the file. One rule comes with it: in its own `provides`, such a module gives its dependencies by class (`instanceOf(EventManager)`) or by definition (`parameter(config)`), never by name. A name there makes the registry depend on itself: TypeScript reports `TS7022` on `provides`, and no service name of the project compiles until it is fixed.
+- What a module registers imperatively in `registerServices()` is not in the generated files. To use such a service by name, declare it yourself in any source file:
 
   ```ts
   declare module '@alliage/di' {
@@ -600,8 +603,6 @@ Things to know:
     }
   }
   ```
-- **Parameter names follow the same rules.** The configuration of every installed module is in the `ParameterRegistry` (`parameter('webserver.port')`), and a name that is not is a compile error. The content of `config/parameters.yaml` is free-form, so every `parameters.…` path compiles; [describe it](../parameters-loader#typing-your-parameters) to get its types. A parameter you set yourself with `setParameter()` is declared like a service, in `interface ParameterRegistry`.
-- A module registered by a local path, and what a module registers imperatively in `registerServices()`, are not in the generated file.
 - The registry is the same for every environment: a service of a development-only module is accepted in code that runs in production.
 
 ### Typed parameters

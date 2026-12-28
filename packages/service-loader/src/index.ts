@@ -14,6 +14,7 @@ import {
 
 import { config as moduleConfig } from './config.js';
 import { findServiceFiles, ServiceCompiler } from './compiler.js';
+import { writeServicesTypes } from './types.js';
 import { ServiceDecoratorTarget } from './decorators/index.js';
 import { extractServiceDefinition } from './decorators/extractors/index.js';
 import {
@@ -102,6 +103,7 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
           ]),
         );
     const filesCount = modules.length;
+    const registered: [name: string, file: string][] = [];
 
     await Promise.all(
       modules.map(async ([file, module]) => {
@@ -126,6 +128,7 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
 
         serviceContainer.registerService(name, ctor, deps as Dependency[]);
         servicesCount += 1;
+        registered.push([name, file]);
         log.debug('Service registered', { name, file });
 
         await eventManager.emit(
@@ -138,6 +141,11 @@ export default class ServiceLoaderModule extends AbstractLifeCycleAwareModule {
         );
       }),
     );
+
+    // What types the names of these services in the application, kept up to date while developing
+    if (event.getEnv() === 'development') {
+      await writeServicesTypes(basePath, registered);
+    }
 
     await eventManager.emit(new ServiceLoaderAfterAllEvent({ basePath, paths, exclude }));
 

@@ -116,7 +116,7 @@ All of them come from `@alliage/di`.
 
 Which one to use?
 
-- For **your own services**, use `instanceOf`. The class is the reference, and renaming it is safe.
+- For **your own services**, use `instanceOf`. The class is the reference, and renaming it is safe. `service("main_process")` works as well: the names of your services are checked and autocompleted too, from `src/alliage-services.d.ts`, a file the service loader writes each time the application starts in development. Commit it like `alliage-modules.d.ts`.
 - For a **service provided by a module**, `instanceOf(EventManager)` and `service("event_manager")` both work. The service names of the modules you installed are checked and autocompleted, thanks to the generated `alliage-modules.d.ts`.
 - `derived` is for the rare case where a shared service must give each service something of its own. The four others inject what every service shares.
 - `allInstancesOf` deserves its own section.

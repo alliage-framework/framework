@@ -18,6 +18,7 @@ my-app/
     services.yaml
     webserver.yaml …
   src/                   # TypeScript sources: services, processes, controllers
+    alliage-services.d.ts # the types of the names of these services, generated in development
   dist/                  # compiled output, what production runs
     config/              # the configuration compiled by the build, when it has the `config` task
     alliage-services.mjs # the list of the services compiled by the build, when it has the `services` task

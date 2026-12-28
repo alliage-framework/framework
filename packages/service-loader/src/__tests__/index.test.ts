@@ -229,7 +229,7 @@ describe('service-loader', () => {
             cwd: path.resolve('src'),
             absolute: true,
             nodir: true,
-            ignore: ['overriden/**/__tests__/**', 'alliage-services.mjs'],
+            ignore: ['overriden/**/__tests__/**', 'alliage-services.*'],
           }
         );
 
@@ -352,7 +352,7 @@ describe('service-loader', () => {
             cwd: path.resolve('src'),
             absolute: true,
             nodir: true,
-            ignore: ['alliage-services.mjs'],
+            ignore: ['alliage-services.*'],
           }
         );
 
@@ -449,6 +449,29 @@ describe('service-loader', () => {
 
           expect(globSpy).toHaveBeenCalledTimes(1);
           expect(beforeOneHandler).not.toHaveBeenCalled();
+        });
+
+        it('should write the types of the services it found in the development environment', async () => {
+          globSpy.mockResolvedValueOnce([
+            `${basePath}/services/alpha.mjs`,
+            `${basePath}/services/helpers.mjs`,
+          ]);
+
+          await init('development');
+
+          // The class a file exports by default, under the name of its service
+          expect(await fs.readFile(`${basePath}/alliage-services.d.ts`, 'utf8')).toContain(
+            '  interface ServiceRegistry {\n    "alpha": InstanceType<typeof import("./services/alpha.mjs").default>;\n  }\n',
+          );
+        });
+
+        it('should not write the types outside of the development environment', async () => {
+          await fs.rm(`${basePath}/alliage-services.mjs`);
+          globSpy.mockResolvedValueOnce([`${basePath}/services/alpha.mjs`]);
+
+          await init('production');
+
+          await expect(fs.access(`${basePath}/alliage-services.d.ts`)).rejects.toThrow();
         });
 
         it('should search the directory when nothing was compiled', async () => {

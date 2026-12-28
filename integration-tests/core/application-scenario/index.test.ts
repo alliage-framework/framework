@@ -246,6 +246,25 @@ describe('Application scenario', () => {
       );
     });
 
+    it('should write the types of the services next to them, in development only', async () => {
+      fs.rmSync(`${sandbox.getPath()}/src/alliage-services.d.ts`, { force: true });
+
+      await inspect();
+      expect(exists('src/alliage-services.d.ts')).toBe(false);
+
+      await inspect(['--env=development']);
+      const types = readFile('src/alliage-services.d.ts');
+      // The class each file exports, under the name of its service
+      expect(types).toContain(
+        '    "alpha_plugin": InstanceType<typeof import("./services/plugins/AlphaPlugin.js").default>;\n',
+      );
+      expect(types).toContain(
+        '    "inspect_process": InstanceType<typeof import("./services/processes/InspectProcess.js").default>;\n',
+      );
+      // A service of a module is typed from the module, not from here
+      expect(types).not.toContain('"greeter"');
+    });
+
     it('should not import the files matching the "exclude" patterns', async () => {
       await replaceFile('config/services.yaml', "basePath: 'src'\npaths:\n  - 'services/**/*'\n", async () => {
         const { stdout, stderr } = await run(['inspect']);
