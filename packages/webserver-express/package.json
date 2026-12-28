@@ -1,6 +1,6 @@
 {
   "name": "@alliage/webserver-express",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "description": "Express adapter module for Alliage Webserver",
   "type": "module",
   "publishConfig": {

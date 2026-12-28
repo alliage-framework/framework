@@ -1,6 +1,6 @@
 {
   "name": "@alliage/create-app-cli",
-  "version": "1.0.0-beta.3",
+  "version": "1.0.0-beta.4",
   "description": "CLI to create Alliage applications",
   "repository": {
     "type": "git",
