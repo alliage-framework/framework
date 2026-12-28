@@ -70,7 +70,7 @@ Reasons and mechanics: [workspace](/.agents/context/architecture/workspace.md).
 
 `.prettierrc`: single quotes, 100 columns, trailing commas, semicolons. There
 is **no format check in CI**, and not every package follows it:
-`packages/rest-api` (its integration scenario included) and the templates of
+`packages/rest-api` (and its integration suite, `integration-tests/rest-api`) and the templates of
 `dists/` use double quotes. Format the files you create or substantially
 rewrite; in an existing file match what is there and do not reformat the rest —
 it buries the change in the diff.
@@ -83,7 +83,7 @@ One `eslint.config.js` at the root. Test files (`**/__tests__/**`,
 and `web` repositories never linted their tests. Not linted at all: `dists/`
 and `website/`. Unused variables are allowed
 when prefixed with `_`. In `packages/rest-api`, importing `@orpc/*` is an error
-outside `src/engine/orpc/` and the integration scenario
+outside `src/engine/orpc/`
 ([why](/.agents/context/web/rest-api.md#orpc-stays-behind-an-interface)).
 
 ## Tests sit next to the code

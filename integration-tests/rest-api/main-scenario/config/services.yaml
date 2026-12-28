@@ -1,3 +1,4 @@
 basePath: 'src'
 paths:
   - 'controllers/**/*'
+  - 'listeners/**/*'

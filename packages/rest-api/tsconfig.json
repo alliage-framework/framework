@@ -3,10 +3,8 @@
   "compilerOptions": {
     "rootDir": ".",
     "noEmit": true,
-    "types": ["node", "vitest/globals"],
-    // The scenario imports the module by its name, which only its sandbox links
-    "paths": { "@alliage/rest-api": ["./dist/index.d.ts"] }
+    "types": ["node", "vitest/globals"]
   },
-  "include": ["src/**/*.ts", "integration-tests/**/*.ts", "vitest.config.ts"],
+  "include": ["src/**/*.ts", "vitest.config.ts"],
   "exclude": ["dist", "**/.alliage-sandboxes/**"]
 }

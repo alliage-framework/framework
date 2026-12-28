@@ -26,7 +26,8 @@ Read first: [sandbox](/.agents/context/sandbox/sandbox.md),
    | the framework or core modules at run or build time | `integration-tests/core`, `application-scenario` |
    | `webserver` / `webserver-express` | `integration-tests/web` |
    | a module acting on the requests of the web server (`guard`, `throttler`, `response-cache`) | `integration-tests/web`, `request-modules-scenario` |
-   | `rest-api`, `typescript`, `cache`, `queue` or a queue adapter alone | the package's own `integration-tests/` |
+   | `rest-api` | `integration-tests/rest-api` |
+   | `typescript`, `cache`, `queue` or a queue adapter alone | the package's own `integration-tests/` |
    | another single package | create `packages/<name>/integration-tests/`, copying the layout and `vitest.config.ts` of `packages/typescript/integration-tests`, and add a `test:integration` script to the package |
 
 2. **Extend a scenario or add one.** Prefer adding a case to an existing
@@ -104,5 +105,5 @@ pnpm lint && pnpm docs:check
 ```
 
 Run through pnpm or Nx only: a bare `vitest` does not have `tsx` on its `PATH`.
-The Nx project names of the two root suites are `integration-tests-core` and
-`integration-tests-web`.
+The Nx project names of the three root suites are `integration-tests-core`,
+`integration-tests-web` and `integration-tests-rest-api`.

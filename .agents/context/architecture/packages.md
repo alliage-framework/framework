@@ -36,7 +36,7 @@ packages/
   response-cache/         # answers GET requests with the response an action gave before
   sandbox/                # test helper: runs a real app in a temporary directory
   create-app-cli/         # `create-alliage-app`: scaffolds an app from dists/
-integration-tests/        # suites spanning several modules (private packages)
+integration-tests/        # suites spanning several modules, and the one of rest-api (private packages)
 dists/                    # application templates; NOT in the workspace
 website/                  # Docusaurus documentation website
 scripts/                  # repository tooling (check-docs, test-dists)

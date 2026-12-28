@@ -93,6 +93,66 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  integration-tests/rest-api:
+    devDependencies:
+      '@alliage/config-loader':
+        specifier: workspace:^
+        version: link:../../packages/config-loader
+      '@alliage/di':
+        specifier: workspace:^
+        version: link:../../packages/di
+      '@alliage/events-listener-loader':
+        specifier: workspace:^
+        version: link:../../packages/events-listener-loader
+      '@alliage/framework':
+        specifier: workspace:^
+        version: link:../../packages/framework
+      '@alliage/lifecycle':
+        specifier: workspace:^
+        version: link:../../packages/lifecycle
+      '@alliage/logger':
+        specifier: workspace:^
+        version: link:../../packages/logger
+      '@alliage/module-installer':
+        specifier: workspace:^
+        version: link:../../packages/module-installer
+      '@alliage/process-manager':
+        specifier: workspace:^
+        version: link:../../packages/process-manager
+      '@alliage/rest-api':
+        specifier: workspace:^
+        version: link:../../packages/rest-api
+      '@alliage/sandbox':
+        specifier: workspace:^
+        version: link:../../packages/sandbox
+      '@alliage/service-loader':
+        specifier: workspace:^
+        version: link:../../packages/service-loader
+      '@alliage/webserver':
+        specifier: workspace:^
+        version: link:../../packages/webserver
+      '@alliage/webserver-express':
+        specifier: workspace:^
+        version: link:../../packages/webserver-express
+      '@alliage/webserver-sandbox':
+        specifier: workspace:^
+        version: link:../../packages/webserver-sandbox
+      '@orpc/client':
+        specifier: 1.17.4
+        version: 1.17.4
+      '@orpc/contract':
+        specifier: 1.17.4
+        version: 1.17.4
+      '@orpc/openapi-client':
+        specifier: 1.17.4
+        version: 1.17.4
+      express:
+        specifier: ^5.1.0
+        version: 5.3.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   integration-tests/web:
     devDependencies:
       '@alliage/cache':
@@ -686,39 +746,18 @@ importers:
       '@alliage/process-manager':
         specifier: workspace:^
         version: link:../process-manager
-      '@alliage/sandbox':
-        specifier: workspace:^
-        version: link:../sandbox
-      '@alliage/service-loader':
-        specifier: workspace:^
-        version: link:../service-loader
       '@alliage/webserver':
         specifier: workspace:^
         version: link:../webserver
-      '@alliage/webserver-express':
-        specifier: workspace:^
-        version: link:../webserver-express
-      '@alliage/webserver-sandbox':
-        specifier: workspace:^
-        version: link:../webserver-sandbox
-      '@orpc/client':
-        specifier: 1.17.4
-        version: 1.17.4
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9
       '@types/swagger-ui-dist':
         specifier: ^3.30.5
         version: 3.30.6
-      express:
-        specifier: ^5.1.0
-        version: 5.3.0
       js-yaml:
         specifier: ^4.1.0
         version: 4.3.3
-      tsx:
-        specifier: ^4.19.4
-        version: 4.23.16
       typescript:
         specifier: ^5.8.3
         version: 5.9.3

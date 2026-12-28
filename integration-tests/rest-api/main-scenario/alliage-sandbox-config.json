@@ -4,11 +4,8 @@
     "<scenarioRoot>/src",
     "<scenarioRoot>/config",
     "<scenarioRoot>/tsconfig.json",
-    "<projectRoot>/package.json"
+    "<scenarioRoot>/package.json"
   ],
-  "linkModules": {
-    "@alliage/rest-api": "<projectRoot>"
-  },
   "alliageModules": [
     "@alliage/module-installer",
     "@alliage/lifecycle",
@@ -16,9 +13,9 @@
     "@alliage/config-loader",
     "@alliage/logger",
     "@alliage/service-loader",
+    "@alliage/events-listener-loader",
     "@alliage/process-manager",
     "@alliage/webserver",
-    "@alliage/webserver-express",
-    "@alliage/rest-api"
+    "@alliage/webserver-express"
   ]
 }

@@ -198,10 +198,11 @@ the events, the engine) knows where it came from.
   function.
 - `instanceof z.ZodType` holds across copies of Zod 4 (it checks traits, not
   the prototype), so the shared package may have its own copy of Zod too.
-- The integration scenario imports `@orpc/*` — it plays the application and
-  its frontend, calling the action with a client made from the same contract
-  (`OpenAPILink`, hence the `@orpc/client` dev dependency) — so the lint rule
-  spares `integration-tests/` as well.
+- The integration scenario (`integration-tests/rest-api`) imports `@orpc/*`
+  — it plays the application and its frontend, calling the action with a
+  client made from the same contract (`OpenAPILink`, hence its `@orpc/client`
+  dev dependency). It is outside the package, so the lint rule does not
+  concern it.
 
 ## Typed tests
 
@@ -226,9 +227,10 @@ new WebserverSandbox(sandbox, routesOf(contracts))
   at runtime anyway: a type utility alone meant giving them twice
   (`WebserverSandbox<RoutesOf<typeof c>>(sandbox, c)`).
 - **It does not import the sandbox's types**: the sandbox is a test helper,
-  not a dependency of this module (a `devDependency` only). The two shapes
-  agree structurally, `'~route'` included, and the integration scenario is
-  where a disagreement shows.
+  not a dependency of this module, not even a `devDependency` now that the
+  integration suite is outside the package. The two shapes agree
+  structurally, `'~route'` included, and the integration scenario is where a
+  disagreement shows.
 - A part without a schema has no key, which is what makes the sandbox refuse
   it in a call. What is not a contract in `T` is left out of the type (a
   schema exported next to the contracts), not of the value.
@@ -263,12 +265,24 @@ never changed, so it is now plain source and the package builds offline.
   `@ts-expect-error` lines of `decorations.test.ts` and the `expectTypeOf`
   ones of `from-contract.test.ts` only speak when running
   `tsc -p packages/rest-api/tsconfig.json`, after a build. That is also what
-  checks `routesOf` (`contract.test.ts`) and the typed requests of the
-  integration scenario. `tsconfig.json` maps `@alliage/rest-api` to `dist`
-  for that, and `integration-tests/vitest.config.ts` has the same alias for
-  the test itself, which imports the contracts of the scenario to give them
-  to the sandbox: they import the module by its name, which only the sandbox
-  links.
+  checks `routesOf` (`contract.test.ts`). The typed requests of the
+  integration scenario are checked by `tsc -p integration-tests/rest-api`,
+  after a build too: the suite depends on the module, so its test and the
+  contracts of its scenario import it by its name like an application does.
+  Its `tsconfig.json` maps `@alliage/sandbox` to the copy of the suite for
+  `integration-tests/helpers.ts`, which sits outside every package.
+- **The integration suite is `integration-tests/rest-api`**
+  ([why not in the package](/.agents/context/project/testing.md#integration-tests)).
+  Its scenario installs the module for real, then adds its CORS rules to the
+  default file. A describe that needs another configuration writes it and
+  starts a server of its own; `RestApiEventsListener` traces the ten events
+  and uses the writable ones on a route of its own (`/api/stock`, tagged
+  `internal`: an error of the application answered with a `503`, and a
+  contract left out of the documentation).
+- **Without request validation, nothing is converted either**: an action
+  gets `params.id` as the string of the URL. The scenario's `getItem`
+  answers `404` for `/api/items/1` in that configuration, which is the
+  module doing what it says.
 - This package uses double quotes; match it
   ([formatting](/.agents/context/project/conventions.md#formatting)).
 

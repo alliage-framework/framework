@@ -128,7 +128,7 @@ new WebserverSandbox<{ getHealth: { response: { status: string } } }>(sandbox, {
   the unit test, which only speak under
   `tsc -p packages/webserver-sandbox/tsconfig.json` (Vitest strips types), and
   for real by the `rest-api` integration scenario under
-  `tsc -p packages/rest-api/tsconfig.json`.
+  `tsc -p integration-tests/rest-api`.
 - In the unit test, `nock.cleanAll()` runs after each test: a scope declared
   with a regular expression for the host otherwise keeps taking the requests
   of the tests that follow.

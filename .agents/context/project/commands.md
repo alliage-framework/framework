@@ -35,7 +35,7 @@ What each tier covers and needs: [testing](/.agents/context/project/testing.md).
 pnpm nx build @alliage/webserver               # it and what it depends on
 pnpm --filter @alliage/webserver test:unit     # or: pnpm vitest run --project webserver
 pnpm vitest run packages/di/src/__tests__/index.test.ts
-pnpm nx test:integration @alliage/rest-api     # builds first
+pnpm nx test:integration @alliage/queue        # builds first; a root suite: integration-tests-rest-api
 pnpm nx graph                                  # dependency graph
 ```
 
