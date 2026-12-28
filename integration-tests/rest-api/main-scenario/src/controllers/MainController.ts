@@ -4,6 +4,7 @@ import { Service } from "@alliage/service-loader";
 
 import { sayHello } from "../contracts/hello.js";
 
+// The other way to write an action: a method, which declares its input, and the decorator
 @Service("main_controller")
 export default class MainController extends AbstractController {
   @Implement(sayHello)

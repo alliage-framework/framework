@@ -6,7 +6,7 @@ import { AbstractController, Get } from "@alliage/webserver";
 
 import { Config as OpenApiSpecs } from "../../config/openapi-specs.js";
 import { defineContract } from "../../contract.js";
-import { Implement } from "../../decorations.js";
+import { Implement, implement } from "../../decorations.js";
 import {
   RestAPIPostGenerateSchemaEvent,
   RestAPIPreGenerateSchemaEvent,
@@ -40,11 +40,11 @@ describe("service/schema-generator", () => {
       }
     }
 
+    // An action given to `implement`: a function without a name, held by a property
     class HelloController extends AbstractController {
-      @Implement(sayHello)
-      sayHello() {
+      sayHello = implement(this, sayHello, () => {
         // empty
-      }
+      });
     }
 
     const CONTRACTS = [

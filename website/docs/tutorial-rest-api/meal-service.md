@@ -120,7 +120,7 @@ Now inject the meal service into your controller:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
-import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
+import { createHttpError, implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -134,8 +134,7 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  @Implement(getMealPairing)
-  async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+  getMealPairing = implement(this, getMealPairing, async ({ query }) => {
     const { ingredient } = query;
 
     // Use the meal service to fetch real data
@@ -152,7 +151,7 @@ export default class MealPairingController extends AbstractController {
       meal: meal.name,
       cocktail: "Mojito", // Still hardcoded for now
     };
-  }
+  });
 }
 ```
 

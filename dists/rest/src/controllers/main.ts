@@ -1,4 +1,4 @@
-import { ActionInput, Implement } from "@alliage/rest-api";
+import { implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -15,12 +15,11 @@ const translations = {
 
 @Service("main_controller")
 export default class MainController extends AbstractController {
-  @Implement(sayHello)
-  async main({ params, query }: ActionInput<typeof sayHello>) {
+  main = implement(this, sayHello, async ({ params, query }) => {
     const { lang = "en" } = query;
 
     return {
       message: translations[lang].message(params.name),
     };
-  }
+  });
 }

@@ -50,7 +50,7 @@ export const getMealPairing = defineContract({
 Create a new controller that implements this contract:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
-import { ActionInput, Implement } from "@alliage/rest-api";
+import { implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -58,15 +58,14 @@ import { getMealPairing } from "../contracts/meal-pairing.js";
 
 @Service("meal_pairing_controller")
 export default class MealPairingController extends AbstractController {
-  @Implement(getMealPairing)
-  async getMealPairing({ query }: ActionInput<typeof getMealPairing>) {
+  getMealPairing = implement(this, getMealPairing, async ({ query }) => {
     // `query.ingredient` is available and validated, but for now we'll return static data
     // Real meal data integration comes in the next section
     return {
       meal: "Pizza",
       cocktail: "Mojito",
     };
-  }
+  });
 }
 ```
 
@@ -122,18 +121,18 @@ This decorator registers the controller in Alliage's dependency injection contai
 ### Contract implementation
 
 ```typescript
-@Implement(getMealPairing)
+getMealPairing = implement(this, getMealPairing, async ({ query }) => { /* ... */ });
 ```
 
-This decorator makes the method the **implementation** of the contract: requests matching the route of the contract are handled by it. There is no route to repeat here — it lives in the contract.
+`implement` makes a function the **implementation** of the contract, as a property of the controller: requests matching the route of the contract are handled by it. It is given the controller (`this`), the contract and the function. There is no route to repeat here — it lives in the contract.
 
 ### Type-safe request handling
 
 ```typescript
-async getMealPairing({ query }: ActionInput<typeof getMealPairing>)
+async ({ query }) => { /* ... */ }
 ```
 
-The method receives the **input** declared by the contract: an object with the `params`, the `query` and the `body` of the request, already validated. `ActionInput<typeof getMealPairing>` gives it its type, so `query.ingredient` is known to be a `string`.
+The function receives the **input** declared by the contract: an object with the `params`, the `query` and the `body` of the request, already validated. Its type comes from the contract, without you writing it: `query.ingredient` is known to be a `string`.
 
 ### Checked return value
 

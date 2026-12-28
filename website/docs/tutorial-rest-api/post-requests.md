@@ -69,7 +69,7 @@ The controller reads the ingredient from the `body` of its input:
 
 ```typescript title="src/controllers/meal-pairing.controller.ts"
 import { instanceOf } from "@alliage/di";
-import { ActionInput, createHttpError, Implement } from "@alliage/rest-api";
+import { createHttpError, implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -82,8 +82,7 @@ export default class MealPairingController extends AbstractController {
     super();
   }
 
-  @Implement(getMealPairing)
-  async getMealPairing({ body }: ActionInput<typeof getMealPairing>) {
+  getMealPairing = implement(this, getMealPairing, async ({ body }) => {
     // Extract from request body instead of URL parameters
     const { ingredient } = body;
 
@@ -100,7 +99,7 @@ export default class MealPairingController extends AbstractController {
       meal: mealPairing.meal,
       cocktail: mealPairing.cocktail,
     };
-  }
+  });
 }
 ```
 
@@ -126,11 +125,11 @@ body: z.object({
 ### Data extraction
 ```typescript
 // Before: URL parameters
-async getMealPairing({ params }: ActionInput<typeof getMealPairing>) {
+getMealPairing = implement(this, getMealPairing, async ({ params }) => {
   const { ingredient } = params;
 
 // After: Request body
-async getMealPairing({ body }: ActionInput<typeof getMealPairing>) {
+getMealPairing = implement(this, getMealPairing, async ({ body }) => {
   const { ingredient } = body;
 ```
 

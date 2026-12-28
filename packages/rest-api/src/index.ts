@@ -255,7 +255,7 @@ export default class AlliageRestAPIModule extends AbstractLifeCycleAwareModule {
 // Exported for `alliage-config-schemas`, which generates the JSON Schemas of the files from them
 export { mainConfig, openapiSpecsConfig };
 export * from "./contract.js";
-export { Implement } from "./decorations.js";
+export { Implement, implement } from "./decorations.js";
 export * from "./engine/interface.js";
 export { fromORPCContract } from "./engine/orpc/from-contract.js";
 export * from "./events.js";

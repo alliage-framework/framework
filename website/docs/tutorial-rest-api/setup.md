@@ -93,7 +93,7 @@ export const sayHello = defineContract({
 Controllers implement the contracts. Here's what the generated sample controller looks like:
 
 ```typescript title="src/controllers/main.ts"
-import { ActionInput, Implement } from "@alliage/rest-api";
+import { implement } from "@alliage/rest-api";
 import { Service } from "@alliage/service-loader";
 import { AbstractController } from "@alliage/webserver";
 
@@ -101,14 +101,13 @@ import { sayHello } from "../contracts/hello.js";
 
 @Service("main_controller")
 export default class MainController extends AbstractController {
-  @Implement(sayHello)
-  async main({ params, query }: ActionInput<typeof sayHello>) {
+  main = implement(this, sayHello, async ({ params, query }) => {
     const { lang = "en" } = query;
 
     return {
       message: translations[lang].message(params.name),
     };
-  }
+  });
 }
 ```
 
@@ -116,9 +115,9 @@ export default class MainController extends AbstractController {
 
 - **Controller Class**: Extends `AbstractController`
 - **Service Registration**: `@Service("main_controller")` registers the controller in the DI container
-- **Contract Implementation**: `@Implement(sayHello)` makes the method answer the route of the contract
-- **Type-Safe Input**: `ActionInput<typeof sayHello>` gives the method the validated `params`, `query` and `body` of the request, typed from the contract
-- **Checked Return Value**: the method must return what the `response` of the contract declares (automatically serialized to JSON)
+- **Contract Implementation**: `implement(this, sayHello, ...)` makes a function answer the route of the contract, as a property of the controller
+- **Type-Safe Input**: the function receives the validated `params`, `query` and `body` of the request, typed from the contract without you declaring anything
+- **Checked Return Value**: the function must return what the `response` of the contract declares (automatically serialized to JSON)
 
 ### Configuration system
 
