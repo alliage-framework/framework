@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "vitest/globals"],
+    // The types of oRPC reference an optional peer dependency that is not installed
+    "skipLibCheck": true,
+    // The helpers shared by the suites sit outside every package: what they import is
+    // resolved from this one
+    "paths": { "@alliage/sandbox": ["./node_modules/@alliage/sandbox/dist/index.d.ts"] }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["**/.alliage-sandboxes/**"]
+}

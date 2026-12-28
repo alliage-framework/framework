@@ -193,6 +193,31 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
       },
     },
     "/api/items/{id}": {
+      "delete": {
+        "description": "The item is gone for good.",
+        "operationId": "removeItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "description": "The item was deleted.",
+          },
+        },
+        "summary": "Deletes an item",
+        "tags": [
+          "items",
+        ],
+      },
       "get": {
         "operationId": "getItem",
         "parameters": [
@@ -259,6 +284,58 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
           },
         },
         "summary": "Gets an item",
+      },
+      "patch": {
+        "operationId": "patchItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "type": "string",
+                  },
+                  "quantity": {
+                    "default": 1,
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "name",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "received": {},
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success response",
+          },
+        },
       },
       "put": {
         "operationId": "replaceItem",
@@ -427,6 +504,7 @@ exports[`Main scenario > Rest API > should provide a OpenAPI spec 1`] = `
       },
     },
   },
+  "x-documented-contracts": 10,
 }
 `;
 
@@ -646,6 +724,31 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
       },
     },
     "/api/items/{id}": {
+      "delete": {
+        "description": "The item is gone for good.",
+        "operationId": "removeItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "description": "The item was deleted.",
+          },
+        },
+        "summary": "Deletes an item",
+        "tags": [
+          "items",
+        ],
+      },
       "get": {
         "operationId": "getItem",
         "parameters": [
@@ -712,6 +815,58 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
           },
         },
         "summary": "Gets an item",
+      },
+      "patch": {
+        "operationId": "patchItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "type": "string",
+                  },
+                  "quantity": {
+                    "default": 1,
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "name",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "received": {},
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success response",
+          },
+        },
       },
       "put": {
         "operationId": "replaceItem",
@@ -880,5 +1035,6 @@ exports[`Main scenario > Schema generation > should generate the schema 1`] = `
       },
     },
   },
+  "x-documented-contracts": 10,
 }
 `;

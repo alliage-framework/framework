@@ -74,3 +74,44 @@ export const getFailingItem = defineContract({
   path: "/api/failing-item",
   response: item,
 });
+
+// Only what the contract declares reaches the action, with the defaults of its schemas
+export const updateItem = defineContract({
+  method: "PATCH",
+  path: "/api/items/:id",
+  params: z.object({
+    id: z.number().int(),
+  }),
+  body: z.object({
+    name: z.string(),
+    quantity: z.number().default(1),
+  }),
+  response: z.object({
+    received: z.unknown(),
+  }),
+});
+
+// No response: the status of the contract and nothing else, and everything the OpenAPI
+// operation can be given
+export const deleteItem = defineContract({
+  method: "DELETE",
+  path: "/api/items/:id",
+  status: 204,
+  summary: "Deletes an item",
+  description: "The item is gone for good.",
+  tags: ["items"],
+  operationId: "removeItem",
+  responseDescription: "The item was deleted.",
+  params: z.object({
+    id: z.number().int(),
+  }),
+});
+
+// Not for the documentation: a listener leaves the contracts with this tag out of it. Its
+// action throws an error only a listener knows how to answer
+export const getStock = defineContract({
+  method: "GET",
+  path: "/api/stock",
+  tags: ["internal"],
+  response: z.object({ items: z.number() }),
+});
