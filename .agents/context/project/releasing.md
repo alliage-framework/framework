@@ -77,6 +77,16 @@ default). It runs the whole CI, then:
    per package with the same tag.
 2. `nx release publish --tag=<beta|latest>` — `pnpm publish` for each package.
 
+- **`--skip-publish` is the only answer the first command is given**: it
+  answers "no" to the question about publishing, which is the only one
+  `nx release` asks. The workflow also passed `--yes` at first; Nx refuses
+  the two together (`The --yes and --skip-publish options are mutually
+  exclusive`) and stops before doing anything, dry run included — which is
+  how the first run of the workflow failed. Nothing of that step can be
+  checked without running it: preview the exact command locally
+  (`pnpm nx release prerelease --preid=beta --skip-publish --dry-run`, then
+  `pnpm nx release publish --tag=beta --dry-run`) after any change to it.
+
 From `beta` the versions get the `beta` pre-release id and the `beta` npm
 dist-tag; from `main`, `latest`. Any other branch is refused.
 
