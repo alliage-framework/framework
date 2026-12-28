@@ -78,8 +78,9 @@ service container and event manager — no kernel is started.
   ([the stale-dist trap](/.agents/context/project/commands.md#the-stale-dist-trap)).
 - `packages/webserver` aliases its own name to `src/index.ts` in its Vitest
   config, because some of its tests import `@alliage/webserver`.
-- None of the `packages/rest-api` tests is type-checked: the typing of its
-  decorator is verified by the `rest` template
+- The `packages/rest-api` tests are not type-checked, but for
+  `implement.test-d.ts`: the typing of its decorator is pinned there, and
+  verified once more by the `rest` template
   ([rest-api](/.agents/context/web/rest-api.md#tests)).
 - `packages/create-app-cli` tests create a real temporary git repository.
 - **Type-level tests** are `*.test-d.ts` files in `__tests__`: Vitest only
@@ -89,8 +90,9 @@ service container and event manager — no kernel is started.
   regular test files are never type-checked and do not all compile.
   `packages/di` and `packages/service-loader` have some, for the dependency
   lists and the parameter types, `packages/lifecycle` for the events and
-  their listeners, and `packages/queue` for the jobs declared with
-  `defineJob`; a package that needs them copies the two settings. **Their
+  their listeners, `packages/queue` for the jobs declared with
+  `defineJob`, and `packages/rest-api` for the actions of `@Implement`; a
+  package that needs them copies the two settings. **Their
   relative imports end in `.js`**, unlike those of the other test files: `tsc`
   resolves an import without its extension to `any`, the file then asserts
   nothing, and the only sign is every `@ts-expect-error` reported as unused.

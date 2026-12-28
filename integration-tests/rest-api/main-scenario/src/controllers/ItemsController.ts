@@ -56,6 +56,7 @@ export default class ItemsController extends AbstractController {
     return { id: 3, name: "Unchecked item", secret: "sent anyway" };
   }
 
+  // Declared, for once: a method that only throws is inferred as returning nothing
   @Implement(getFailingItem)
   async getFailingItem(): Promise<never> {
     throw new Error("The database is down");
@@ -64,7 +65,7 @@ export default class ItemsController extends AbstractController {
   // Not the name of its contract: the operation is documented under this one
   @Implement(updateItem)
   async patchItem(input: ActionInput<typeof updateItem>) {
-    return { received: input };
+    return { outcome: "updated", version: [2, "second"], received: input };
   }
 
   // The request and the response come after the input, for what a contract does not describe
