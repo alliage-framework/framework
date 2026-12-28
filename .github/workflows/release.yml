@@ -54,6 +54,9 @@ jobs:
     environment: production
     permissions:
       contents: write
+      # What lets npm know which workflow is publishing: the packages are published through
+      # trusted publishing, with the identity of this job rather than with a token
+      id-token: write
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -129,6 +132,15 @@ jobs:
       - name: Build the packages to publish
         if: ${{ inputs.publish_only }}
         run: pnpm build
+      # pnpm publishes with the npm of the machine, and trusted publishing needs one that knows
+      # it (11.5.1 at least): the one Node.js 22 comes with does not.
+      - name: Use an npm that publishes through trusted publishing
+        run: npm install --global npm@11.21.3
+      # npm asks the registry for a token in exchange for the identity of this job, package by
+      # package: it gets one for each package that names this workflow as its trusted publisher
+      # (repository, "release.yml", the "production" environment). NPM_TOKEN is what it falls
+      # back to for the others, which is only needed for a package that was never published:
+      # a trusted publisher cannot be set on a package that does not exist yet.
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

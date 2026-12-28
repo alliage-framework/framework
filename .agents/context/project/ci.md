@@ -46,7 +46,7 @@ repository is covered by its pushes; one from a fork is not.
 
 | Name | Used by | Missing means |
 |---|---|---|
-| `NPM_TOKEN` | Release | publishing fails |
+| `NPM_TOKEN` | Release, for the first publication of a package only | a package that was never published is refused; the others do not need it |
 | `RELEASE_APP_CLIENT_ID` (a **variable**: a client id is public), `RELEASE_APP_SECRET_KEY` (a secret) | Release | the release job stops when it asks for its token, before versioning anything, dry run included |
 | `CODECOV_TOKEN` | CI | coverage is not uploaded; the job still passes |
 | `WEBSITE_DEPLOY_KEY` | Website | the site is built, the deployment is skipped with a warning |
