@@ -88,6 +88,12 @@ jobs:
           version=("$SPECIFIER")
           if [ -n "$GROUPS_INPUT" ]; then common+=("--groups=$GROUPS_INPUT"); fi
           if [ "$DRY_RUN" = "true" ]; then common+=("--dry-run"); fi
+          # The publication is always given its groups, all of them when none is asked for.
+          # Without a group, Nx also publishes what the packages of each group depend on, as
+          # tasks of their own: those do not get the tag, so they are published as "latest",
+          # and each is attempted once per group that needs it, which npm refuses.
+          publish=("--groups=${GROUPS_INPUT:-$(node -p "Object.keys(require('./nx.json').release.groups).join(',')")}")
+          if [ "$DRY_RUN" = "true" ]; then publish+=("--dry-run"); fi
           if [ "$GITHUB_REF_NAME" = "beta" ]; then
             version+=("--preid=beta")
             echo "npm_tag=beta" >> "$GITHUB_OUTPUT"
@@ -96,6 +102,7 @@ jobs:
           fi
           echo "common=${common[*]}" >> "$GITHUB_OUTPUT"
           echo "version=${version[*]}" >> "$GITHUB_OUTPUT"
+          echo "publish=${publish[*]}" >> "$GITHUB_OUTPUT"
       # The tokens are only given to the steps that need them, so that the installation of the
       # dependencies can't read them.
       #
@@ -144,4 +151,4 @@ jobs:
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: pnpm nx release publish --tag=${{ steps.options.outputs.npm_tag }} ${{ steps.options.outputs.common }}
+        run: pnpm nx release publish --tag=${{ steps.options.outputs.npm_tag }} ${{ steps.options.outputs.publish }}
