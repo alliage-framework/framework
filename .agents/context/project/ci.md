@@ -47,26 +47,36 @@ repository is covered by its pushes; one from a fork is not.
 | Name | Used by | Missing means |
 |---|---|---|
 | `NPM_TOKEN` | Release | publishing fails |
-| `RELEASE_TOKEN` (secret of the `production` environment) | Release | a real run stops before versioning anything; a dry run does not need it |
+| `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_SECRET_KEY` | Release | the release job stops when it asks for its token, before versioning anything, dry run included |
 | `CODECOV_TOKEN` | CI | coverage is not uploaded; the job still passes |
 | `WEBSITE_DEPLOY_KEY` | Website | the site is built, the deployment is skipped with a warning |
 | `production` environment | Release | the job's environment protection rules, if any are configured |
 
-**The Release workflow pushes its commit and its tags with `RELEASE_TOKEN`,
-not with the workflow's own token.** `beta` is protected — changes through
-pull requests only, signed commits — and a release is one unsigned commit
-pushed straight to the branch: with the workflow's token the push is refused
-(`GH006: Protected branch update failed`), which is how the first real run
-ended, after its dry run had passed — a dry run does not push. The rules do
-not bind administrators (they are not enforced for them), so the token is
-one of an administrator, limited to the contents of this repository. It is a
-secret of the `production` environment: readable only once a release has
-been approved. The checkout of that job keeps no credentials
-(`persist-credentials: false`), and the token is given to git through the
-environment of the one step that pushes (`GIT_CONFIG_COUNT`…), never written
-to the repository — the rule below, for a token that can push to a
-protected branch. The push is atomic: refused, it leaves neither the commit
-nor a tag behind, and the publish step does not run.
+**The Release workflow pushes its commit and its tags as the release app of
+the organization** (`alliage-ci-cd`), not with the workflow's own token.
+`beta` is protected — changes through pull requests only, signed commits —
+and a release is one unsigned commit pushed straight to the branch: with the
+workflow's token the push is refused (`GH006: Protected branch update
+failed`), which is how the first real run ended, after its dry run had
+passed — a dry run does not push.
+
+- The job asks for a token of the app (`actions/create-github-app-token`,
+  with the two secrets the release workflows of the former repositories
+  already used): made for the run, for this repository, with `contents:
+  write` and nothing else. A dry run asks for it too, which is what tells
+  that the secrets are there and that the app is installed here.
+- The checkout of the job keeps no credentials (`persist-credentials:
+  false`), and the token is given to git through the environment of the one
+  step that pushes (`GIT_CONFIG_COUNT`…), never written to the repository —
+  the rule below, for a token that can push.
+- **The rules of the branch must let the app through, and that is a setting
+  of the repository, not of the workflow**: the app in the actors allowed to
+  bypass the required pull requests, and nothing requiring a signature from
+  it — "Require signed commits" has no exception in a branch protection
+  rule, only in a ruleset, where the app is listed as a bypass actor.
+  Without it the push is refused as it was with the workflow's token.
+- The push is atomic: refused, it leaves neither the commit nor a tag
+  behind, the publish step does not run, and the release can be run again.
 
 Two rules for these files:
 

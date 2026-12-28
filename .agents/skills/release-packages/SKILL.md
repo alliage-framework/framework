@@ -34,11 +34,10 @@ explicitly delegated.
      otherwise the changelog step fails. Every group has one but a group
      added since the tags were imported, which needs a baseline tag first
      ([release groups](/.agents/context/project/releasing.md#release-groups)).
-   - `NPM_TOKEN` is configured, and `RELEASE_TOKEN` in the `production`
-     environment: the token the release is pushed with
-     ([why](/.agents/context/project/ci.md#secrets-and-settings)). It
-     expires: a real run that stops at once saying it is missing, or whose
-     push is refused, needs a new one.
+   - `NPM_TOKEN` is configured, and so are the two secrets of the release
+     app the release is pushed as; the rules of the branch let that app
+     through ([why](/.agents/context/project/ci.md#secrets-and-settings)).
+     The dry run checks the first half, only a real run the second.
 3. **Preview locally** (changes nothing):
 
    ```bash
