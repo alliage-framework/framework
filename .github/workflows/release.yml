@@ -53,6 +53,9 @@ jobs:
         with:
           # The whole history and the tags are needed to compute the changelogs
           fetch-depth: 0
+          # Nothing that can push stays in the repository: the step that pushes is given a
+          # token of its own
+          persist-credentials: false
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
         with:
@@ -86,10 +89,25 @@ jobs:
           echo "version=${version[*]}" >> "$GITHUB_OUTPUT"
       # The tokens are only given to the step that needs them, so that the installation of the
       # dependencies can't read them
+      # The branch is protected (pull requests only, signed commits): the commit and the tags of
+      # a release are pushed with RELEASE_TOKEN, the token of an administrator, whom these rules
+      # do not bind. It is a secret of the "production" environment, so it is only readable
+      # once the release has been approved.
       - name: Version, changelog, commit and tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          if [ -n "$RELEASE_TOKEN" ]; then
+            # Given to git through its environment, for this step only: never written to disk
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+            export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 -w0)"
+          elif [ "$DRY_RUN" != "true" ]; then
+            echo "::error::The RELEASE_TOKEN secret of the production environment is missing: nothing can push the release to the protected branch."
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           pnpm nx release ${{ steps.options.outputs.version }} ${{ steps.options.outputs.common }} --skip-publish

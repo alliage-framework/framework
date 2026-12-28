@@ -34,7 +34,11 @@ explicitly delegated.
      otherwise the changelog step fails. Every group has one but a group
      added since the tags were imported, which needs a baseline tag first
      ([release groups](/.agents/context/project/releasing.md#release-groups)).
-   - `NPM_TOKEN` is configured.
+   - `NPM_TOKEN` is configured, and `RELEASE_TOKEN` in the `production`
+     environment: the token the release is pushed with
+     ([why](/.agents/context/project/ci.md#secrets-and-settings)). It
+     expires: a real run that stops at once saying it is missing, or whose
+     push is refused, needs a new one.
 3. **Preview locally** (changes nothing):
 
    ```bash
@@ -48,7 +52,11 @@ explicitly delegated.
    with the groups, the bump (`prerelease` for a beta) and *dry run* checked.
 5. **Real run.** Same inputs, *dry run* unchecked. The workflow reruns the
    whole CI, commits `chore(release): publish [skip ci]`, tags, pushes, and
-   publishes.
+   publishes. Each run, dry or real, waits for the approval of the
+   `production` environment by its reviewer before its release job starts:
+   an agent leaves that approval to the maintainer. **The dry run does not
+   push**: a refused push only shows in the real run, where it is harmless
+   (nothing is pushed, nothing is published) and can be run again.
 6. **Verify.**
    - `npm view @alliage/<package> dist-tags` shows the new version under
      `beta` (or `latest`).
