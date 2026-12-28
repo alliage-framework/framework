@@ -86,7 +86,11 @@ website's own `build` script is not part of `pnpm build`.
 
 One `pnpm-lock.yaml`; CI installs with `--frozen-lockfile`. pnpm does not run
 dependencies' install scripts unless they are listed in `onlyBuiltDependencies`
-in `pnpm-workspace.yaml` (currently `esbuild` and `nx`).
+in `pnpm-workspace.yaml` (currently `esbuild` and `nx`). The others that
+have one are listed in `ignoredBuiltDependencies`: nothing here needs them
+(an optional native build, a check of a prebuilt binary, a funding message,
+telemetry), and pnpm warns at every install about each one that is in
+neither list. A new dependency with an install script goes in one of the two.
 
 ## Related
 
