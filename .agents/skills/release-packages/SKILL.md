@@ -34,10 +34,15 @@ explicitly delegated.
      otherwise the changelog step fails. Every group has one but a group
      added since the tags were imported, which needs a baseline tag first
      ([release groups](/.agents/context/project/releasing.md#release-groups)).
-   - `NPM_TOKEN` is configured, and so are the client id (a variable) and
-     the private key (a secret) of the release app the release is pushed as; the rules of the branch let that app
-     through ([why](/.agents/context/project/ci.md#secrets-and-settings)).
-     The dry run checks the first half, only a real run the second.
+   - Each package of the release has its trusted publisher on npm
+     ([trusted publishing](/.agents/context/project/releasing.md#trusted-publishing));
+     `NPM_TOKEN` is only needed when the release holds a package that was
+     never published.
+   - The client id (a variable) and the private key (a secret) of the
+     release app the release is pushed as are configured, and the rules of
+     the branch let that app through
+     ([why](/.agents/context/project/ci.md#secrets-and-settings)). The dry
+     run checks the first half, only a real run the second.
 3. **Preview locally** (changes nothing):
 
    ```bash
@@ -71,9 +76,9 @@ explicitly delegated.
    versions again, on top of versions nobody can install. Report which
    packages are on npm at the new version and which are not
    (`npm view @alliage/<package>@<version> version`), have the cause fixed
-   (a 404 on the `PUT` of a publication is npm refusing the token:
-   `NPM_TOKEN` is expired, read-only, or does not cover the `@alliage`
-   scope), then run the workflow with **publish only** checked: it builds
+   (a 404 on the `PUT` of a publication is npm refusing the publisher: no
+   trusted publisher on the package, or one whose repository, workflow file
+   or environment differs, and no valid `NPM_TOKEN` to fall back to), then run the workflow with **publish only** checked: it builds
    and publishes the versions of the branch as they are, skips those npm
    already has, and versions, commits and tags nothing. The same inputs
    otherwise, a dry run first.

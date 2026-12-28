@@ -96,6 +96,45 @@ Nothing is undone then, and nothing is bumped again: the workflow has a
 the versions the branch holds. `nx release publish` skips a version npm
 already has, so it also finishes a publication that stopped halfway.
 
+## Trusted publishing
+
+**The packages are published with the identity of the Release workflow, not
+with a token**: npm's trusted publishing. Each package names its trusted
+publisher on npm — this repository, the workflow file `release.yml`, the
+`production` environment — and at publication npm exchanges the identity of
+the job (an OIDC token, hence `id-token: write`) for a token that lives the
+time of the publication. Nothing to store, nothing that expires in a
+secret, and a publication from anywhere else is refused.
+
+- **pnpm publishes with the npm of the machine** (`pnpm publish` packs, then
+  runs `npm publish`), and it takes npm 11.5.1 or later with Node.js 22.14
+  or later: the workflow installs one, pinned, since Node.js 22 comes with
+  npm 10.
+- **A trusted publisher can only be set on a package that exists.** The
+  first publication of a new package therefore goes through `NPM_TOKEN`,
+  which npm falls back to when the exchange gives nothing: a granular
+  token, short-lived, read and write on the `@alliage` scope, stored for
+  that release and removed afterwards. Then give the package its trusted
+  publisher.
+- **Setting it**, with npm 11.15 or later, logged in (`npm login`, with
+  two-factor authentication), for one package:
+
+  ```bash
+  npm trust github @alliage/<name> --file release.yml \
+    --repository alliage-framework/framework --environment production \
+    --allow-publish --yes
+  ```
+
+  For all of them, a loop over `packages/*/package.json` with two seconds
+  between the calls; `npm trust list @alliage/<name>` shows what a package
+  has. A package has one configuration: revoke it to change it.
+- **A configuration that was never used expires after 48 hours**: set it
+  shortly before the release that will use it.
+- The three fields are compared as they are written, case included, and the
+  file name is the one of the workflow that is *started* (`release.yml`),
+  not of one it calls. Renaming the workflow, the environment or the
+  repository breaks every publication until the packages are updated.
+
 From `beta` the versions get the `beta` pre-release id and the `beta` npm
 dist-tag; from `main`, `latest`. Any other branch is refused.
 
