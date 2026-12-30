@@ -55,7 +55,7 @@ repository is covered by its pushes; one from a fork is not.
 **The Release workflow pushes its commit and its tags as the release app of
 the organization** (`alliage-ci-cd`), not with the workflow's own token.
 `beta` is protected — changes through pull requests only, signed commits —
-and a release is one unsigned commit pushed straight to the branch: with the
+and a release is one commit pushed straight to the branch: with the
 workflow's token the push is refused (`GH006: Protected branch update
 failed`), which is how the first real run ended, after its dry run had
 passed — a dry run does not push.
@@ -71,12 +71,39 @@ passed — a dry run does not push.
   false`), and the token is given to git through the environment of the one
   step that pushes (`GIT_CONFIG_COUNT`…), never written to the repository —
   the rule below, for a token that can push.
-- **The rules of the branch must let the app through, and that is a setting
-  of the repository, not of the workflow**: the app in the actors allowed to
-  bypass the required pull requests, and nothing requiring a signature from
-  it — "Require signed commits" has no exception in a branch protection
-  rule, only in a ruleset, where the app is listed as a bypass actor.
-  Without it the push is refused as it was with the workflow's token.
+- **The release commit is signed by GitHub, so that "Require signed commits"
+  stays on.** A commit made with `git commit` in a workflow carries no
+  signature GitHub knows, and an app has no signing key to give it. But
+  GitHub signs the commits an app makes **through its API** without naming
+  an author. So the job points git at `scripts/release-hooks`, whose
+  `post-commit` hook runs `scripts/sign-release-commit.mjs` right after the
+  commit of `nx release` and before its tags: it has GitHub make the same
+  tree and the same commit (same parent, same message), checks that the
+  tree is the one of the local commit and that GitHub reports the commit as
+  verified, fetches it, and moves the branch of the checkout to it
+  (`reset --soft`). `nx release` then tags and pushes *that* commit.
+  - **Nothing of `nx release` is replaced**: the push is still its own, of
+    the branch and of the tags at once. What the script creates on GitHub
+    are objects no branch points to, so stopping at any point leaves nothing
+    behind. Making the commit with the API *and* moving the branch with it
+    would have left a release commit without its tags whenever the next
+    step failed.
+  - **git ignores what a `post-commit` hook returns.** A commit that could
+    not be signed must not be pushed all the same — the rule of the branch
+    would refuse it, but only while it is on: the hook then replaces the
+    push URL of `origin` by a name that is none, so that the push of
+    `nx release` fails, and the step says why.
+  - **A dry run signs too.** `nx release --dry-run` commits nothing, so the
+    step makes an empty commit that never leaves the machine and goes
+    through the same hook: a dry run that passes has had GitHub sign a
+    commit as the app, and fetched it.
+  - Only text files: the content goes through the API as text. A release
+    changes manifests and changelogs; a binary file in the commit makes a
+    different tree, which the script refuses.
+- **The rules of the branch must still let the app push**, which is a
+  setting of the repository, not of the workflow: the app in the actors
+  allowed to bypass the required pull requests. Without it the push is
+  refused as it was with the workflow's token.
 - The push is atomic: refused, it leaves neither the commit nor a tag
   behind, the publish step does not run, and the release can be run again.
 
