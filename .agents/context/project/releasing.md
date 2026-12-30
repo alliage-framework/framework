@@ -72,7 +72,9 @@ default). It runs the whole CI, then:
 1. `nx release <bump> [--preid=beta] --skip-publish` — runs `pnpm build`
    (`preVersionCommand`), bumps `version` in the group's `package.json` files,
    writes each package's `CHANGELOG.md`, commits (`chore(release): publish
-   [skip ci]`), tags and pushes. A GitHub release is created for the
+   [skip ci]`), tags and pushes. The commit that is pushed is the one of
+   the release app, signed by GitHub
+   ([how](/.agents/context/project/ci.md#secrets-and-settings)). A GitHub release is created for the
    single-package groups only — for `core` and `web` it would be created once
    per package with the same tag.
 2. `nx release publish --tag=<beta|latest>` — `pnpm publish` for each package.

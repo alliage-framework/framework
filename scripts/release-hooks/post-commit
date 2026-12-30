@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# The git hooks of the Release workflow, and of nothing else (.github/workflows/release.yml
+# points git at this directory). After the commit of a release, and before `nx release` tags
+# and pushes it: the commit is replaced by the same one, signed by GitHub.
+#
+# git ignores what a post-commit hook returns. A commit that could not be signed is therefore
+# kept from being pushed: the push of `nx release` then fails, and nothing has left the machine.
+node scripts/sign-release-commit.mjs ||
+  git remote set-url --push origin the-release-commit-could-not-be-signed

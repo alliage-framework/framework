@@ -125,6 +125,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TOKEN: ${{ steps.app-token.outputs.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           # Given to git through its environment, for this step only: never written to disk
           export GIT_CONFIG_COUNT=1
@@ -132,7 +133,22 @@ jobs:
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 -w0)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The branch only takes signed commits: after the commit of the release, and before
+          # it is tagged and pushed, a hook replaces it by the same commit made through the
+          # API of GitHub as the release app, which GitHub signs
+          git config core.hooksPath scripts/release-hooks
           pnpm nx release ${{ steps.options.outputs.version }} ${{ steps.options.outputs.common }} --skip-publish
+          if [ "$DRY_RUN" = "true" ]; then
+            # A dry run commits nothing: an empty commit, which never leaves this machine,
+            # goes through the same hook, so that it also tells whether a release can be signed
+            git commit --quiet --allow-empty --message "chore(release): check that the release commit can be signed [skip ci]"
+          fi
+          # git ignores a hook that fails after a commit, and the hook then makes the push
+          # impossible: this is where a dry run says so
+          if [ "$(git remote get-url --push origin)" != "$(git remote get-url origin)" ]; then
+            echo "::error::The release commit could not be signed: see what the hook wrote above."
+            exit 1
+          fi
       # The step above builds the packages before it versions them: without it, they are built
       # here. A version that is already on npm is skipped, so that a publication that stopped
       # halfway can be finished.

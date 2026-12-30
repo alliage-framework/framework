@@ -40,9 +40,10 @@ explicitly delegated.
      never published.
    - The client id (a variable) and the private key (a secret) of the
      release app the release is pushed as are configured, and the rules of
-     the branch let that app through
+     the branch let that app push without a pull request
      ([why](/.agents/context/project/ci.md#secrets-and-settings)). The dry
-     run checks the first half, only a real run the second.
+     run checks the credentials and that GitHub signs a commit made as the
+     app; only a real run checks that the branch takes the push.
 3. **Preview locally** (changes nothing):
 
    ```bash
