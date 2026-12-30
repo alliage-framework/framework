@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi, MockInstance
 import { Arguments, CommandBuilder } from '@alliage/framework';
 
 import { ServiceContainer } from '@alliage/di';
-import { EventManager, RunEvent } from '@alliage/lifecycle';
+import { EventManager, PostRunEvent, RunEvent } from '@alliage/lifecycle';
 import { LoggerFactory } from '@alliage/logger';
 
 import { AbstractProcess, SignalPayload, SIGNAL } from '../process';
@@ -77,12 +77,14 @@ describe('process-manager', () => {
     const preExecuteHandler = vi.fn();
     const preTerminateHandler = vi.fn();
     const postTerminateHandler = vi.fn();
+    const postRunHandler = vi.fn();
 
     eventManager.on(PreConfigureEvent, preConfigureHandler);
     eventManager.on(PostConfigureEvent, postConfigureHandler);
     eventManager.on(PreExecuteEvent, preExecuteHandler);
     eventManager.on(PreTerminateEvent, preTerminateHandler);
     eventManager.on(PostTerminateEvent, postTerminateHandler);
+    eventManager.on(PostRunEvent, postRunHandler);
 
     const loggers = new LoggerFactory();
     const log = vi.spyOn(loggers, 'log');
@@ -219,6 +221,21 @@ describe('process-manager', () => {
         expect(preExecuteHandler).toHaveBeenCalledTimes(1);
         expect(preTerminateHandler).toHaveBeenCalledTimes(1);
         expect(postTerminateHandler).toHaveBeenCalledTimes(1);
+
+        // The event the lifecycle cannot emit, as this handler exits: with what RunEvent
+        // carried, once the process is terminated and before the exit
+        expect(postRunHandler).toHaveBeenCalledTimes(1);
+        const postRunEvent: PostRunEvent = postRunHandler.mock.calls[0][0];
+        expect(postRunEvent).toBeInstanceOf(PostRunEvent);
+        expect(postRunEvent.getServiceContainer()).toBe(serviceContainer);
+        expect(postRunEvent.getArguments()).toBe(args);
+        expect(postRunEvent.getEnv()).toEqual('test');
+        expect(postTerminateHandler.mock.invocationCallOrder[0]).toBeLessThan(
+          postRunHandler.mock.invocationCallOrder[0],
+        );
+        expect(postRunHandler.mock.invocationCallOrder[0]).toBeLessThan(
+          (process.exit as unknown as MockInstance).mock.invocationCallOrder[0],
+        );
 
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(0);
@@ -524,9 +541,31 @@ describe('process-manager', () => {
           ['error', 'Process termination failed', { process: 'test-process', error }],
           ['info', 'Process stopped', expect.objectContaining({ exitCode: 1 })],
         ]);
+        // As after a listener of RunEvent that throws: the run did not get to its end
+        expect(postRunHandler).not.toHaveBeenCalled();
         expect(process.exit).toHaveBeenCalledTimes(1);
         expect(process.exit).toHaveBeenCalledWith(1);
         consoleErrorSpy.mockRestore();
+      });
+
+      it('should exit with an error when a listener of PostRunEvent fails', async () => {
+        const error = new Error('post run error');
+        postRunHandler.mockRejectedValueOnce(error);
+
+        await module.handleRun(
+          new RunEvent({
+            serviceContainer,
+            arguments: Arguments.create({}, ['test-process', 'test-argument-value']),
+            env: 'test',
+          }),
+        );
+
+        expect(logged().slice(2)).toEqual([
+          ['error', 'Process termination failed', { process: 'test-process', error }],
+          ['info', 'Process stopped', expect.objectContaining({ exitCode: 1 })],
+        ]);
+        expect(process.exit).toHaveBeenCalledTimes(1);
+        expect(process.exit).toHaveBeenCalledWith(1);
       });
 
       it('should print the error of a termination that fails when the logger would drop it', async () => {

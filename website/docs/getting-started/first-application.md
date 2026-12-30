@@ -29,6 +29,7 @@ yarn alliage:run:dev main
 [10:42:07.170] INFO: (process-manager) Process starting {"process":"main"}
 Hello, Alliage!
 [10:42:07.171] INFO: (process-manager) Process stopping {"process":"main","reason":"SUCCESS_SHUTDOWN"}
+[10:42:07.172] INFO: (lifecycle) Script done {"script":"run","durationMs":52}
 [10:42:07.172] INFO: (process-manager) Process stopped {"process":"main","exitCode":0,"durationMs":2}
 ```
 

@@ -82,10 +82,11 @@ alliage-scripts run say-hello Ada
   ├─ PreExecuteEvent    (a listener may replace the process)
   ├─ execute()
   ├─ PreTerminateEvent  → terminate() → PostTerminateEvent
+  ├─ PostRunEvent
   └─ exit with code 0 or 1
 ```
 
-Each `Pre…`/`Post…` name is an event of `@alliage/process-manager` you can [listen to](./events.md#listening-to-an-event).
+Each `Pre…`/`Post…` name is an event you can [listen to](./events.md#listening-to-an-event). They are events of `@alliage/process-manager`, except `PostRunEvent`: it is the last event of the [`run` script](./lifecycle.md#from-four-events-to-a-lifecycle), which the process manager emits itself since it ends the command.
 
 ### The exit code is the result
 

@@ -80,6 +80,7 @@ With `LOG_FORMAT=pretty`, which the development scripts of the starter applicati
 [10:42:07.170] INFO: (process-manager) Process starting {"process":"main"}
 [10:42:07.171] DEBUG: (app.messages) Message created {"name":"Alliage"}
 Hello, Alliage!
+[10:42:07.172] INFO: (lifecycle) Script done {"script":"run","durationMs":52}
 [10:42:07.172] INFO: (process-manager) Process stopped {"process":"main","exitCode":0,"durationMs":2}
 ```
 

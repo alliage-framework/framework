@@ -33,7 +33,8 @@ export default class MainProcess extends AbstractProcess {
 5. `execute()` is awaited. Its boolean result becomes `SUCCESS_SHUTDOWN` or
    `FAILURE_SHUTDOWN`.
 6. Shutdown, for whatever reason: `PRE_TERMINATE` → `process.terminate(…)` →
-   `POST_TERMINATE` → `LoggerFactory.flush()` → `process.exit(0 or 1)`.
+   `POST_TERMINATE` → the lifecycle's `POST_RUN` → `LoggerFactory.flush()` →
+   `process.exit(0 or 1)`.
 
 It tells the run under the `process-manager` scope: `Process starting`,
 `Process stopping` with its `reason` (the signal without its prefix:
@@ -46,7 +47,16 @@ code and the duration.
 - **The process manager always ends with `process.exit`.** Exit code 0 for
   `SIGINT`, `SIGTERM` and a `true` result; 1 for a `false` result, an uncaught
   exception or an unhandled rejection. Nothing scheduled after `execute()`
-  resolves will run, and `POST_RUN` listeners are not reached.
+  resolves will run: its listener of `RunEvent` never returns, so a listener
+  of `RunEvent` called after it is not reached, and the lifecycle never gets
+  to emit `POST_RUN`.
+- **So it emits `PostRunEvent` itself**, with what `RunEvent` carried, right
+  after `POST_TERMINATE`: an application counts on the event that closes what
+  `PRE_RUN` opened, whether or not it runs processes. It is emitted where the
+  lifecycle would have emitted it, when the run got to its end: not after an
+  unknown process name, nor when the termination threw. A listener of it that
+  throws is handled as a termination that fails (below), since nothing else
+  would end the process.
 - **A long-running process returns `this.waitToBeShutdown()`** from
   `execute()` — a promise resolved by `shutdown(success)`. The web process does
   exactly that; `terminate()` is where it closes the server.

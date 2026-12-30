@@ -134,5 +134,3 @@ The following initialization events are not available for listening:
 - `PreInitEvent`
 - `InitEvent`
 - `PostInitEvent`
-
-`PostRunEvent` can be listened to, but it is not reached in an application that runs a process with [@alliage/process-manager](../process-manager): that module ends the command as soon as the process is terminated, so that the exit code reflects its result. To act when the application stops, listen to `PostTerminateEvent`, as in the examples above.

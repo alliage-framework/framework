@@ -66,8 +66,8 @@ kernel: run
 
 Each of these events is a class exported by `@alliage/lifecycle`. The class is what a module refers to when it wants to react to the event, as you will see below.
 
-:::caution[`PostRunEvent` and processes]
-`@alliage/process-manager` ends the command as soon as the process it ran has terminated, so that the exit code reflects the result. In an application that runs processes, which is every application created from a template, `PostRunEvent` is therefore never emitted. To act when the application stops, listen to `PostTerminateEvent` ([Processes](./processes.md#the-life-of-a-process)).
+:::note[`PostRunEvent` and processes]
+`@alliage/process-manager` ends the command itself as soon as the process it ran has terminated, so that the exit code reflects the result: its listener of `RunEvent` never returns. In an application that runs processes, which is every application created from a template, it is therefore the process manager that emits `PostRunEvent`, right after `PostTerminateEvent` and before it exits ([Processes](./processes.md#the-life-of-a-process)). The event is not emitted when the run did not get to its end: no process has the name that was asked for, or the termination failed.
 :::
 
 ### The initialization, step by step

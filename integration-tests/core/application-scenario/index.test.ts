@@ -54,8 +54,9 @@ describe('Application scenario', () => {
         '@process-manager/PROCESS_EVENT/POST_CONFIGURE (process: exit)',
         '@process-manager/PROCESS_EVENT/PRE_EXECUTE (process: exit)',
         '@process-manager/PROCESS_EVENT/PRE_TERMINATE (process: exit)',
-        // The process manager exits once the process is terminated: POST_RUN is never reached
         '@process-manager/PROCESS_EVENT/POST_TERMINATE (process: exit)',
+        // Emitted by the process manager, which exits before the lifecycle could
+        '@lifecycle/RUN_EVENTS/POST_RUN',
       ]);
       expect(exitCode).toBe(0);
     });
@@ -406,6 +407,8 @@ export default class NamedEventsListener extends AbstractEventsListener {
         'info app.orders Order placed',
         'error app.orders Payment failed',
         'info process-manager Process stopping',
+        // On PostRunEvent, which the process manager emits once the process is terminated
+        'info lifecycle Script done',
         // Logged right before the process manager exits
         'info process-manager Process stopped',
       ]);
@@ -701,10 +704,11 @@ export default class NamedEventsListener extends AbstractEventsListener {
 
       expect(stdout).toContain('substitute process executed\n');
       expect(stdout).not.toContain('replaced process executed');
-      expect(traces(stdout).slice(-3)).toEqual([
+      expect(traces(stdout).slice(-4)).toEqual([
         '@process-manager/PROCESS_EVENT/PRE_EXECUTE (process: replaced)',
         '@process-manager/PROCESS_EVENT/PRE_TERMINATE (process: substitute)',
         '@process-manager/PROCESS_EVENT/POST_TERMINATE (process: substitute)',
+        '@lifecycle/RUN_EVENTS/POST_RUN',
       ]);
       expect(exitCode).toBe(0);
     });

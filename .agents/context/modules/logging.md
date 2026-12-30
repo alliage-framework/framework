@@ -159,8 +159,11 @@ this module's. Check `dist/**/*.d.ts` after a change to the engine.
 - A step without an event cannot be told (an environment variable falling
   back to its default, a file that was not copied because it exists): add the
   event to the module rather than a hook to the logger.
-- `PostRunEvent` is rarely reached: the process manager exits first
-  ([processes](/.agents/context/modules/processes.md#what-this-implies)).
+- In an application that runs processes, `PostRunEvent` comes from the
+  process manager, right before it exits
+  ([processes](/.agents/context/modules/processes.md#what-this-implies)):
+  `Script done` of a run is logged before `Process stopped`, and not at all
+  when the name of the process is unknown or the termination fails.
 
 ## Writing logs in a module
 

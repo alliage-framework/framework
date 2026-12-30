@@ -88,6 +88,10 @@ kernel <script>  → lifecycle emits:
 The init events are emitted inside the script's kernel event, not during the
 kernel's `init` — which is why they know the `INITIALIZATION_CONTEXT`.
 
+`PostRunEvent` is the one event of the lifecycle another module emits: the
+process manager exits inside its listener of `RunEvent`, and emits it before
+([processes](/.agents/context/modules/processes.md#what-this-implies)).
+
 The twelve events are declared like any other, one class each, and are named
 `@lifecycle/<PHASE>_EVENTS/<NAME>` (`@lifecycle/INIT_EVENTS/PRE_INIT`).
 `LifeCycleInitEvent`, `LifeCycleInstallEvent`, `LifeCycleBuildEvent` and

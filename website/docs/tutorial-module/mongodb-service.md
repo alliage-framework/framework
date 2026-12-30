@@ -62,8 +62,8 @@ The connection must be open before the application starts working, and closed wh
 - **`PreRunEvent`**, from `@alliage/lifecycle`, is emitted just before the `run` script does its work.
 - **`PostTerminateEvent`**, from `@alliage/process-manager`, is emitted once the process that was run has been terminated, whatever the reason: it finished, it failed, or it was interrupted.
 
-:::caution[Why not `PostRunEvent`?]
-It looks like the natural counterpart of `PreRunEvent`, but it is never emitted in an application that runs processes: the process manager ends the command itself as soon as the process is terminated, so that the exit code reflects its result. `PostTerminateEvent` is the last event emitted before the program exits.
+:::note[And `PostRunEvent`?]
+It is the counterpart of `PreRunEvent`, and it would do here as well: the process manager emits it right after `PostTerminateEvent`, before it ends the command. `PostTerminateEvent` is the one that also tells which process stopped, and why.
 :::
 
 Listening to an event of the process manager makes it a dependency of our module. Install it:

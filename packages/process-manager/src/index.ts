@@ -1,6 +1,12 @@
 import { ArgumentParserValidationError, Arguments, ArgumentsParser, CommandBuilder } from '@alliage/framework';
 
-import { AbstractLifeCycleAwareModule, EventManager, RunEvent, on } from '@alliage/lifecycle';
+import {
+  AbstractLifeCycleAwareModule,
+  EventManager,
+  PostRunEvent,
+  RunEvent,
+  on,
+} from '@alliage/lifecycle';
 
 import { LoggerFactory } from '@alliage/logger';
 
@@ -103,6 +109,11 @@ export default class ProcessManagerModule extends AbstractLifeCycleAwareModule {
         await eventManager.emit(new PreTerminateEvent(terminatePayload));
         await computedProcess.terminate(processArgs, env, signal, payload);
         await eventManager.emit(new PostTerminateEvent(terminatePayload));
+        // This listener of RunEvent exits instead of returning: the lifecycle never gets to
+        // emit the event that follows it
+        await eventManager.emit(
+          new PostRunEvent({ serviceContainer, arguments: event.getArguments(), env }),
+        );
       } catch (error) {
         // Nothing else would end the process: the error would come back here and be ignored.
         // It is printed when the logger would drop it: a process never dies without a reason

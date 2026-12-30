@@ -377,6 +377,7 @@ describe('Main scenario', () => {
       ).toEqual([
         'process-manager: Process stopping',
         'webserver: Server stopped',
+        'lifecycle: Script done',
         'process-manager: Process stopped',
       ]);
       expect(find('Process stopping')[0].reason).toEqual('SIGTERM');

@@ -531,3 +531,9 @@ Methods:
 - `getSignal(): Signal`: Returns the signal sent to the process
 - `getSignalPayload(): SignalPayload`: Returns the signal payload sent to the process
 - `getEnv(): string`: Returns the execution environment
+
+### The end of the run script
+
+The module ends the command itself, with an exit code that reflects the result of the process: its listener of `RunEvent` never returns, and [@alliage/lifecycle](../lifecycle) cannot emit the event that follows it. The module therefore emits that event, `PostRunEvent` (`@lifecycle/RUN_EVENTS/POST_RUN`), right after `PostTerminateEvent` and before it exits, with the service container, the arguments and the environment `RunEvent` carried.
+
+Like `PostTerminateEvent`, it is not emitted when the termination fails, nor when no process could be run (a missing or unknown name). A listener of it that throws is logged as `Process termination failed`, and the command exits with code `1`.
